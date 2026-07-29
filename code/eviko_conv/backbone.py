@@ -37,9 +37,12 @@ class Attention(nn.Module):
         B, N, C = x.shape
         qkv = self.qkv(x).reshape(B, N, 3, self.heads, self.head_dim).permute(2, 0, 3, 1, 4)
         q, k, v = qkv[0], qkv[1], qkv[2]
-        attn = (q @ k.transpose(-2, -1)) * self.scale
-        attn = attn.softmax(dim=-1)
-        x = (attn @ v).transpose(1, 2).reshape(B, N, C)
+        # SDPA thay cho (q@k.T).softmax()@v: TƯƠNG ĐƯƠNG TOÁN HỌC (không dropout, không mask,
+        # scale mặc định = head_dim**-0.5 = self.scale) nhưng KHÔNG vật chất hoá ma trận
+        # (B, heads, N, N). Với N≈1001, heads=16, depth=24 thì ma trận đó là ~12GB ở bs=4 —
+        # tức gần như TOÀN BỘ VRAM của model. Bỏ nó đi mới nhét được bs=8 thật.
+        x = F.scaled_dot_product_attention(q, k, v)
+        x = x.transpose(1, 2).reshape(B, N, C)
         return self.proj(x)
 
 

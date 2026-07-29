@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
-# EViKO v4 — chạy tuần tự toàn bộ test plan (xem ../docs/EVIKO_V4_TESTPLAN.md)
-# Chạy từ thư mục `evk/`:   bash run.sh   [STAGE...]
+# EViKO v4 — chạy tuần tự toàn bộ test plan (xem ../EVIKO_V4_TESTPLAN.md)
+# Chạy từ thư mục `code/`:   bash run.sh   [STAGE...]
 #   vd:  bash run.sh 1 2 3      # chỉ Stage 1,2,3
 #        bash run.sh            # tất cả
 # Mỗi run -> out_dir riêng, tự SKIP nếu đã có test_metrics.json (resume-safe).
@@ -10,12 +10,19 @@
 set -u
 
 # ---------- CHỈNH ĐƯỜNG DẪN Ở ĐÂY ----------
-DINO_CKPT="/network-volume/hieupt-data/pretrained/3dino_vit_weights.pth"
-VITB_CKPT="/network-volume/hieupt-data/pretrained/vit_base_patch16_224_in21k.pth"
-VITL_CKPT="/network-volume/hieupt-data/pretrained/vit_large_patch16_224_in21k.pth"  # tùy có
-CSV="/network-volume/hieupt-data/data/unified_xray_mri_label.csv"
-DATA_ROOT="/network-volume/hieupt-data/data/SAG_3D_DESS_v2_full/MRI_Numpy/"
-ROOT="/network-volume/hieupt-data/output/eviko_v4_runs"
+# Đường dẫn tính từ VỊ TRÍ run.sh lúc runtime (bền vững, không hardcode tuyệt đối).
+#   run.sh nằm trong evk/  ->  WORKSPACE = thư mục cha của evk/  = evk (chứa code/ + docs/)
+#   data/ và pretrained/ là ANH EM của WORKSPACE (../data, ../pretrained).
+WORKSPACE="$(cd "$(dirname "$0")/.." && pwd)"        # thư mục cha của code/ (= evk workspace)
+DATA="$(cd "$WORKSPACE/../data" && pwd)"             # data là anh em của workspace
+PRETRAINED="$(cd "$WORKSPACE/../pretrained" && pwd)" # pretrained là anh em của workspace
+
+DINO_CKPT="$PRETRAINED/3dino_vit_weights.pth"                 # 3DINO (gated HF) — HIỆN CHƯA CÓ trên server
+VITB_CKPT="$PRETRAINED/vit_base_patch16_224_in21k.pth"       # ViT-B ImageNet ✓ có
+VITL_CKPT="$PRETRAINED/vit_large_patch16_224_in21k.pth"      # ViT-L — CHƯA CÓ (chỉ Stage 6)
+CSV="$DATA/unified_xray_mri_label.csv"                        # nhãn (mri_path,kl_grade,subset) ✓
+DATA_ROOT="$DATA/SAG_3D_DESS_v2_full/MRI_Numpy/"             # thư mục .npz ✓ (9444 file)
+ROOT="$WORKSPACE/output/eviko_v4_runs"                       # kết quả -> trong workspace (KHÔNG ghi vào data)
 EPOCHS=30
 NW=16
 # ------------------------------------------

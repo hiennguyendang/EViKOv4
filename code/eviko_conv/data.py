@@ -81,9 +81,16 @@ def _seed_worker(worker_id):
 def build_loaders(df, run_cfg):
     """df: DataFrame đã đọc từ CSV. Trả (train_loader, val_loader, test_loader, ds_dict)."""
     train_t, eval_t = build_transforms()
+    kshot = getattr(run_cfg, "kshot", 0)
     parts = {}
     for name, tf in [("train", train_t), ("val", eval_t), ("test", eval_t)]:
         sub = df[df["subset"] == name].reset_index(drop=True)
+        if name == "train" and kshot and kshot > 0:
+            # A4 few-shot: lấy tối đa K mẫu/lớp (theo kl_grade), seed cố định để tái lập
+            sub = (sub.groupby("kl_grade", group_keys=False)
+                      .apply(lambda g: g.sample(n=min(kshot, len(g)), random_state=run_cfg.seed))
+                      .reset_index(drop=True))
+            print(f"[data] few-shot k={kshot}: train {len(sub)} mẫu ({sub['kl_grade'].value_counts().to_dict()})")
         parts[name] = CustomDataset(sub, transforms=tf, mode=run_cfg.mode, data_root=run_cfg.data_root)
 
     g = torch.Generator()

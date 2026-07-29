@@ -72,9 +72,145 @@ bỏ qua cấu hình phi-chuẩn (`adapters.py:124-125`). Chỉ nhánh mặc đ�
 
 ## PHẦN 2 — HƯỚNG RESEARCH MỚI 2024–2026
 
-> ⏳ *Đang chạy deep-research (workflow `wr269qmzs`, 2026-07-09). Phần này sẽ được điền bằng danh sách paper
-> cụ thể (arXiv ID/venue) + đánh giá fit cho setting "ordinal 3D-MRI trên frozen ViT, low-data, đã chạm trần".
-> Cấu trúc dự kiến: (2.1) PEFT/adapter mới ngoài ConvPass/Mona/RepAdapter; (2.2) PEFT 3D y tế; (2.3) ordinal
-> + label-noise robust; (2.4) Mamba/frequency/tri-plane redesign; (2.5) foundation model knee-MRI; (2.6)
-> cross-layer fusion prior-art cho DenseBus. Mỗi mục: ý tưởng 1–2 câu · vì sao hợp/không · chi phí · drop-in
-> hay redesign.*
+> Nguồn: deep-research 2026-07-09 (workflow `wr269qmzs`) — 6 góc, 28 nguồn primary, 128 claim trích.
+> Bước verify đối kháng + synthesis bị cắt giữa chừng do session-limit → **mức độ tin cậy đánh dấu rõ**:
+> - **✅✅** = đã qua 3-vote adversarial verify (confirm).
+> - **✅** = trích thẳng từ paper gốc (có quote) nhưng CHƯA verify đối kháng (limit) — vẫn đáng tin vì là chữ trong paper.
+> - **⚠️** = claim bị bác một phần hoặc chưa kiểm được → đọc kỹ.
+>
+> **Kim chỉ nam đọc phần này:** ta KHÔNG chạy đua accuracy (đã chạm trần ~0.81 QWK). Ưu tiên theo thứ tự:
+> (1) đẩy **QWK/MAE/calibration**, (2) **story** đóng-góp-có-kiểm-soát / interpretability / param-efficiency,
+> (3) hướng kiến trúc mới đáng **đập-đi-xây-lại**. Cảnh báo xuyên suốt (✅✅ có bằng chứng): **"tuning > kiến
+> trúc"** — với tune công bằng, đa số PEFT method cho kết quả *tương đương* ([2409.16434]); nên mọi "gain
+> kiến trúc" phải chứng minh trên baseline đã tune kỹ, nếu không là ảo.
+
+### ⭐ SHORTLIST — nếu chỉ thử 4 thứ (xếp theo ROI cho EViKO)
+
+| # | Hướng | Paper | Vì sao ưu tiên | Loại |
+|---|---|---|---|---|
+| **1** | **Soft-label unimodal cho KL** | [2605.28176] | Đánh THẲNG vào label-noise ceiling; báo cáo **QWK 0.777 vs 0.616 one-hot** (~+0.16) trên chính KL-grade; **0 param, đổi target thôi**. | drop-in |
+| **2** | **ORCU — ordinal loss unimodal + calibrated** | [2410.15658] | Drop-in LOSS, ép **unimodality + calibration** đồng thời — khớp mục tiêu QWK/ECE của bạn; tương thích frozen-ViT+adapter. | drop-in |
+| **3** | **Attentive multi-layer fusion** | [2601.09322] | **Prior-art gần DenseBus nhất** → vừa để *định vị đóng góp*, vừa là baseline mạnh để so; gain ổn định trên 20 dataset. | drop-in / framing |
+| **4** | **CDA-Mamba MFGC (frequency-gated 3D)** | CDA-Mamba 2025 | Hiện thực hóa **A2** của bạn: 3D-DCT tách & gate băng tần — hợp dấu hiệu KL (gai xương=high-freq). | redesign nhánh |
+
+> Ba cái đầu là **drop-in rẻ, đúng trục "không chạy đua accuracy"** → làm trước. Cái #4 là nhánh redesign
+> có paper hậu thuẫn.
+
+---
+
+### 2.1 PEFT / adapter thị giác mới (ngoài ConvPass/Mona/RepAdapter)
+
+- **Mona** — [2408.08345] (CVPR 2025). ✅✅ Xác nhận: 3 DWConv 3/5/7 average + scaled-LN input `s₁·LN(x)+s₂·x`.
+  → **Bạn đã port (E2,E4).** Không mới với bạn nữa; giữ làm mốc.
+- **Adapter-X** — [2406.03051] (CVPR 2025). ✅ PEFT đầu tiên vượt full-FT trên **cả 2D image lẫn 3D**; lõi =
+  **sparse mixture-of-adapters + shared params động**. ⚠️ *"3D" của họ là **point-cloud** (1.88% param), KHÔNG
+  phải voxel MRI* → hiệu quả **không chuyển thẳng** sang volumetric. *Fit: trung bình. Redesign.*
+- **Fair PEFT benchmark** — [2409.16434]. ✅✅ *"Với implement + tune công bằng, đa số PEFT method (VPT,
+  Adapter, AdaptFormer, ConvPass, RepAdapter, BitFit, LoRA, SSF, FacT…) cho kết quả tương đương."* → **Đây là
+  lá chắn phương pháp**: mọi ablation của bạn phải tune công bằng `s`/lr/wd. *Fit: bắt buộc đọc.*
+- **RepAdapter reparam** — [2402.02242]. ✅✅ merge adapter → 0 chi phí infer (bạn đã biết; M3, bị chặn bởi
+  phi-tuyến).
+
+### 2.2 PEFT 3D y tế trên foundation model đóng băng ⭐ (nhóm sát EViKO nhất)
+
+- **AnyMC3D — "Revisiting 2D Foundation Models for Scalable 3D Medical Classification"** — [2512.12887]
+  (12/2025). ✅✅ *general-purpose FM (DINOv3 frozen) + ~1M plugin/task **có thể SÁNH** medical-specific FM trên
+  phân loại 3D.* ⚠️ **Claim mạnh hơn "vượt native-3D" bị BÁC (vote 1-2)** → đừng trích câu đó. *Fit: cao —
+  đúng paradigm "frozen 2D→3D + plugin nhẹ" của bạn. Drop-in tư tưởng.*
+- **Bio2Vol (CSDHA)** — MICCAI 2025 (paper 1852). ✅(chưa verify) Module **Cross-slice Dual-head Attention**
+  fuse liên-lát bằng cách **tái dùng attention head 2D frozen — 0 param mới** (khác ST-Adapter/AIM cắm module).
+  *Fit: cao & lạ — story "param-efficiency tuyệt đối". Redesign nhánh inter-slice.*
+- **LoRA-3D-conv** — [2511.06163] (ISBI 2026). ✅✅ LoRA cho **kernel conv 3D** qua factorize low-rank 2D;
+  **1.64M param, ít hơn 113×**, acc 71.9%/AUC 0.716. *Fit: cao nếu đổi sang backbone conv 3D. Drop-in cho conv-FM.*
+- **PEMMA** — [2504.13645] (2025). ✅ LoRA **+ DoRA** trên attention của UNETR/Swin-UNETR frozen; multi-modal,
+  **8% param** sánh early-fusion. *Fit: khá — nếu muốn thêm nhánh LoRA-on-QV (M4 của bạn). Drop-in.*
+- **TP-Mamba** — MICCAI 2024 (`xmed-lab/TP-Mamba`). ✅ adapter **tri-plane Mamba** cắm vào **SAM frozen** cho seg
+  3D = **đúng setting adapter-trên-frozen-VFM**; lõi = mixture 3D-depthwise-conv + Mamba dọc 3 mặt phẳng. *Fit:
+  cao — mẫu redesign trực tiếp (xem 2.4).*
+
+### 2.3 Ordinal + robust label-noise ⭐ (đánh thẳng trần dataset)
+
+- **Soft-labelling KL/knee-OA** — [2605.28176] (2026). ✅(chưa verify) Thay one-hot bằng **phân phối soft unimodal**
+  (binomial/beta/triangular/exponential) tâm tại grade; **beta đạt QWK 0.777 vs 0.616 one-hot** (~+0.16) cùng
+  backbone. Mã hóa cả *ordinal proximity* lẫn *inter-observer uncertainty*. **0 param.** *Fit: RẤT cao — #1
+  shortlist. Drop-in.*
+- **ORCU** — [2410.15658] (OpenReview 2025). ✅(chưa verify) **Loss drop-in**: soft ordinal encoding +
+  **log-barrier ordinal-aware** → ép **unimodality + calibration** đồng thời; SOTA calibration trên 4 benchmark
+  ordinal *không* mất accuracy. *Fit: RẤT cao — #2 shortlist. Drop-in (thay/thêm cạnh `ordinal_ce` E3).*
+- **ORDAC** — [2509.02351] (2025). ✅(chưa verify) **Sửa nhãn thích ứng** (mỗi nhãn = Gaussian mean+std, hiệu
+  chỉnh qua K-fold) thay vì lọc mẫu — data-centric, hợp low-data + label-noise ceiling. *Fit: cao. Trung bình
+  (cần vòng K-fold).*
+- **Dual-head hierarchical supervision** — [2605.00718] (2026). ✅(chưa verify) Thêm **head phụ nhị phân "có OA
+  hay không"** cạnh head KL trên encoder 3D chung → trên **OAIZIB-CM knee-MRI**: KL macro-AUC **+0.12**, acc
+  **+0.21**, F1 **+0.21** (ResNet3D). ⚠️ **Backbone-dependent**: mạnh cho ResNet3D, *null/âm* cho nnMamba. *Fit:
+  cao (là knee-MRI + ordinal), nhưng phải test trên chính backbone bạn. Drop-in head phụ.*
+- **Siamese progression + noise slope** — [2503.10440] (MICCAI 2025). ✅(chưa verify) Học **γ=2^α per-pair** re-weight
+  loss để chiết khấu mẫu mờ/nhiễu; antisymmetric logit equivariance cho dự đoán từ cặp ảnh. *Fit: trung bình
+  (thiết kế cho progression theo cặp — bạn là single-scan). Redesign.*
+
+### 2.4 State-space / Mamba / frequency — hướng ĐẬP-ĐI-XÂY-LẠI
+
+- **CDA-Mamba — Multi-Frequency Gated Convolution (MFGC)** — 2025. ✅(chưa verify) Dùng **3D-DCT** trích đặc
+  trưng theo **nhiều băng tần** rồi **gate động** trộn với đặc trưng không gian. → **Hiện thực chính xác ý A2**
+  của bạn (frequency-gated conv). *Fit: cao cho KL (cấu trúc xương=low-freq, gai/khe hẹp=high-freq). Redesign
+  nhánh conv.*
+- **Mamba-Adaptor** — [2505.12685] (2025). ✅(chưa verify) Adapter cho vision-Mamba: **Adaptor-T** (chọn vị trí
+  "memory" học được, chống quên hidden-state) + **Adaptor-S** (**multi-scale dilated depthwise conv** bơm
+  inductive bias không gian). ⚠️ *Adaptor-S ≈ đúng `MultiScaleConv3d` của bạn* → gợi ý: nếu chuyển backbone
+  sang Mamba, conv-branch của bạn tái dùng được gần như nguyên. *Fit: cao nếu redesign sang Mamba.*
+- **MambaPEFT** — [2411.03855] (ICLR 2025). ✅(chưa verify) Benchmark 20 biến thể PEFT cho Mamba; kết luận đáng
+  chú ý: **PEFT hiệu quả cho Mamba HƠN cho Transformer**. → nếu Mamba là backbone, PEFT của bạn có thể lời hơn.
+  *Fit: tham chiếu chiến lược. Redesign.*
+- **TP-Mamba** (đã nêu 2.2). Mẫu redesign: **giữ frozen-VFM + thay DenseConvAdapter bằng tri-plane-Mamba
+  adapter**. Rủi ro: Mamba 3D chưa có pretrain domain-knee → mất lợi thế frozen.
+
+### 2.5 Foundation model / SSL knee-MRI (backbone thay thế) — cẩn trọng
+
+- **SSL trên hospital knee-OA** — [2603.24903]. ✅(chưa verify) *Image-only SSL cải thiện linear-probe **nhưng
+  KHÔNG vượt ImageNet khi full-FT**; đổ lỗi corpus mismatch (chỉ bệnh nhân đã có OA).* → **Bằng chứng ủng hộ
+  kết luận nội bộ của bạn**: đổi/pretrain encoder khó dịch trần. *Fit: trích làm luận cứ, đừng kỳ vọng.*
+- **Supervised DL > frozen-FM embedding** — Springer [10.1007/s10278-025-01636-x] (2025). ✅(chưa verify)
+  ResNet18/ConvNeXt **thắng** embedding của BiomedCLIP/RAD-DINO (frozen→XGBoost) trên KL grading. ⚠️ **Cảnh báo:
+  frozen-FM KHÔNG phải liều thuốc tiên** cho knee-OA. *Fit: đọc để chỉnh kỳ vọng.*
+- **OAI-DINO** (ISMRM 2025 #4014), **OrthoFoundation** ([2601.18250], DINOv2 trên 1.2M ảnh knee X-ray+MRI),
+  **OrthoDiffusion** ([2602.20752], 3 diffusion 3D theo hướng, 15,948 knee-MRI), **SS-FewSOME** ([2407.09515],
+  few-shot SSL ~30 ảnh khỏe, Spearman 0.43). ✅(chưa verify) — các **backbone/SSL domain-knee** ứng viên nếu
+  muốn đổi encoder. *Fit: tuỳ — chỉ đáng nếu weight công khai + license OK; nhớ trần dataset.*
+
+### 2.6 Cross-layer fusion — prior-art để ĐỊNH VỊ DenseBus ⭐
+
+- **"Beyond the Final Layer: Attentive Multi-Layer Fusion for ViT"** — [2601.09322] (2026). ✅(chưa verify)
+  Học **trọng số attention gộp token-feature qua MỌI tầng ViT** thay vì chỉ tầng cuối; gain ổn định > linear-probe
+  trên 20 dataset. → **Đây là prior-art GẦN DenseBus NHẤT.** *Hệ quả cho bạn: (a) phải cite + đối chứng để
+  DenseBus không bị gọi trùng; (b) điểm phân biệt của bạn = DenseBus có **softmax-W + prune + diễn giải** và fuse
+  **bottleneck-adapter** (không chỉ token). Dùng làm baseline mạnh trong Stage 3.*
+- **Multi-Layer Visual Feature Fusion in MLLMs** — CVPR 2025 (Lin et al). ✅(chưa verify) Fuse feature **khác
+  stage** giúp; thêm feature **cùng stage** thì lợi ích giảm/âm. → *Ủng hộ thiết kế DenseBus chỉ đáng khi các
+  tầng bổ sung nhau* (giải thích tại sao `none<adjacent<full` có thể KHÔNG đơn điệu — nếu tầng gần nhau dư thừa).
+- **Adapter placement** — [2410.15858] (vị trí adapter phụ thuộc task, đặt đều mọi block là dưới tối ưu) +
+  [2602.04019] (**tầng giữa** thường thắng shallow-only/deep-only). ✅(chưa verify) → **Tinh chỉnh E6**: thử
+  `middle_half` chứ không chỉ `deep_half`.
+
+---
+
+### 2.7 Bản đồ ánh xạ vào code EViKO
+
+| Hướng mới | Map vào | Việc code | Ưu tiên |
+|---|---|---|---|
+| Soft-label unimodal [2605.28176] | loss/target mới (cạnh E3) | thêm `--loss soft_unimodal` + hàm sinh soft target | **P0** (rẻ, đánh trần) |
+| ORCU loss [2410.15658] | `losses.py` | thêm `ordinal_unimodal_calib` | **P0** |
+| Attentive multi-layer fusion [2601.09322] | đối chứng DenseBus | baseline riêng trong `run.sh` Stage 3 + cite | **P1** (framing) |
+| Dual-head OA phụ [2605.00718] | `heads.py` | head nhị phân aux + loss cộng | **P1** |
+| CDA-Mamba MFGC (A2) | `MultiScaleConv3d` → thêm nhánh freq | `FreqGatedConv3d` (3D-DCT) | **P2** (redesign nhánh) |
+| middle-layer placement [2602.04019] | E6 | thêm choice `middle_half` | **P2** (rẻ) |
+| LoRA-QV / DoRA (PEMMA) | M4 | wrap qkv frozen bằng LoRA | **P2** |
+| Tri-plane-Mamba adapter (TP-Mamba) | thay DenseConvAdapter | redesign lớn | **P3** (chỉ nếu P0–P2 hết đường) |
+
+> **Kết luận chiến lược:** đừng đập-đi-xây-lại vội. Bốn thứ đáng làm **ngay** đều **rẻ và drop-in** (soft-label,
+> ORCU, attentive-fusion baseline, dual-head) — chúng đánh đúng trục "QWK/calibration + framing" mà không cần bỏ
+> ConvPass/DenseBus. Redesign (Mamba/frequency) chỉ nên khi (a) đã tune công bằng theo [2409.16434] mà Δ vẫn yếu,
+> **và** (b) có bằng chứng nhánh mới thắng trên chính data KL của bạn. Nhớ: **trần ~0.81 QWK là của dataset**, mọi
+> hướng ở đây nhắm QWK/MAE/calibration/story — không hứa nhảy accuracy.
+
+*(Ghi chú tin cậy: 9 claim ✅✅ đã 3-vote; phần còn lại ✅ trích từ paper gốc nhưng verify đối kháng bị cắt do
+session-limit 2026-07-09 18:20 ICT. Trước khi trích số vào bài báo, đọc lại paper gốc xác nhận con số.)*

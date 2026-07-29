@@ -1,0 +1,119 @@
+"""Data pipeline DÙNG CHUNG — trích nguyên văn từ notebook (CustomDataset + transforms torchio).
+
+MRI-only: đọc .npz key 'data' (D,H,W) -> (1,D,H,W). Nhãn KL 0..4 gộp theo `mode`.
+Augment train nặng (affine/flip/noise/bias/blur/motion/gamma); val/test chỉ RescaleIntensity.
+Split theo cột `subset` trong CSV.
+"""
+
+import os
+import random
+import numpy as np
+import pandas as pd
+import torch
+from torch.utils.data import DataLoader, Dataset
+import torchio as tio
+import warnings
+
+warnings.filterwarnings("ignore", module="torchio")
+
+
+def seed_everything(seed=42):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+def seed_worker(worker_id):
+    worker_seed = torch.initial_seed() % 2 ** 32
+    np.random.seed(worker_seed)
+    random.seed(worker_seed)
+
+
+class CustomDataset(Dataset):
+    """MRI .npz -> tensor (1,D,H,W). `mode` gộp nhãn KL grade."""
+
+    def __init__(self, dataframe, data_root, transforms=None, mode="ordinal"):
+        self.df = dataframe
+        self.data_root = data_root
+        self.transforms = transforms
+        valid = ["ordinal", "diagnosis", "detection"]
+        if mode not in valid:
+            raise ValueError(f"Mode '{mode}' không hợp lệ. Chọn trong: {valid}")
+        self.mode = mode
+
+    def __getitem__(self, index):
+        path_object = self.df.loc[index]["mri_path"]
+        mri_file = os.path.join(self.data_root, path_object)
+        mri_object = np.load(mri_file)["data"]
+        mri_object = np.expand_dims(mri_object, 0)   # (1, D, H, W)
+        if self.transforms is not None:
+            mri_object = self.transforms(mri_object)
+        mri_tensor = torch.tensor(mri_object)
+        raw_label = int(self.df.loc[index]["kl_grade"])
+        return mri_tensor, self._process_label(raw_label)
+
+    def _process_label(self, label):
+        if self.mode == "ordinal":
+            return label                       # 0,1,2,3,4
+        if self.mode == "diagnosis":
+            return 0 if label == 0 else (1 if label <= 2 else 2)
+        if self.mode == "detection":
+            return 0 if label <= 1 else 1
+        return label
+
+    def __len__(self):
+        return len(self.df)
+
+
+def build_transforms():
+    spatial_augment = [
+        tio.RandomAffine(scales=(0.9, 1.1), degrees=15, translation=5, p=0.5),
+        tio.RandomFlip(axes=(0,), flip_probability=0.5),
+    ]
+    intensity_augment = {
+        tio.RandomNoise(std=(0, 0.1)): 0.2,
+        tio.RandomBiasField(coefficients=0.5): 0.2,
+        tio.RandomBlur(std=(0, 1.5)): 0.2,
+        tio.RandomMotion(num_transforms=2): 0.2,
+        tio.RandomGamma(log_gamma=(-0.3, 0.3)): 0.2,
+    }
+    train_t = tio.Compose([
+        tio.Compose(spatial_augment, p=0.8),
+        tio.OneOf(intensity_augment, p=0.8),
+        tio.RescaleIntensity(out_min_max=(0, 1)),
+    ])
+    eval_t = tio.Compose([tio.RescaleIntensity(out_min_max=(0, 1))])
+    return train_t, eval_t
+
+
+def build_dataloaders(cfg):
+    """Trả (train_loader, val_loader, test_loader) seed đúng để reproduce."""
+    train_t, eval_t = build_transforms()
+    df = pd.read_csv(cfg.csv_path)
+    train_df = df[df["subset"] == "train"].reset_index(drop=True)
+    val_df = df[df["subset"] == "val"].reset_index(drop=True)
+    test_df = df[df["subset"] == "test"].reset_index(drop=True)
+
+    train_ds = CustomDataset(train_df, cfg.data_root, train_t, cfg.mode)
+    val_ds = CustomDataset(val_df, cfg.data_root, eval_t, cfg.mode)
+    test_ds = CustomDataset(test_df, cfg.data_root, eval_t, cfg.mode)
+
+    g = torch.Generator()
+    g.manual_seed(cfg.seed)
+    train_loader = DataLoader(
+        train_ds, batch_size=cfg.train_bs, shuffle=True, num_workers=cfg.num_workers,
+        pin_memory=True, worker_init_fn=seed_worker, generator=g,
+    )
+    val_loader = DataLoader(
+        val_ds, batch_size=cfg.eval_bs, shuffle=False,
+        num_workers=max(1, cfg.num_workers // 2), pin_memory=True,
+    )
+    test_loader = DataLoader(
+        test_ds, batch_size=cfg.eval_bs, shuffle=False,
+        num_workers=max(1, cfg.num_workers // 2), pin_memory=True,
+    )
+    return train_loader, val_loader, test_loader

@@ -1,0 +1,249 @@
+"""Glue chạy 1 baseline: build model -> train -> eval đầy đủ -> ghi test_metrics.json.
+
+Mỗi folder model chỉ cần:  run(build_model, cfg, model_name)
+Trong đó build_model(cfg) -> nn.Module (đã set requires_grad đúng).
+"""
+
+import os
+import json
+import logging
+import random
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from contextlib import nullcontext
+from torch.optim.lr_scheduler import OneCycleLR
+from focal_loss.focal_loss import FocalLoss
+
+from .data import seed_everything, build_dataloaders
+from .checkpoint import (TrainingState, count_trainable_params,
+                         load_checkpoint, save_trainable_parameters)
+from .engine import train, evaluate_model, measure_peak_gpu_memory_one_epoch
+from .viz import run_full_evaluation, plot_training_curves
+from .ordinal import CoralLoss, CornLoss
+
+
+class OrdinalCELoss(nn.Module):
+    """CE + expected squared KL-grade distance, identical to EViKO-v4 E3."""
+
+    expects_logits = True
+
+    def forward(self, logits, targets):
+        probs = F.softmax(logits, dim=1)
+        grades = torch.arange(logits.shape[1], device=logits.device, dtype=probs.dtype)
+        distance = grades.unsqueeze(0) - targets.unsqueeze(1).to(probs.dtype)
+        return F.cross_entropy(logits, targets) + (probs * distance.square()).sum(dim=1).mean()
+
+
+class FocalOrdinalLoss(nn.Module):
+    """Keep focal task emphasis and add a controllable ordinal penalty."""
+
+    expects_logits = True
+
+    def __init__(self, gamma=1.2, ordinal_weight=0.1):
+        super().__init__()
+        self.focal = FocalLoss(gamma=gamma)
+        self.ordinal_weight = float(ordinal_weight)
+
+    def forward(self, logits, targets):
+        probs = F.softmax(logits.float(), dim=1)
+        focal = self.focal(probs, targets)
+        grades = torch.arange(logits.shape[1], device=logits.device, dtype=probs.dtype)
+        distance = grades.unsqueeze(0) - targets.unsqueeze(1).to(probs.dtype)
+        penalty = (probs * distance.square()).sum(dim=1).mean()
+        return focal + self.ordinal_weight * penalty
+
+
+@torch.no_grad()
+def _initialize_semantic_mapping(model, loader, device, amp):
+    """DA-VPT pre-pass: form class representations from ground-truth-grouped CLS tokens."""
+    if not getattr(model, "use_prompt_ml", False):
+        return
+    rng = {
+        "torch": torch.get_rng_state(),
+        "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+        "numpy": np.random.get_state(),
+        "random": random.getstate(),
+    }
+    try:
+        model.eval()
+        model.reset_semantic_stats()
+        # Do not iterate the real shuffled/persistent-worker train loader: that
+        # would advance its private generator and worker augmentation RNG,
+        # confounding raw-VPT vs DA-VPT despite the same global seed.
+        mapping_loader = torch.utils.data.DataLoader(
+            loader.dataset,
+            batch_size=loader.batch_size,
+            shuffle=False,
+            num_workers=0,
+            pin_memory=False,
+            collate_fn=loader.collate_fn,
+            drop_last=False,
+        )
+        for batch, labels in mapping_loader:
+            batch, labels = batch.to(device), labels.to(device)
+            ctx = (
+                torch.autocast("cuda", dtype=torch.bfloat16)
+                if amp and device == "cuda"
+                else nullcontext()
+            )
+            with ctx:
+                model(batch)
+            model.accumulate_semantic_stats(labels)
+        model.refresh_prompt_mapping()
+        model.reset_semantic_stats()
+    finally:
+        torch.set_rng_state(rng["torch"])
+        if rng["cuda"] is not None:
+            torch.cuda.set_rng_state_all(rng["cuda"])
+        np.random.set_state(rng["numpy"])
+        random.setstate(rng["random"])
+    logging.info("DA-VPT semantic class→prompt mapping initialized from a frozen pre-pass")
+
+
+def _setup_logging(out_dir):
+    os.makedirs(out_dir, exist_ok=True)
+    logging.basicConfig(
+        filename=os.path.join(out_dir, "training_log.txt"),
+        level=logging.INFO, format="%(asctime)s - %(message)s", force=True)
+    console = logging.StreamHandler()
+    console.setLevel(logging.INFO)
+    logging.getLogger("").addHandler(console)
+
+
+def build_optimizer_scheduler(model, cfg, steps_per_epoch):
+    params = [p for p in model.parameters() if p.requires_grad]
+    if cfg.weight_decay > 0:
+        optimizer = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=cfg.weight_decay)
+    else:
+        optimizer = torch.optim.Adam(params, lr=cfg.lr)
+    scheduler = OneCycleLR(
+        optimizer, max_lr=cfg.max_lr, total_steps=steps_per_epoch * cfg.epochs,
+        pct_start=cfg.pct_start, div_factor=10.0, final_div_factor=1000.0,
+        anneal_strategy="cos", three_phase=False)
+    return optimizer, scheduler
+
+
+def run(build_model, cfg, model_name, measure_mem=False):
+    """Chạy full pipeline cho 1 baseline. Idempotent: nếu đã có test_metrics.json -> skip."""
+    done_flag = os.path.join(cfg.out_dir, "test_evaluation", "test_metrics.json")
+    if os.path.isfile(done_flag) and not cfg.resume:
+        print(f"[SKIP] {model_name}: đã có {done_flag}")
+        return
+
+    _setup_logging(cfg.out_dir)
+    seed_everything(cfg.seed)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    logging.info(f"===== {model_name} | device={device} | mode={cfg.mode} "
+                 f"num_classes={cfg.num_classes} | kwargs={cfg.model_kwargs} =====")
+
+    train_loader, val_loader, test_loader = build_dataloaders(cfg)
+    model = build_model(cfg).to(device)
+    if getattr(cfg, "init_checkpoint", ""):
+        init_ckpt = torch.load(cfg.init_checkpoint, map_location="cpu", weights_only=False)
+        init_state = init_ckpt.get("model_state_dict", init_ckpt)
+        missing, unexpected = model.load_state_dict(init_state, strict=False)
+        logging.info(
+            f"stage-2 init={cfg.init_checkpoint} missing={len(missing)} unexpected={len(unexpected)}"
+        )
+    if getattr(cfg, "freeze_adapters_for_prompt", False):
+        if not getattr(cfg, "init_checkpoint", ""):
+            raise ValueError("--freeze_adapters_for_prompt requires --init_checkpoint")
+        if not hasattr(model, "freeze_adapters_for_prompt_training"):
+            raise ValueError(f"{model_name} does not implement prompt-only stage-2 freezing")
+        model.freeze_adapters_for_prompt_training()
+    n_tr = count_trainable_params(model)
+    logging.info(f"trainable params: {n_tr:,}")
+    print(f"[{model_name}] trainable params: {n_tr:,}")
+
+    loss_type = getattr(cfg, "loss_type", "focal")
+    if loss_type == "ordinal_ce":
+        criterion = OrdinalCELoss()
+    elif loss_type == "ce":
+        criterion = nn.CrossEntropyLoss()
+        criterion.expects_logits = True
+    elif loss_type == "focal_ordinal":
+        criterion = FocalOrdinalLoss(
+            gamma=cfg.focal_gamma,
+            ordinal_weight=getattr(cfg, "ordinal_weight", 0.1),
+        )
+    elif loss_type == "coral":
+        criterion = CoralLoss(cfg.num_classes)
+    elif loss_type == "corn":
+        criterion = CornLoss(cfg.num_classes)
+    else:
+        criterion = FocalLoss(gamma=cfg.focal_gamma)
+    _initialize_semantic_mapping(model, train_loader, device, cfg.amp)
+    optimizer, scheduler = build_optimizer_scheduler(model, cfg, len(train_loader))
+
+    if measure_mem and device == "cuda":
+        try:
+            stats = measure_peak_gpu_memory_one_epoch(model, train_loader, optimizer,
+                                                       criterion, device, use_amp=True)
+            logging.info(f"peak GPU mem/epoch: {stats['peak_memory_gb']:.2f} GB")
+            # đo xong reset lại optimizer/model để không nhiễm gradient của lần đo
+            optimizer, scheduler = build_optimizer_scheduler(model, cfg, len(train_loader))
+        except Exception as e:
+            logging.warning(f"đo GPU mem lỗi (bỏ qua): {e}")
+
+    state = train(model, train_loader, val_loader, criterion, optimizer, scheduler,
+                  device, cfg, TrainingState())
+
+    # peak VRAM thực tế của vòng train (nvidia-smi bị chặn quyền dưới MIG nên đo bằng torch)
+    peak = {}
+    if device == "cuda":
+        peak = {"alloc_gb": torch.cuda.max_memory_allocated() / 1024 ** 3,
+                "reserved_gb": torch.cuda.max_memory_reserved() / 1024 ** 3}
+        msg = (f"peak VRAM: allocated {peak['alloc_gb']:.2f} GB | "
+               f"reserved {peak['reserved_gb']:.2f} GB (train_bs={cfg.train_bs})")
+        logging.info(msg)
+        print(f"[{model_name}] {msg}")
+
+    # lưu bảng tham số train-only (nhẹ) + đường cong
+    try:
+        size_mb = save_trainable_parameters(model, os.path.join(cfg.out_dir, "trainable_only.pth"))
+        plot_training_curves(state, os.path.join(cfg.out_dir, "training_curves.png"))
+    except Exception as e:
+        logging.warning(f"lưu phụ lỗi: {e}")
+        size_mb = None
+
+    # ---- EVAL trên test: đánh giá CẢ best_acc.pt VÀ best_kappa.pt ----
+    eval_dir = os.path.join(cfg.out_dir, "test_evaluation")
+
+    def _eval_ckpt(path, full):
+        if not os.path.isfile(path):
+            return None
+        load_checkpoint(model, path, device, strict=True, verbose=False)
+        model.to(device)
+        if full:
+            r, _ = run_full_evaluation(model, test_loader, criterion, device, cfg.num_classes,
+                                       save_dir=eval_dir, model_name=model_name, amp=cfg.amp)
+            return r
+        return evaluate_model(model, test_loader, criterion, device, cfg.num_classes, amp=cfg.amp)
+
+    # bản chính = best_acc (early_stop_metric mặc định là accuracy) -> sinh đủ plot/csv
+    results = _eval_ckpt(os.path.join(cfg.out_dir, "best_acc.pt"), full=True)
+    res_kappa = _eval_ckpt(os.path.join(cfg.out_dir, "best_kappa.pt"), full=False)
+    if results is None:   # fallback nếu vì lý do gì đó chưa có best_acc.pt
+        results = _eval_ckpt(os.path.join(cfg.out_dir, "best.pt"), full=True)
+
+    # gộp cả hai vào test_metrics.json (cùng định dạng eviko_conv để dễ so bảng)
+    _K = ("accuracy", "kappa", "mae", "rmse", "off_by_one_accuracy", "f1_macro", "auc_macro")
+    tm_path = os.path.join(eval_dir, "test_metrics.json")
+    if os.path.isfile(tm_path):
+        d = json.load(open(tm_path))
+        d["test_best_acc"] = {k: results.get(k) for k in _K} if results else None
+        d["test_best_kappa"] = {k: res_kappa.get(k) for k in _K} if res_kappa else None
+        json.dump(d, open(tm_path, "w"), indent=2, default=str)
+
+    meta = {"model_name": model_name, "trainable_params": int(n_tr),
+            "storage_mb": size_mb, "num_classes": cfg.num_classes, "mode": cfg.mode,
+            "best_val_acc": state.val_acc_max, "best_val_kappa": state.val_kappa_max,
+            "test_accuracy": results["accuracy"], "test_kappa": results["kappa"],
+            "config": {k: v for k, v in vars(cfg).items() if k != "model_kwargs"},
+            "model_kwargs": cfg.model_kwargs, "peak_vram": peak}
+    json.dump(meta, open(os.path.join(cfg.out_dir, "meta.json"), "w"), indent=2, default=str)
+    print(f"[{model_name}] DONE  test acc {results['accuracy']*100:.2f}%  "
+          f"QWK {results['kappa']:.4f}  params {n_tr:,}")
+    return results

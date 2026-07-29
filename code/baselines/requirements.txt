@@ -1,0 +1,30 @@
+# baselines/ — dependency PIN (khớp cvpt-venv đang chạy được).
+# Python 3.10.12 | CUDA 12.1 | cuDNN 8.9.2 | torch build +cu121
+#
+# CÀI (tạo venv mới, đúng thứ tự):
+#   python3.10 -m venv myenv && source myenv/bin/activate
+#   pip install --upgrade pip
+#   pip install torch==2.3.1+cu121 torchvision==0.18.1+cu121 torchaudio==2.3.1+cu121 \
+#       --index-url https://download.pytorch.org/whl/cu121
+#   pip install -r requirements.txt
+#
+# torch cài RIÊNG từ index cu121 ở trên (dòng torch dưới đây chỉ để ghi rõ version đích).
+# Muốn tái lập BIT-LEVEL toàn bộ 161 gói -> dùng requirements-lock.txt thay file này.
+
+# --- deep learning ---
+torch==2.3.1+cu121
+torchio==0.21.0
+einops==0.8.1
+focal-loss-torch==0.1.2
+
+# --- data / khoa học ---
+numpy==2.2.6
+pandas==2.3.3
+scipy==1.15.3
+scikit-learn==1.7.2
+Pillow==12.0.0
+
+# --- viz / tiện ích ---
+matplotlib==3.10.8
+seaborn==0.13.2
+tqdm==4.67.1

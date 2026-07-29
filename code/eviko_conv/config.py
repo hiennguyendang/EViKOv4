@@ -44,6 +44,10 @@ class DenseAdapterCfg:
     adapter_scale_learn: bool = False     # E1: True -> s học được (khởi tạo = adapter_scale)
     adapter_in_ln: bool = False           # E2: Mona scaled-LayerNorm input (x̂=s1·LN(x)+s2·x)
 
+    # ===== Tier-2/3 upgrades (v4.x) — MẶC ĐỊNH = HÀNH VI CŨ. Opt-in qua flag. =====
+    adapter_variant: str = "dense"        # {"dense","arc"} — M1 ARC: chia sẻ down/up + coeff per-layer
+    conv_extra: str = "none"              # {"none","triplane","freqgate"} — A1/A2 nhánh song song trong adapter
+
     def n_patch(self) -> int:
         d, h, w = self.patch_grid
         return d * h * w
@@ -53,5 +57,7 @@ class DenseAdapterCfg:
         assert self.dense_mix in {"weighted_sum", "concat"}
         assert self.dense_W_init in {"zeros", "favor_adjacent"}
         assert self.conv_mode in {"dilated", "multikernel"}
+        assert self.adapter_variant in {"dense", "arc"}
+        assert self.conv_extra in {"none", "triplane", "freqgate"}
         assert self.dp > 0 and self.dim > 0 and self.depth > 0
         return self

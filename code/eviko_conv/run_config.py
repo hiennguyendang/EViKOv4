@@ -20,9 +20,15 @@ class RunConfig:
     num_classes: int = 5
 
     # ===== loaders =====
-    train_bs: int = 8                     # 40GB: nâng 24-32; 20GB: giữ 8 + grad checkpointing
+    train_bs: int = 8                     # micro-batch THẬT nạp lên GPU
     eval_bs: int = 4
-    num_workers: int = 16                 # 128-core server: 16-32
+    num_workers: int = 16                 # LƯU Ý: quota CPU thật của container (cgroup), không phải nproc
+    # effective batch = train_bs * grad_accum. 3dino không vừa bs=8 trên slice 20GB
+    # (đo: bs=8 OOM cả FP32 lẫn BF16) -> dùng train_bs=4 + grad_accum=2.
+    grad_accum: int = 1
+    # AMP bfloat16. LƯU Ý: với 3dino (309M param, phần lớn ĐÓNG BĂNG) AMP làm TỐN THÊM
+    # bộ nhớ (13.55GB vs 11.90GB ở bs=4) vì phải giữ thêm bản sao bf16 của trọng số.
+    amp: bool = False
 
     # ===== model =====
     backbone: str = "vit_base"            # vit_base | vit_small | vit_large | vit_3dino(stub)
@@ -35,6 +41,7 @@ class RunConfig:
 
     # ===== train =====
     epochs: int = 30
+    stop_after_epoch: int = 0      # 0=full; >0 stop while OneCycle still uses epochs horizon
     lr: float = 1e-4
     max_lr: float = 3e-4
     weight_decay: float = 0.0             # 0 = Adam cũ; >0 = AdamW (chống overfit, gợi ý 0.05)
@@ -46,6 +53,8 @@ class RunConfig:
     head_dropout: float = 0.0             # dropout trước Linear head (chống overfit)
     early_stop_metric: str = "accuracy"   # accuracy | kappa
     use_adapter: bool = True              # False = linear probe (backbone frozen + head)
+    resume: bool = False                  # True = tiếp tục từ last.pt nếu có (chống mất tiến độ khi bị kill)
+    kshot: int = 0                        # A4: >0 -> few-shot, lấy K mẫu/lớp cho train (0 = full)
 
     def validate(self):
         assert self.mode in {"ordinal", "diagnosis", "detection"}

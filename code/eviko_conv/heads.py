@@ -42,6 +42,21 @@ def corn_label_from_logits(logits):
     return (probas > 0.5).sum(dim=1)
 
 
+def corn_class_probs_from_logits(logits):
+    """CORN conditional logits -> proper K-class probabilities.
+
+    If s_k=P(y>k), then p_0=1-s_0, p_k=s_{k-1}-s_k and
+    p_{K-1}=s_{K-2}.  Clamp/renormalize only guards small numerical drift.
+    """
+    survival = torch.cumprod(torch.sigmoid(logits), dim=1)
+    probs = torch.cat(
+        [1.0 - survival[:, :1], survival[:, :-1] - survival[:, 1:], survival[:, -1:]],
+        dim=1,
+    )
+    probs = probs.clamp_min(0.0)
+    return probs / probs.sum(dim=1, keepdim=True).clamp_min(1e-12)
+
+
 def build_head(head_type, dim, num_classes, dropout=0.0):
     if head_type == "softmax":
         return SoftmaxHead(dim, num_classes, dropout=dropout)

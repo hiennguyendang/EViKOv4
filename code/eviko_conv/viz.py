@@ -30,6 +30,7 @@ from .run_config import RunConfig
 from .factory import build_eviko_model
 from .data import build_loaders
 from .engine import build_predict, compute_metrics
+from .heads import corn_class_probs_from_logits
 
 
 def _rebuild(meta, run_cfg):
@@ -40,7 +41,20 @@ def _rebuild(meta, run_cfg):
         conv_mode=meta.get("conv_mode", "dilated"), conv_factorized=meta.get("conv_factorized", False),
         adapter_scale=meta.get("adapter_scale", 1.0),
         adapter_scale_learn=meta.get("adapter_scale_learn", False),
-        adapter_in_ln=meta.get("adapter_in_ln", False))
+        adapter_in_ln=meta.get("adapter_in_ln", False),
+        adapter_variant=meta.get("adapter_variant", "dense"), conv_extra=meta.get("conv_extra", "none"),
+        use_vpt=meta.get("use_vpt", False), vpt_len=meta.get("vpt_len", 5),
+        vpt_ctx=meta.get("vpt_ctx", "densebus"), vpt_pool=meta.get("vpt_pool", "attn"),
+        vpt_share_up=meta.get("vpt_share_up", True),
+        vpt_mode=meta.get("vpt_mode", "context"),
+        use_ml=meta.get("use_ml", False), ml_beta=meta.get("ml_beta", 0.1),
+        ml_lambda=meta.get("ml_lambda", 0.1), ml_layers=meta.get("ml_layers", "deep_quarter"),
+        ml_margin=meta.get("ml_margin", 0.1), ml_alpha=meta.get("ml_alpha", 32.0),
+        ml_feat=meta.get("ml_feat", "attn"), ml_proxy=meta.get("ml_proxy", "auto"),
+        guided_prompts=meta.get("guided_prompts"), ml_pool=meta.get("ml_pool", "tokens"),
+        use_lora=meta.get("use_lora", False), lora_rank=meta.get("lora_rank", 4),
+        lora_alpha=meta.get("lora_alpha", 8.0),
+        lora_targets=tuple(meta.get("lora_targets", "q,v").split(",")))
     return model, adapter_cfg
 
 
@@ -53,8 +67,10 @@ def _infer(model, loader, run_cfg, device):
         logits = model(x.to(device))
         preds.extend(predict_fn(logits).cpu().numpy())
         labels.extend(y.numpy())
-        if run_cfg.head_type == "softmax":
-            probs.extend(torch.softmax(logits, dim=1).cpu().numpy())
+        class_probs = (corn_class_probs_from_logits(logits.float())
+                       if run_cfg.head_type == "corn"
+                       else torch.softmax(logits.float(), dim=1))
+        probs.extend(class_probs.cpu().numpy())
     return np.array(preds), np.array(labels), (np.array(probs) if probs else None)
 
 
@@ -132,14 +148,14 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model, _ = _rebuild(meta, run_cfg)
     ckpt = torch.load(os.path.join(args.out_dir, args.ckpt), map_location=device)
-    model.load_state_dict(ckpt["model_state_dict"])
+    model.load_state_dict(ckpt["model_state_dict"], strict=False)   # trainable-only hoặc full (cũ)
     model = model.to(device)
 
     df = pd.read_csv(run_cfg.csv_path)
     _, _, test_loader, parts = build_loaders(df, run_cfg)
 
     preds, labels, probs = _infer(model, test_loader, run_cfg, device)
-    m = compute_metrics(preds, labels)
+    m = compute_metrics(preds, labels, probs)
     nc = run_cfg.num_classes
     cm = confusion_matrix(labels, preds, labels=list(range(nc)))
     report = classification_report(labels, preds, labels=list(range(nc)),
@@ -165,10 +181,25 @@ def main():
     # predictions.csv
     sub = df[df["subset"] == "test"].reset_index(drop=True)
     pred_df = pd.DataFrame({"mri_path": sub["mri_path"], "label": labels, "pred": preds})
+    if probs is not None:
+        for i in range(probs.shape[1]):
+            pred_df[f"prob_{i}"] = probs[:, i]
     pred_df.to_csv(os.path.join(args.out_dir, "predictions.csv"), index=False)
 
+    # GIỮ 2 best: eval riêng best_acc.pt + best_kappa.pt (nếu có) — không để viz ghi đè mất
+    two_best = {}
+    for tag, fn in [("test_best_acc", "best_acc.pt"), ("test_best_kappa", "best_kappa.pt")]:
+        fp = os.path.join(args.out_dir, fn)
+        if os.path.isfile(fp):
+            ck2 = torch.load(fp, map_location=device)
+            model.load_state_dict(ck2["model_state_dict"], strict=False)
+            p2, l2, probs2 = _infer(model, test_loader, run_cfg, device)
+            mm = compute_metrics(p2, l2, probs2)
+            two_best[tag] = {k: float(v) for k, v in mm.items()}
+            two_best[tag]["best_epoch"] = int(ck2.get("epoch", -1))
+
     out = {**{k: meta[k] for k in ("backbone", "head_type", "dense_mode", "use_adapter")},
-           "test": {k: float(v) for k, v in m.items()},
+           "test": {k: float(v) for k, v in m.items()}, **two_best,
            "ece": ece, "per_class": report, "W": w_info,
            "confusion_matrix": cm.tolist()}
     with open(os.path.join(args.out_dir, "test_metrics.json"), "w") as f:

@@ -21,13 +21,21 @@ def resolve_backbone_dims(run_cfg):
 def build_eviko_model(run_cfg, dp=16, dense_mode="full", dense_mix="weighted_sum",
                       dense_W_init="zeros", patch_grid=(10, 10, 10), use_adapter=True,
                       conv_mode="dilated", conv_factorized=False,
-                      adapter_scale=1.0, adapter_scale_learn=False, adapter_in_ln=False):
+                      adapter_scale=1.0, adapter_scale_learn=False, adapter_in_ln=False,
+                      adapter_variant="dense", conv_extra="none",
+                      use_vpt=False, vpt_len=5, vpt_ctx="densebus", vpt_share_up=True, vpt_pool="attn",
+                      vpt_mode="context",
+                      use_ml=False, ml_beta=0.1, ml_lambda=0.1, ml_layers="deep_quarter",
+                      ml_margin=0.1, ml_alpha=32.0, ml_feat="attn", ml_proxy="auto",
+                      guided_prompts=None, ml_pool="tokens",
+                      use_lora=False, lora_rank=4, lora_alpha=8.0, lora_targets=("q", "v")):
     """Dựng (model, adapter_cfg) khớp backbone. Chạy được cho vit_base/small/large/3dino.
 
     use_adapter=False -> LINEAR PROBE (backbone frozen + head, KHÔNG DenseBranch) — baseline
     để đo "sàn" của encoder, mẫu số cho delta của DenseBus.
 
-    conv_mode/conv_factorized/adapter_scale*/adapter_in_ln = Tier-1 upgrade (mặc định = hành vi cũ).
+    conv_mode/conv_factorized/adapter_scale*/adapter_in_ln = Tier-1 (mặc định = hành vi cũ).
+    adapter_variant/conv_extra/use_vpt/use_lora = v4.x (mặc định = hành vi cũ).
     """
     dim, depth = resolve_backbone_dims(run_cfg)
     adapter_cfg = DenseAdapterCfg(
@@ -36,6 +44,7 @@ def build_eviko_model(run_cfg, dp=16, dense_mode="full", dense_mix="weighted_sum
         conv_mode=conv_mode, conv_factorized=conv_factorized,
         adapter_scale=adapter_scale, adapter_scale_learn=adapter_scale_learn,
         adapter_in_ln=adapter_in_ln,
+        adapter_variant=adapter_variant, conv_extra=conv_extra,
     ).validate()
     model = EvikoConvModel(
         adapter_cfg=adapter_cfg,
@@ -48,5 +57,11 @@ def build_eviko_model(run_cfg, dp=16, dense_mode="full", dense_mix="weighted_sum
         use_adapter=use_adapter,
         head_dropout=getattr(run_cfg, "head_dropout", 0.0),
         adapter_layers=getattr(run_cfg, "adapter_layers", "all"),
+        use_vpt=use_vpt, vpt_len=vpt_len, vpt_ctx=vpt_ctx,
+        vpt_share_up=vpt_share_up, vpt_pool=vpt_pool, vpt_mode=vpt_mode,
+        use_ml=use_ml, ml_beta=ml_beta, ml_lambda=ml_lambda, ml_layers=ml_layers,
+        ml_margin=ml_margin, ml_alpha=ml_alpha, ml_feat=ml_feat, ml_proxy=ml_proxy,
+        guided_prompts=guided_prompts, ml_pool=ml_pool,
+        use_lora=use_lora, lora_rank=lora_rank, lora_alpha=lora_alpha, lora_targets=lora_targets,
     )
     return model, adapter_cfg

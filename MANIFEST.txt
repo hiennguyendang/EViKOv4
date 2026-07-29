@@ -1,0 +1,54 @@
+EViKO portable analysis bundle
+Snapshot UTC: 2026-07-28
+Source workspace: /network-volume/hungph-data/evk
+
+INCLUDED
+--------
+download/code
+  208 files
+  4,920,945 bytes
+
+download/docs
+  44 files
+  82,350,576 bytes
+
+download/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42
+  410 files
+  44,512,133 bytes
+
+The source experiment-output directory contains 675 files. The portable copy
+contains all 410 non-weight files. The 265 excluded files are exactly:
+  230 *.pt files
+   35 *.pth files
+
+No source output symlinks were present.
+
+OUTPUT ARTIFACTS KEPT
+---------------------
+  49 CSV
+ 108 JSON
+  73 LOG
+  15 NPZ prediction/evaluation artifacts
+ 120 PNG plots/figures
+  40 TXT
+   5 marker/extensionless files
+
+EXCLUSION RULE
+--------------
+The archive excludes model-weight/checkpoint extensions:
+  *.pt
+  *.pth
+  *.ckpt
+  *.bin
+  *.safetensors
+
+It also omits generated __pycache__ and .ipynb_checkpoints directories from
+the portable code tree. The MRI dataset and external pretrained weights were
+never copied into download/.
+
+INTEGRITY
+---------
+SHA256SUMS.txt contains a SHA-256 digest for each payload file other than the
+checksum file itself. Verify from the extracted download directory with:
+
+  sha256sum -c SHA256SUMS.txt
