@@ -1,0 +1,23 @@
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/network-volume/hungph-data/evk/code/baselines/densetransformer/train.py", line 95, in <module>
+    main()
+  File "/network-volume/hungph-data/evk/code/baselines/densetransformer/train.py", line 57, in main
+    p.add_argument("--ordinal_weight", type=float, default=1.0,
+  File "/usr/lib/python3.10/argparse.py", line 1460, in add_argument
+    return self._add_action(action)
+  File "/usr/lib/python3.10/argparse.py", line 1826, in _add_action
+    self._optionals._add_action(action)
+  File "/usr/lib/python3.10/argparse.py", line 1662, in _add_action
+    action = super(_ArgumentGroup, self)._add_action(action)
+  File "/usr/lib/python3.10/argparse.py", line 1474, in _add_action
+    self._check_conflict(action)
+  File "/usr/lib/python3.10/argparse.py", line 1611, in _check_conflict
+    conflict_handler(action, confl_optionals)
+  File "/usr/lib/python3.10/argparse.py", line 1620, in _handle_conflict_error
+    raise ArgumentError(action, message % conflict_string)
+argparse.ArgumentError: argument --ordinal_weight: conflicting option string: --ordinal_weight
+[2026-07-25 16:41:46] FAIL v3_ordinal_prebus_noshare (inspect /network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/v3_targeted_ablation/v3_ordinal_prebus_noshare.log)

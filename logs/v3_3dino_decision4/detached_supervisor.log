@@ -1,0 +1,13 @@
+[2026-07-28 01:36:50 UTC] WAVE 1 START
+[2026-07-28 01:36:51 UTC] START dino_v3_c24_ordce mix=concat window=0 loss=ordinal_ce
+[2026-07-28 01:36:51 UTC] START dino_v3_w24_ordce mix=weighted_sum window=0 loss=ordinal_ce
+[2026-07-28 07:32:52 UTC] DONE dino_v3_c24_ordce
+[2026-07-28 08:52:54 UTC] DONE dino_v3_w24_ordce
+[2026-07-28 09:01:06 UTC] WAVE 1 COMPLETE
+[2026-07-28 09:01:06 UTC] WAVE 2 START
+[2026-07-28 09:01:06 UTC] START dino_v3_w24_focal mix=weighted_sum window=0 loss=focal
+[2026-07-28 09:01:06 UTC] START dino_v3_c12_ordce mix=concat window=12 loss=ordinal_ce
+[2026-07-28 15:06:11 UTC] DONE dino_v3_c12_ordce
+[2026-07-28 15:07:38 UTC] DONE dino_v3_w24_focal
+[2026-07-28 15:07:38 UTC] WAVE 2 COMPLETE
+[2026-07-28 15:07:38 UTC] 3DINO decision-4 complete

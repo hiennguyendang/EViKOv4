@@ -1,0 +1,6 @@
+[2026-07-27 11:51:58 UTC] START solo E1-E15 (resume deliberately disabled)
+[2026-07-27 13:26:02 UTC] DONE solo E15
+[2026-07-27 13:26:03 UTC] WAIT audited v3legacy-3DINO launcher: /network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/repro_concurrency/V3LEGACY_3DINO_READY
+[2026-07-27 13:26:03 UTC] START audited v3legacy-3DINO pair
+[2026-07-27 13:26:03 UTC] START v3legacy_3dino_focal_ord01 loss=focal_ordinal ordinal_weight=0.1
+[2026-07-27 13:26:03 UTC] START v3legacy_3dino_focal loss=focal ordinal_weight=0

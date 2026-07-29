@@ -1,0 +1,135 @@
+===== densetransformer_3dino | device=cuda | mode=ordinal num_classes=5 | kwargs={'conv_dim': 16, 'window': 0, 'dropout_adapter': 0.3, 'adapter_core': 'v3_legacy_exact', 'dense_mix': 'weighted_sum', 'dense_token_scope': 'all', 'down_style': 'legacy_two_stage', 'conv_style': 'single', 'activation_style': 'legacy', 'bus_tap': 'post_dropout', 'pre_adapter_mode': 'conv_channel', 'post_adapter_mode': 'conv_spatial'} =====
+trainable params: 2,796,757
+START TRAIN | epochs=30 patience=10 metric=accuracy out=/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/v3_3dino_decision4/dino_v3_w24_ordce
+[3dino] phát hiện block_chunks -> làm phẳng 24 block
+[inspect_3dino] {'depth': 24, 'dim': 1024, 'mlp_dim': 4096, 'heads': 16, 'has_layerscale': True, 'num_register_tokens': 0, 'pos_embed_len': 344, 'patch_weight_shape': (1024, 1, 16, 16, 16)}
+[3dino] phát hiện block_chunks -> làm phẳng 24 block
+[3dino] detected: dim=1024 depth=24 heads=16 layerscale=True registers=0 patch_w=(1024, 1, 16, 16, 16) pos_len=344
+[3dino] loaded 358 keys | missing=0 unexpected=16
+  unexpected (8 đầu): ['dino_head.mlp.0.weight', 'dino_head.mlp.0.bias', 'dino_head.mlp.2.weight', 'dino_head.mlp.2.bias', 'dino_head.mlp.4.weight', 'dino_head.mlp.4.bias', 'dino_head.last_layer.weight_g', 'dino_head.last_layer.weight_v']
+[densetransformer_3dino] trainable params: 2,796,757
+[E1] train 3.2106/0.3845 val 2.8967/0.4822 qwk 0.5096 lr 4.81e-05
+  new best_acc=0.4822 -> best_acc.pt
+  new best_kappa=0.5096 -> best_kappa.pt
+  epoch time 1531.1s
+[E1] train loss 3.2106 acc 38.45% | val loss 2.8967 acc 48.22% qwk 0.5096
+[E2] train 2.6114/0.4758 val 2.2213/0.5153 qwk 0.6509 lr 9.75e-05
+  new best_acc=0.5153 -> best_acc.pt
+  new best_kappa=0.6509 -> best_kappa.pt
+  epoch time 1471.5s
+[E2] train loss 2.6114 acc 47.58% | val loss 2.2213 acc 51.53% qwk 0.6509
+[E3] train 2.3637/0.5014 val 2.1895/0.5546 qwk 0.6747 lr 1.65e-04
+  new best_acc=0.5546 -> best_acc.pt
+  new best_kappa=0.6747 -> best_kappa.pt
+  epoch time 1377.2s
+[E3] train loss 2.3637 acc 50.14% | val loss 2.1895 acc 55.46% qwk 0.6747
+[E4] train 2.2542/0.5254 val 1.9044/0.5975 qwk 0.7148 lr 2.33e-04
+  new best_acc=0.5975 -> best_acc.pt
+  new best_kappa=0.7148 -> best_kappa.pt
+  epoch time 1431.9s
+[E4] train loss 2.2542 acc 52.54% | val loss 1.9044 acc 59.75% qwk 0.7148
+[E5] train 2.1122/0.5409 val 1.7190/0.6135 qwk 0.7513 lr 2.82e-04
+  new best_acc=0.6135 -> best_acc.pt
+  new best_kappa=0.7513 -> best_kappa.pt
+  epoch time 1434.2s
+[E5] train loss 2.1122 acc 54.09% | val loss 1.7190 acc 61.35% qwk 0.7513
+[E6] train 2.0251/0.5620 val 2.0642/0.5423 qwk 0.7142 lr 3.00e-04
+  epoch time 1506.6s
+[E6] train loss 2.0251 acc 56.20% | val loss 2.0642 acc 54.23% qwk 0.7142
+[E7] train 1.9508/0.5823 val 1.7183/0.6270 qwk 0.7403 lr 2.99e-04
+  new best_acc=0.6270 -> best_acc.pt
+  epoch time 820.6s
+[E7] train loss 1.9508 acc 58.23% | val loss 1.7183 acc 62.70% qwk 0.7403
+[E8] train 1.8206/0.5927 val 1.6815/0.6442 qwk 0.7816 lr 2.95e-04
+  new best_acc=0.6442 -> best_acc.pt
+  new best_kappa=0.7816 -> best_kappa.pt
+  epoch time 762.1s
+[E8] train loss 1.8206 acc 59.27% | val loss 1.6815 acc 64.42% qwk 0.7816
+[E9] train 1.7972/0.5914 val 1.6970/0.6172 qwk 0.7811 lr 2.89e-04
+  epoch time 758.2s
+[E9] train loss 1.7972 acc 59.14% | val loss 1.6970 acc 61.72% qwk 0.7811
+[E10] train 1.7367/0.6078 val 1.7106/0.6135 qwk 0.7783 lr 2.80e-04
+  epoch time 728.3s
+[E10] train loss 1.7367 acc 60.78% | val loss 1.7106 acc 61.35% qwk 0.7783
+[E11] train 1.6940/0.6141 val 1.7627/0.6270 qwk 0.7682 lr 2.69e-04
+  epoch time 723.0s
+[E11] train loss 1.6940 acc 61.41% | val loss 1.7627 acc 62.70% qwk 0.7682
+[E12] train 1.6622/0.6207 val 1.6960/0.6319 qwk 0.7654 lr 2.56e-04
+  epoch time 732.3s
+[E12] train loss 1.6622 acc 62.07% | val loss 1.6960 acc 63.19% qwk 0.7654
+[E13] train 1.6271/0.6306 val 1.5869/0.6479 qwk 0.7999 lr 2.41e-04
+  new best_acc=0.6479 -> best_acc.pt
+  new best_kappa=0.7999 -> best_kappa.pt
+  epoch time 747.6s
+[E13] train loss 1.6271 acc 63.06% | val loss 1.5869 acc 64.79% qwk 0.7999
+[E14] train 1.5886/0.6279 val 1.7731/0.6331 qwk 0.7679 lr 2.25e-04
+  epoch time 736.8s
+[E14] train loss 1.5886 acc 62.79% | val loss 1.7731 acc 63.31% qwk 0.7679
+[E15] train 1.5441/0.6471 val 1.5848/0.6282 qwk 0.8003 lr 2.07e-04
+  new best_kappa=0.8003 -> best_kappa.pt
+  epoch time 735.9s
+[E15] train loss 1.5441 acc 64.71% | val loss 1.5848 acc 62.82% qwk 0.8003
+[E16] train 1.5076/0.6502 val 1.6313/0.6160 qwk 0.7876 lr 1.89e-04
+  epoch time 736.2s
+[E16] train loss 1.5076 acc 65.02% | val loss 1.6313 acc 61.60% qwk 0.7876
+[E17] train 1.4474/0.6673 val 1.6114/0.6393 qwk 0.8022 lr 1.70e-04
+  new best_kappa=0.8022 -> best_kappa.pt
+  epoch time 729.3s
+[E17] train loss 1.4474 acc 66.73% | val loss 1.6114 acc 63.93% qwk 0.8022
+[E18] train 1.4132/0.6771 val 1.6261/0.6356 qwk 0.8103 lr 1.50e-04
+  new best_kappa=0.8103 -> best_kappa.pt
+  epoch time 758.6s
+[E18] train loss 1.4132 acc 67.71% | val loss 1.6261 acc 63.56% qwk 0.8103
+[E19] train 1.3770/0.6811 val 1.6506/0.6380 qwk 0.8003 lr 1.30e-04
+  epoch time 731.0s
+[E19] train loss 1.3770 acc 68.11% | val loss 1.6506 acc 63.80% qwk 0.8003
+[E20] train 1.3700/0.6739 val 1.7442/0.6258 qwk 0.7743 lr 1.11e-04
+  epoch time 744.2s
+[E20] train loss 1.3700 acc 67.39% | val loss 1.7442 acc 62.58% qwk 0.7743
+[E21] train 1.3115/0.6955 val 1.5673/0.6552 qwk 0.8125 lr 9.26e-05
+  new best_acc=0.6552 -> best_acc.pt
+  new best_kappa=0.8125 -> best_kappa.pt
+  epoch time 737.8s
+[E21] train loss 1.3115 acc 69.55% | val loss 1.5673 acc 65.52% qwk 0.8125
+[E22] train 1.3035/0.6966 val 1.6876/0.6417 qwk 0.8028 lr 7.50e-05
+  epoch time 736.4s
+[E22] train loss 1.3035 acc 69.66% | val loss 1.6876 acc 64.17% qwk 0.8028
+[E23] train 1.2481/0.7143 val 1.6217/0.6331 qwk 0.8032 lr 5.87e-05
+  epoch time 664.5s
+[E23] train loss 1.2481 acc 71.43% | val loss 1.6217 acc 63.31% qwk 0.8032
+[E24] train 1.1941/0.7203 val 1.6017/0.6491 qwk 0.8083 lr 4.39e-05
+  epoch time 368.8s
+[E24] train loss 1.1941 acc 72.03% | val loss 1.6017 acc 64.91% qwk 0.8083
+[E25] train 1.1769/0.7234 val 1.6692/0.6479 qwk 0.8094 lr 3.10e-05
+  epoch time 603.5s
+[E25] train loss 1.1769 acc 72.34% | val loss 1.6692 acc 64.79% qwk 0.8094
+[E26] train 1.1541/0.7301 val 1.6358/0.6356 qwk 0.8111 lr 2.01e-05
+  epoch time 733.9s
+[E26] train loss 1.1541 acc 73.01% | val loss 1.6358 acc 63.56% qwk 0.8111
+[E27] train 1.1171/0.7360 val 1.6638/0.6429 qwk 0.8054 lr 1.14e-05
+  epoch time 744.7s
+[E27] train loss 1.1171 acc 73.60% | val loss 1.6638 acc 64.29% qwk 0.8054
+[E28] train 1.1231/0.7378 val 1.6606/0.6429 qwk 0.8043 lr 5.13e-06
+  epoch time 735.4s
+[E28] train loss 1.1231 acc 73.78% | val loss 1.6606 acc 64.29% qwk 0.8043
+[E29] train 1.1226/0.7350 val 1.6583/0.6454 qwk 0.8033 lr 1.31e-06
+  epoch time 723.9s
+[E29] train loss 1.1226 acc 73.50% | val loss 1.6583 acc 64.54% qwk 0.8033
+[E30] train 1.0910/0.7438 val 1.6574/0.6429 qwk 0.8025 lr 3.00e-08
+  epoch time 728.9s
+DONE. best_epoch=21 acc=0.6552 kappa=0.8125
+peak VRAM: allocated 7.36 GB | reserved 8.07 GB (train_bs=8)
+[E30] train loss 1.0910 acc 74.38% | val loss 1.6574 acc 64.29% qwk 0.8025
+[densetransformer_3dino] peak VRAM: allocated 7.36 GB | reserved 8.07 GB (train_bs=8)
+
+======================================================================
+TEST RESULTS
+======================================================================
+  accuracy : 64.67%
+  QWK      : 0.8268
+  MAE      : 0.4004   off-by-one: 95.35%
+  F1 macro : 0.6061
+  AUC macro: 0.8896
+======================================================================
+
+[densetransformer_3dino] DONE  test acc 64.67%  QWK 0.8268  params 2,796,757
