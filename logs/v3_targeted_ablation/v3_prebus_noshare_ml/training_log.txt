@@ -1,0 +1,19 @@
+2026-07-25 15:44:40,723 - ===== densetransformer | device=cuda | mode=ordinal num_classes=5 | kwargs={'adapter_mode': 'conv_only', 'pre_adapter_mode': 'conv_channel', 'post_adapter_mode': 'conv_spatial', 'conv_dim': 16, 'window': 12, 'dropout_adapter': 0.3, 'dense_mix': 'concat', 'dense_token_scope': 'all', 'down_style': 'legacy_two_stage', 'conv_style': 'single', 'activation_style': 'legacy', 'bus_tap': 'post_dropout', 'pos_embed_strategy': 'original', 'patch_embed_strategy': 'center_weighted', 'patch_rgb_reduce': 'sum', 'visual_prompt_strategy': 'none', 'prompt_mode': 'prebus_noshare', 'num_prompts': 5, 'use_prompt_ml': True, 'ml_beta': 0.05, 'ml_lambda': 0.05, 'ml_margin': 0.1, 'ml_alpha': 32.0, 'freeze_vit': True} =====
+2026-07-25 15:44:43,980 - trainable params: 1,275,838
+2026-07-25 15:55:00,260 - DA-VPT semantic class→prompt mapping initialized from a frozen pre-pass
+2026-07-25 15:55:00,264 - START TRAIN | epochs=30 patience=10 metric=accuracy out=/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/v3_targeted_ablation/v3_prebus_noshare_ml
+2026-07-25 16:05:32,812 - [E1] train 2.5385/0.3815 val 0.9232/0.3558 qwk 0.4031 lr 4.81e-05
+2026-07-25 16:05:36,633 -   new best_acc=0.3558 -> best_acc.pt
+2026-07-25 16:05:40,319 -   new best_kappa=0.4031 -> best_kappa.pt
+2026-07-25 16:05:44,521 -   epoch time 644.3s
+2026-07-25 16:16:22,816 - [E2] train 2.3025/0.4240 val 0.8585/0.4712 qwk 0.4759 lr 9.75e-05
+2026-07-25 16:16:26,046 -   new best_acc=0.4712 -> best_acc.pt
+2026-07-25 16:16:28,868 -   new best_kappa=0.4759 -> best_kappa.pt
+2026-07-25 16:16:33,014 -   epoch time 648.5s
+2026-07-25 16:27:16,624 - [E3] train 2.1637/0.4719 val 0.7832/0.4945 qwk 0.5425 lr 1.65e-04
+2026-07-25 16:27:20,908 -   new best_acc=0.4945 -> best_acc.pt
+2026-07-25 16:27:24,908 -   new best_kappa=0.5425 -> best_kappa.pt
+2026-07-25 16:27:29,805 -   epoch time 656.8s
+2026-07-25 16:38:15,049 - [E4] train 2.0896/0.4958 val 0.8457/0.4957 qwk 0.5423 lr 2.33e-04
+2026-07-25 16:38:18,611 -   new best_acc=0.4957 -> best_acc.pt
+2026-07-25 16:38:22,686 -   epoch time 652.9s

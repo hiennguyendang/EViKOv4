@@ -1,0 +1,20 @@
+2026-07-25 15:44:38,630 - ===== densetransformer | device=cuda | mode=ordinal num_classes=5 | kwargs={'adapter_mode': 'conv_only', 'pre_adapter_mode': 'conv_channel', 'post_adapter_mode': 'conv_spatial', 'conv_dim': 16, 'window': 12, 'dropout_adapter': 0.3, 'dense_mix': 'concat', 'dense_token_scope': 'all', 'down_style': 'legacy_two_stage', 'conv_style': 'single', 'activation_style': 'legacy', 'bus_tap': 'post_dropout', 'pos_embed_strategy': 'original', 'patch_embed_strategy': 'center_weighted', 'patch_rgb_reduce': 'sum', 'visual_prompt_strategy': 'none', 'prompt_mode': 'prebus_noshare', 'num_prompts': 5, 'use_prompt_ml': False, 'ml_beta': 0.05, 'ml_lambda': 0.05, 'ml_margin': 0.1, 'ml_alpha': 32.0, 'freeze_vit': True} =====
+2026-07-25 15:44:40,410 - trainable params: 1,275,838
+2026-07-25 15:44:41,542 - START TRAIN | epochs=30 patience=10 metric=accuracy out=/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/v3_targeted_ablation/v3_ordinal_prebus_noshare
+2026-07-25 15:55:34,038 - [E1] train 3.4520/0.3240 val 2.9353/0.4405 qwk 0.4574 lr 4.81e-05
+2026-07-25 15:55:38,015 -   new best_acc=0.4405 -> best_acc.pt
+2026-07-25 15:55:41,436 -   new best_kappa=0.4574 -> best_kappa.pt
+2026-07-25 15:55:46,196 -   epoch time 664.7s
+2026-07-25 16:06:13,327 - [E2] train 3.0053/0.4105 val 2.5917/0.4160 qwk 0.5714 lr 9.75e-05
+2026-07-25 16:06:16,290 -   new best_kappa=0.5714 -> best_kappa.pt
+2026-07-25 16:06:19,201 -   epoch time 633.0s
+2026-07-25 16:16:45,935 - [E3] train 2.6644/0.4486 val 2.6356/0.4859 qwk 0.5738 lr 1.65e-04
+2026-07-25 16:16:49,579 -   new best_acc=0.4859 -> best_acc.pt
+2026-07-25 16:16:52,573 -   new best_kappa=0.5738 -> best_kappa.pt
+2026-07-25 16:16:57,633 -   epoch time 638.4s
+2026-07-25 16:27:39,806 - [E4] train 2.3978/0.5065 val 2.1955/0.5485 qwk 0.6452 lr 2.33e-04
+2026-07-25 16:27:44,218 -   new best_acc=0.5485 -> best_acc.pt
+2026-07-25 16:27:49,112 -   new best_kappa=0.6452 -> best_kappa.pt
+2026-07-25 16:27:54,160 -   epoch time 656.5s
+2026-07-25 16:38:38,905 - [E5] train 2.2940/0.5084 val 3.0299/0.4687 qwk 0.4834 lr 2.82e-04
+2026-07-25 16:38:43,139 -   epoch time 649.0s

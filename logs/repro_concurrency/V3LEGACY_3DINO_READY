@@ -1,0 +1,7 @@
+Audited 2026-07-27 UTC:
+- native 3DINO checkpoint: dim=1024, depth=24, heads=16, LayerScale=true
+- checkpoint load: missing=0; only pretrained dino_head keys are intentionally unexpected
+- adapters instantiate the DenseTransformer-v3 UnifiedDenseAdapter directly
+- full-history concat/all-token/legacy-two-stage/single-conv/post-dropout/dropout-0.3
+- adapter up projection is zero at initialization
+- BF16 CUDA full forward B=1: shape=(1,5), finite

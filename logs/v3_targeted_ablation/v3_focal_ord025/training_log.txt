@@ -1,0 +1,86 @@
+2026-07-25 16:45:37,882 - ===== densetransformer | device=cuda | mode=ordinal num_classes=5 | kwargs={'adapter_mode': 'conv_only', 'pre_adapter_mode': 'conv_channel', 'post_adapter_mode': 'conv_spatial', 'conv_dim': 16, 'window': 12, 'dropout_adapter': 0.3, 'dense_mix': 'concat', 'dense_token_scope': 'all', 'down_style': 'legacy_two_stage', 'conv_style': 'single', 'activation_style': 'legacy', 'bus_tap': 'post_dropout', 'pos_embed_strategy': 'original', 'patch_embed_strategy': 'center_weighted', 'patch_rgb_reduce': 'sum', 'visual_prompt_strategy': 'none', 'prompt_mode': 'none', 'num_prompts': 5, 'use_prompt_ml': False, 'ml_beta': 0.05, 'ml_lambda': 0.05, 'ml_margin': 0.1, 'ml_alpha': 32.0, 'freeze_vit': True} =====
+2026-07-25 16:45:57,577 - trainable params: 1,245,485
+2026-07-25 16:46:03,072 - START TRAIN | epochs=30 patience=10 metric=accuracy out=/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/v3_targeted_ablation/v3_focal_ord025
+2026-07-25 16:55:49,702 - ===== densetransformer | device=cuda | mode=ordinal num_classes=5 | kwargs={'adapter_mode': 'conv_only', 'pre_adapter_mode': 'conv_channel', 'post_adapter_mode': 'conv_spatial', 'conv_dim': 16, 'window': 12, 'dropout_adapter': 0.3, 'dense_mix': 'concat', 'dense_token_scope': 'all', 'down_style': 'legacy_two_stage', 'conv_style': 'single', 'activation_style': 'legacy', 'bus_tap': 'post_dropout', 'pos_embed_strategy': 'original', 'patch_embed_strategy': 'center_weighted', 'patch_rgb_reduce': 'sum', 'visual_prompt_strategy': 'none', 'prompt_mode': 'none', 'num_prompts': 5, 'use_prompt_ml': False, 'ml_beta': 0.05, 'ml_lambda': 0.05, 'ml_margin': 0.1, 'ml_alpha': 32.0, 'freeze_vit': True} =====
+2026-07-26 18:49:59,339 - ===== densetransformer | device=cuda | mode=ordinal num_classes=5 | kwargs={'adapter_mode': 'conv_only', 'pre_adapter_mode': 'conv_channel', 'post_adapter_mode': 'conv_spatial', 'conv_dim': 16, 'window': 12, 'dropout_adapter': 0.3, 'dense_mix': 'concat', 'dense_token_scope': 'all', 'down_style': 'legacy_two_stage', 'conv_style': 'single', 'activation_style': 'legacy', 'bus_tap': 'post_dropout', 'pos_embed_strategy': 'original', 'patch_embed_strategy': 'center_weighted', 'patch_rgb_reduce': 'sum', 'visual_prompt_strategy': 'none', 'prompt_mode': 'none', 'num_prompts': 5, 'use_prompt_ml': False, 'ml_beta': 0.05, 'ml_lambda': 0.05, 'ml_margin': 0.1, 'ml_alpha': 32.0, 'freeze_vit': True} =====
+2026-07-26 18:50:01,656 - trainable params: 1,245,485
+2026-07-26 18:50:02,668 - START TRAIN | epochs=30 patience=10 metric=accuracy out=/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/v3_targeted_ablation/v3_focal_ord025
+2026-07-26 19:01:45,286 - [E1] train 1.6877/0.3747 val 1.6252/0.4160 qwk 0.2509 lr 4.81e-05
+2026-07-26 19:01:48,677 -   new best_acc=0.4160 -> best_acc.pt
+2026-07-26 19:01:51,718 -   new best_kappa=0.2509 -> best_kappa.pt
+2026-07-26 19:01:56,434 -   epoch time 713.8s
+2026-07-26 19:13:34,610 - [E2] train 1.4259/0.4333 val 1.2374/0.4270 qwk 0.5494 lr 9.75e-05
+2026-07-26 19:13:38,476 -   new best_acc=0.4270 -> best_acc.pt
+2026-07-26 19:13:42,221 -   new best_kappa=0.5494 -> best_kappa.pt
+2026-07-26 19:13:45,762 -   epoch time 709.3s
+2026-07-26 19:25:28,101 - [E3] train 1.2584/0.4710 val 1.0530/0.4613 qwk 0.6303 lr 1.65e-04
+2026-07-26 19:25:30,047 -   new best_acc=0.4613 -> best_acc.pt
+2026-07-26 19:25:32,082 -   new best_kappa=0.6303 -> best_kappa.pt
+2026-07-26 19:25:34,958 -   epoch time 709.2s
+2026-07-26 19:37:19,436 - [E4] train 1.1663/0.4823 val 1.0170/0.5399 qwk 0.6547 lr 2.33e-04
+2026-07-26 19:37:22,499 -   new best_acc=0.5399 -> best_acc.pt
+2026-07-26 19:37:25,346 -   new best_kappa=0.6547 -> best_kappa.pt
+2026-07-26 19:37:28,329 -   epoch time 713.4s
+2026-07-26 19:49:24,047 - [E5] train 1.0948/0.5058 val 1.3523/0.4074 qwk 0.4495 lr 2.82e-04
+2026-07-26 19:49:26,353 -   epoch time 718.0s
+2026-07-26 20:00:23,910 - [E6] train 1.0487/0.5279 val 1.1355/0.4957 qwk 0.6456 lr 3.00e-04
+2026-07-26 20:00:27,030 -   epoch time 660.7s
+2026-07-26 20:11:09,327 - [E7] train 1.0162/0.5309 val 0.9671/0.5755 qwk 0.6732 lr 2.99e-04
+2026-07-26 20:11:13,657 -   new best_acc=0.5755 -> best_acc.pt
+2026-07-26 20:11:15,943 -   new best_kappa=0.6732 -> best_kappa.pt
+2026-07-26 20:11:18,797 -   epoch time 651.8s
+2026-07-26 20:22:53,024 - [E8] train 0.9409/0.5500 val 1.0408/0.5485 qwk 0.7189 lr 2.95e-04
+2026-07-26 20:22:55,220 -   new best_kappa=0.7189 -> best_kappa.pt
+2026-07-26 20:22:57,343 -   epoch time 698.5s
+2026-07-26 20:34:44,873 - [E9] train 0.9302/0.5588 val 0.8735/0.6000 qwk 0.7562 lr 2.89e-04
+2026-07-26 20:34:47,691 -   new best_acc=0.6000 -> best_acc.pt
+2026-07-26 20:34:50,180 -   new best_kappa=0.7562 -> best_kappa.pt
+2026-07-26 20:34:53,243 -   epoch time 715.9s
+2026-07-26 20:46:28,608 - [E10] train 0.8987/0.5704 val 0.8612/0.6135 qwk 0.7491 lr 2.80e-04
+2026-07-26 20:46:32,327 -   new best_acc=0.6135 -> best_acc.pt
+2026-07-26 20:46:36,827 -   epoch time 703.6s
+2026-07-26 20:57:59,579 - [E11] train 0.8730/0.5763 val 0.8522/0.6196 qwk 0.7353 lr 2.69e-04
+2026-07-26 20:58:02,873 -   new best_acc=0.6196 -> best_acc.pt
+2026-07-26 20:58:07,919 -   epoch time 691.1s
+2026-07-26 21:09:41,000 - [E12] train 0.8395/0.5939 val 0.8754/0.5890 qwk 0.7545 lr 2.56e-04
+2026-07-26 21:09:43,843 -   epoch time 695.9s
+2026-07-26 21:21:06,589 - [E13] train 0.8102/0.6011 val 0.7867/0.6282 qwk 0.7603 lr 2.41e-04
+2026-07-26 21:21:09,430 -   new best_acc=0.6282 -> best_acc.pt
+2026-07-26 21:21:12,612 -   new best_kappa=0.7603 -> best_kappa.pt
+2026-07-26 21:21:17,839 -   epoch time 694.0s
+2026-07-26 21:33:10,180 - [E14] train 0.7978/0.6102 val 0.8661/0.6086 qwk 0.7399 lr 2.25e-04
+2026-07-26 21:33:13,323 -   epoch time 715.5s
+2026-07-26 21:44:49,697 - [E15] train 0.7726/0.6158 val 0.8120/0.5902 qwk 0.7705 lr 2.07e-04
+2026-07-26 21:44:52,817 -   new best_kappa=0.7705 -> best_kappa.pt
+2026-07-26 21:44:55,211 -   epoch time 701.9s
+2026-07-26 21:56:36,198 - [E16] train 0.7453/0.6358 val 0.8267/0.5681 qwk 0.7541 lr 1.89e-04
+2026-07-26 21:56:39,305 -   epoch time 704.1s
+2026-07-26 22:08:28,097 - [E17] train 0.7156/0.6327 val 0.7985/0.6429 qwk 0.7730 lr 1.70e-04
+2026-07-26 22:08:31,729 -   new best_acc=0.6429 -> best_acc.pt
+2026-07-26 22:08:35,023 -   new best_kappa=0.7730 -> best_kappa.pt
+2026-07-26 22:08:39,523 -   epoch time 720.2s
+2026-07-26 22:20:11,233 - [E18] train 0.7082/0.6444 val 0.8703/0.6049 qwk 0.7786 lr 1.50e-04
+2026-07-26 22:20:14,598 -   new best_kappa=0.7786 -> best_kappa.pt
+2026-07-26 22:20:18,299 -   epoch time 698.8s
+2026-07-26 22:31:41,801 - [E19] train 0.6926/0.6576 val 0.7771/0.6221 qwk 0.7896 lr 1.30e-04
+2026-07-26 22:31:44,821 -   new best_kappa=0.7896 -> best_kappa.pt
+2026-07-26 22:31:48,186 -   epoch time 689.9s
+2026-07-26 22:43:16,590 - [E20] train 0.6864/0.6571 val 0.8049/0.6245 qwk 0.7753 lr 1.11e-04
+2026-07-26 22:43:20,051 -   epoch time 691.9s
+2026-07-26 22:54:59,887 - [E21] train 0.6439/0.6695 val 0.8107/0.6258 qwk 0.7894 lr 9.26e-05
+2026-07-26 22:55:02,906 -   epoch time 702.9s
+2026-07-26 23:06:30,683 - [E22] train 0.6512/0.6674 val 0.8948/0.6147 qwk 0.7717 lr 7.50e-05
+2026-07-26 23:06:33,847 -   epoch time 690.9s
+2026-07-26 23:18:16,916 - [E23] train 0.6273/0.6834 val 0.8250/0.6233 qwk 0.8029 lr 5.87e-05
+2026-07-26 23:18:20,195 -   new best_kappa=0.8029 -> best_kappa.pt
+2026-07-26 23:18:23,422 -   epoch time 709.6s
+2026-07-26 23:28:25,585 - [E24] train 0.6050/0.6964 val 0.8143/0.6270 qwk 0.7925 lr 4.39e-05
+2026-07-26 23:28:27,539 -   epoch time 604.1s
+2026-07-26 23:39:09,510 - [E25] train 0.5953/0.6925 val 0.8339/0.6282 qwk 0.7883 lr 3.10e-05
+2026-07-26 23:39:11,251 -   epoch time 643.7s
+2026-07-26 23:49:42,587 - [E26] train 0.5863/0.6983 val 0.8300/0.6233 qwk 0.8025 lr 2.01e-05
+2026-07-26 23:49:45,315 -   epoch time 634.1s
+2026-07-27 00:00:24,637 - [E27] train 0.5833/0.7067 val 0.8280/0.6221 qwk 0.8024 lr 1.14e-05
+2026-07-27 00:00:26,928 -   early stop @E27 (best accuracy)
+2026-07-27 00:00:26,929 - DONE. best_epoch=17 acc=0.6429 kappa=0.8029
+2026-07-27 00:00:26,929 - peak VRAM: allocated 9.32 GB | reserved 10.30 GB (train_bs=8)
