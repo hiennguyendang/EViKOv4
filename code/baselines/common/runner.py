@@ -6,6 +6,7 @@ Trong đó build_model(cfg) -> nn.Module (đã set requires_grad đúng).
 
 import os
 import json
+import hashlib
 import logging
 import random
 import numpy as np
@@ -55,10 +56,73 @@ class FocalOrdinalLoss(nn.Module):
         return focal + self.ordinal_weight * penalty
 
 
+def _semantic_cache_path(model, cfg):
+    cache_dir = os.environ.get("DAVPT_SEMANTIC_CACHE_DIR", "")
+    if not cache_dir:
+        return None, None
+    payload = {
+        "schema": 1,
+        "model": type(model).__name__,
+        "source_sha256": os.environ.get("SOURCE_SHA256", ""),
+        "csv_sha256": os.environ.get("CSV_SHA256", ""),
+        "pretrained_sha256": os.environ.get("DINO_SHA256", ""),
+        "seed": int(cfg.seed),
+        "num_classes": int(cfg.num_classes),
+        "dim": int(getattr(model, "dim", 0)),
+        "depth": int(getattr(model, "depth", 0)),
+        "window": int(getattr(model, "window", 0)),
+        "dense_mix": str(getattr(model, "dense_mix", "")),
+        "num_prompts": int(getattr(model, "num_prompts", 0)),
+        "guided_prompts": int(getattr(model, "guided_prompts", 0)),
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    key = hashlib.sha256(encoded).hexdigest()
+    os.makedirs(cache_dir, exist_ok=True)
+    return os.path.join(cache_dir, f"semantic_init_{key}.pt"), payload
+
+
 @torch.no_grad()
-def _initialize_semantic_mapping(model, loader, device, amp):
+def _apply_semantic_representations(model, representations):
+    """Feed cached CxD class representations through the model's mapper."""
+    if not all(hasattr(model, name) for name in (
+        "_semantic_sum", "_semantic_count", "refresh_prompt_mapping"
+    )):
+        raise RuntimeError("model lacks semantic mapping buffers required for cache")
+    model.reset_semantic_stats()
+    model._semantic_sum.copy_(representations.to(model._semantic_sum))
+    model._semantic_count.fill_(1)
+    model.refresh_prompt_mapping()
+    model.reset_semantic_stats()
+
+
+@torch.no_grad()
+def _initialize_semantic_mapping(model, loader, device, amp, cfg):
     """DA-VPT pre-pass: form class representations from ground-truth-grouped CLS tokens."""
     if not getattr(model, "use_prompt_ml", False):
+        return
+    guided = int(getattr(model, "guided_prompts", 0))
+    classes = int(getattr(model, "num_classes", cfg.num_classes))
+    if guided == classes:
+        # M=C has the exact fixed solution one prompt per class. The model
+        # constructs that identity mask before training, so a 5,698-volume
+        # forward pass cannot change the loss or mapping.
+        logging.info(
+            "DA-VPT semantic pre-pass SKIP: guided_prompts=num_classes=%d "
+            "uses the fixed one-grade-per-prompt mapping", classes
+        )
+        return
+
+    cache_path, cache_payload = _semantic_cache_path(model, cfg)
+    if cache_path and os.path.isfile(cache_path):
+        cached = torch.load(cache_path, map_location="cpu", weights_only=False)
+        if cached.get("key") != cache_payload:
+            raise RuntimeError(f"semantic cache metadata mismatch: {cache_path}")
+        representations = cached.get("class_representations")
+        expected_shape = (classes, int(getattr(model, "dim", 0)))
+        if not isinstance(representations, torch.Tensor) or tuple(representations.shape) != expected_shape:
+            raise RuntimeError(f"invalid semantic cache tensor: {cache_path}")
+        _apply_semantic_representations(model, representations)
+        logging.info("DA-VPT semantic mapping loaded from cache %s", cache_path)
         return
     rng = {
         "torch": torch.get_rng_state(),
@@ -72,14 +136,19 @@ def _initialize_semantic_mapping(model, loader, device, amp):
         # Do not iterate the real shuffled/persistent-worker train loader: that
         # would advance its private generator and worker augmentation RNG,
         # confounding raw-VPT vs DA-VPT despite the same global seed.
+        mapping_generator = torch.Generator()
+        mapping_generator.manual_seed(int(cfg.seed))
+        mapping_workers = int(os.environ.get("DAVPT_MAPPING_WORKERS", loader.num_workers))
         mapping_loader = torch.utils.data.DataLoader(
             loader.dataset,
             batch_size=loader.batch_size,
             shuffle=False,
-            num_workers=0,
-            pin_memory=False,
+            num_workers=mapping_workers,
+            pin_memory=True,
             collate_fn=loader.collate_fn,
             drop_last=False,
+            worker_init_fn=loader.worker_init_fn,
+            generator=mapping_generator,
         )
         for batch, labels in mapping_loader:
             batch, labels = batch.to(device), labels.to(device)
@@ -91,15 +160,28 @@ def _initialize_semantic_mapping(model, loader, device, amp):
             with ctx:
                 model(batch)
             model.accumulate_semantic_stats(labels)
+        representations = (
+            model._semantic_sum / model._semantic_count.unsqueeze(1)
+        ).detach().cpu()
         model.refresh_prompt_mapping()
         model.reset_semantic_stats()
+        if cache_path:
+            tmp = f"{cache_path}.tmp.{os.getpid()}"
+            torch.save(
+                {"key": cache_payload, "class_representations": representations}, tmp
+            )
+            os.replace(tmp, cache_path)
+            logging.info("DA-VPT semantic mapping cache saved to %s", cache_path)
     finally:
         torch.set_rng_state(rng["torch"])
         if rng["cuda"] is not None:
             torch.cuda.set_rng_state_all(rng["cuda"])
         np.random.set_state(rng["numpy"])
         random.setstate(rng["random"])
-    logging.info("DA-VPT semantic class→prompt mapping initialized from a frozen pre-pass")
+    logging.info(
+        "DA-VPT semantic class→prompt mapping initialized from a frozen pre-pass "
+        "(workers=%d)", mapping_workers
+    )
 
 
 def _setup_logging(out_dir):
@@ -174,7 +256,7 @@ def run(build_model, cfg, model_name, measure_mem=False):
         criterion = CornLoss(cfg.num_classes)
     else:
         criterion = FocalLoss(gamma=cfg.focal_gamma)
-    _initialize_semantic_mapping(model, train_loader, device, cfg.amp)
+    _initialize_semantic_mapping(model, train_loader, device, cfg.amp, cfg)
     optimizer, scheduler = build_optimizer_scheduler(model, cfg, len(train_loader))
 
     if measure_mem and device == "cuda":

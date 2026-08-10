@@ -62,33 +62,122 @@ def _predictions(criterion, logits, probs=None):
     return torch.argmax(probs, dim=1)
 
 
+def _grad_norm(grads):
+    """Stable L2 norm for a list of optional gradient tensors."""
+    total = 0.0
+    for grad in grads:
+        if grad is not None:
+            total += float(grad.detach().float().square().sum().cpu())
+    return total ** 0.5
+
+
+def _parameter_grad_norm(parameters):
+    return _grad_norm([parameter.grad for parameter in parameters])
+
+
+def _source_grad_norm(loss, parameters):
+    parameters = list(parameters)
+    if not parameters or not loss.requires_grad:
+        return 0.0
+    grads = torch.autograd.grad(
+        loss, parameters, retain_graph=True, allow_unused=True
+    )
+    return _grad_norm(grads)
+
+
 def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
                     epoch, num_classes, grad_clip=1.0, amp=False):
     model.train()
     if hasattr(model, "reset_semantic_stats"):
         model.reset_semantic_stats()
     running, preds, labels = 0.0, [], []
+    component_sums = {
+        "task": 0.0, "ml_patch_raw": 0.0, "ml_cls_raw": 0.0,
+        "ml_patch_weighted": 0.0, "ml_cls_weighted": 0.0,
+    }
     pbar = tqdm(loader, desc=f"Epoch {epoch + 1} [TRAIN]", leave=False)
     for i, (batch, y) in enumerate(pbar):
         batch, y = batch.to(device), y.to(device)
-        optimizer.zero_grad()
+        optimizer.zero_grad(set_to_none=True)
         with _amp_ctx(amp, device):
             logits = model(batch)
-            loss = _task_loss(criterion, logits, y)
+            task_loss = _task_loss(criterion, logits, y)
             if getattr(model, "use_prompt_ml", False):
-                loss = loss + model.ml_loss(y)
+                if hasattr(model, "ml_loss_components"):
+                    ml_components = model.ml_loss_components(y)
+                    ml_loss = ml_components["total"]
+                else:
+                    ml_loss = model.ml_loss(y)
+                    ml_components = {
+                        "patch_raw": ml_loss.detach().new_zeros(()),
+                        "cls_raw": ml_loss.detach().new_zeros(()),
+                        "patch_weighted": ml_loss.detach().new_zeros(()),
+                        "cls_weighted": ml_loss.detach().new_zeros(()),
+                    }
+            else:
+                ml_loss = task_loss.new_zeros(())
+                ml_components = {
+                    "patch_raw": ml_loss, "cls_raw": ml_loss,
+                    "patch_weighted": ml_loss, "cls_weighted": ml_loss,
+                }
+            loss = task_loss + ml_loss
         if hasattr(model, "accumulate_semantic_stats"):
             model.accumulate_semantic_stats(y)
         if not torch.isfinite(loss):
             raise RuntimeError(f"loss không hữu hạn ({loss.item()}) tại epoch {epoch+1} "
                                f"batch {i} — nghi AMP/FocalLoss underflow, dừng sớm.")
-        loss.backward()
+        prompt_params = (
+            list(model.prompt_parameters())
+            if hasattr(model, "prompt_parameters") else []
+        )
+        adapter_params = (
+            list(model.adapter_parameters())
+            if hasattr(model, "adapter_parameters") else []
+        )
+        task_to_prompt = ml_to_prompt = ml_to_adapter = 0.0
+        route_task_to_prompt = bool(getattr(model, "task_grad_to_prompt", True))
+        if getattr(model, "use_prompt_ml", False) and not route_task_to_prompt:
+            # Gradient surgery: focal updates the ordinary model graph, then
+            # only raw-prompt focal gradients are erased before ML backward.
+            task_loss.backward(retain_graph=True)
+            if i == 0:
+                task_to_prompt = _parameter_grad_norm(prompt_params)
+                ml_to_adapter = _source_grad_norm(ml_loss, adapter_params)
+            for parameter in prompt_params:
+                parameter.grad = None
+            ml_loss.backward()
+            if i == 0:
+                ml_to_prompt = _parameter_grad_norm(prompt_params)
+        else:
+            if i == 0:
+                task_to_prompt = _source_grad_norm(task_loss, prompt_params)
+                if getattr(model, "use_prompt_ml", False):
+                    ml_to_prompt = _source_grad_norm(ml_loss, prompt_params)
+                    ml_to_adapter = _source_grad_norm(ml_loss, adapter_params)
+            loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=grad_clip)
         optimizer.step()
         if scheduler is not None and not isinstance(
                 scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
             scheduler.step()
         running += loss.item() * batch.size(0)
+        component_sums["task"] += task_loss.item() * batch.size(0)
+        component_sums["ml_patch_raw"] += float(ml_components["patch_raw"].detach()) * batch.size(0)
+        component_sums["ml_cls_raw"] += float(ml_components["cls_raw"].detach()) * batch.size(0)
+        component_sums["ml_patch_weighted"] += float(ml_components["patch_weighted"].detach()) * batch.size(0)
+        component_sums["ml_cls_weighted"] += float(ml_components["cls_weighted"].detach()) * batch.size(0)
+        if i == 0:
+            logging.info(
+                "DA-VPT batch0 E%d | task=%.6f patch_raw=%.6f cls_raw=%.6f "
+                "patch_weighted=%.6f cls_weighted=%.6f total=%.6f | "
+                "grad task->prompt=%.6e ML->prompt=%.6e ML->adapter=%.6e route_task=%s",
+                epoch + 1, float(task_loss.detach()),
+                float(ml_components["patch_raw"].detach()),
+                float(ml_components["cls_raw"].detach()),
+                float(ml_components["patch_weighted"].detach()),
+                float(ml_components["cls_weighted"].detach()), float(loss.detach()),
+                task_to_prompt, ml_to_prompt, ml_to_adapter, route_task_to_prompt,
+            )
         probs = _class_probs(criterion, logits)
         preds.extend(_predictions(criterion, logits, probs).detach().cpu().numpy())
         labels.extend(y.detach().cpu().numpy())
@@ -96,6 +185,14 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
     if hasattr(model, "refresh_prompt_mapping"):
         model.refresh_prompt_mapping()
     epoch_loss = running / len(loader.dataset)
+    logging.info(
+        "DA-VPT epoch components E%d | %s",
+        epoch + 1,
+        " ".join(
+            f"{key}={value / len(loader.dataset):.6f}"
+            for key, value in component_sums.items()
+        ),
+    )
     return epoch_loss, compute_metrics(preds, labels, num_classes)
 
 

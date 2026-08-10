@@ -19,8 +19,8 @@ from typing import Any
 
 ROOT = Path("/network-volume/hungph-data/evk")
 RUN_ROOT = ROOT / "output/server_compare/hungph/protocol_bs8_amp_nw8_seed42"
-OUT_MD = ROOT / "docs/HUNGPH_LIVE_RESULTS.md"
-OUT_CSV = ROOT / "docs/HUNGPH_LIVE_RESULTS.csv"
+OUT_MD = ROOT / "docs/now/HUNGPH_LIVE_RESULTS.md"
+OUT_CSV = ROOT / "docs/now/HUNGPH_LIVE_RESULTS.csv"
 
 
 @dataclass
@@ -33,6 +33,7 @@ class Run:
     kind: str  # baseline | v4 | davpt_auto
     highlight: bool = False
     invalid_reason: str = ""
+    exclude_from_best: bool = False
 
 
 BASELINES = [
@@ -142,31 +143,27 @@ def bold_if_best(text: str, value: Any, best: Any) -> str:
     return text
 
 
-def select_by_test_accuracy(metrics: dict[str, Any]) -> tuple[dict[str, Any], str]:
-    """Pick the evaluated checkpoint with the higher test accuracy.
+CHECKPOINTS = (
+    ("best_acc", "best_acc.pt", "test_best_acc", "Best validation Accuracy"),
+    ("best_kappa", "best_kappa.pt", "test_best_kappa", "Best validation Kappa"),
+)
 
-    Keep every displayed metric from the same checkpoint.  Candidate order is
-    intentional: an exact accuracy tie stays with best_acc.pt.
-    """
-    candidates = [
-        ("best_acc.pt", metrics.get("test_best_acc")),
-        ("best_kappa.pt", metrics.get("test_best_kappa")),
-    ]
-    valid = [
-        (checkpoint, result)
-        for checkpoint, result in candidates
-        if isinstance(result, dict) and isinstance(result.get("accuracy"), (int, float))
-    ]
-    if valid:
-        checkpoint, result = max(valid, key=lambda item: item[1]["accuracy"])
-        return result, checkpoint
 
-    # Compatibility fallback for incomplete/legacy artifacts that did not
-    # evaluate both checkpoints.
-    fallback = metrics.get("test")
-    if not isinstance(fallback, dict):
-        fallback = metrics
-    return (fallback if isinstance(fallback, dict) else {}), "—"
+def metrics_for_checkpoint(metrics: dict[str, Any], checkpoint_tag: str) -> dict[str, Any]:
+    """Return one fixed checkpoint's metrics without cross-checkpoint selection."""
+    spec = next(item for item in CHECKPOINTS if item[0] == checkpoint_tag)
+    nested = metrics.get(spec[2])
+    if checkpoint_tag == "best_acc":
+        # Legacy top-level full evaluation is best_acc. Merge the newer nested
+        # value over it so older runs retain detailed metrics until backfill.
+        fallback = metrics.get("test")
+        if not isinstance(fallback, dict):
+            fallback = metrics
+        result = dict(fallback) if isinstance(fallback, dict) else {}
+        if isinstance(nested, dict):
+            result.update(nested)
+        return result
+    return nested if isinstance(nested, dict) else {}
 
 
 def last_epoch(log_text: str) -> int | None:
@@ -197,7 +194,7 @@ def status_for(run: Run, metrics_path: Path, commands: str, log_text: str) -> st
     return "⏳ PENDING"
 
 
-def values(run: Run, commands: str) -> dict[str, Any]:
+def values(run: Run, commands: str, checkpoint_tag: str) -> dict[str, Any]:
     if run.kind == "baseline":
         metrics_path = run.out_dir / "test_evaluation/test_metrics.json"
     elif run.kind == "davpt_auto":
@@ -215,7 +212,18 @@ def values(run: Run, commands: str) -> dict[str, Any]:
     meta = read_json(run.out_dir / "meta.json")
     log_text = read_text(run.log)
 
-    primary, checkpoint = select_by_test_accuracy(metrics)
+    checkpoint = next(item[1] for item in CHECKPOINTS if item[0] == checkpoint_tag)
+    checkpoint_weight = run.out_dir / checkpoint
+    artifact_dir = run.out_dir / "test_evaluation" / checkpoint_tag
+    full_artifacts = all((artifact_dir / name).is_file() for name in (
+        "test_metrics.json", "confusion.png", "per_class.csv", "predictions.npz",
+        "checkpoint_manifest.json",
+    ))
+    primary = (
+        read_json(artifact_dir / "test_metrics.json")
+        if full_artifacts
+        else metrics_for_checkpoint(metrics, checkpoint_tag)
+    )
     if run.kind == "baseline" or (
         run.kind == "davpt_auto" and (run.out_dir / "test_evaluation").is_dir()
     ):
@@ -240,8 +248,9 @@ def values(run: Run, commands: str) -> dict[str, Any]:
             if run.invalid_reason
             else status_for(run, metrics_path, commands, log_text)
         ),
-        "checkpoint": checkpoint,
-        "valid_for_comparison": not bool(run.invalid_reason),
+        "checkpoint": checkpoint if checkpoint_weight.is_file() else "—",
+        "full_eval": "✅ FULL" if full_artifacts else ("⏳ PENDING" if checkpoint_weight.is_file() else "—"),
+        "valid_for_comparison": not bool(run.invalid_reason) and not run.exclude_from_best,
     }
 
 
@@ -411,75 +420,112 @@ def planned_runs() -> list[Run]:
                         True,
                     )
                 )
+
+    # Native-3DINO + exact v3-legacy W24 gated DA-VPT sweep. Runs are
+    # discovered so every completed gate is added automatically without
+    # editing this updater. The final split-weight B8 probe is displayed like
+    # the other B8 runs but does not feed back into architecture selection.
+    davpt_w24 = RUN_ROOT / "davpt_3dino_w24" / "runs"
+    if davpt_w24.is_dir():
+        for out_dir in sorted(p for p in davpt_w24.iterdir() if p.is_dir()):
+            name = out_dir.name
+            is_split_probe = name == "H1_final_winner_beta100_lambda020"
+            label = f"3DINO W24 DA-VPT / {name}"
+            if is_split_probe:
+                label += " (beta=.10, lambda=.02)"
+            runs.append(
+                Run(
+                    "3DINO W24 DA-VPT",
+                    name,
+                    label,
+                    out_dir,
+                    davpt_w24 / f"{name}.launch.log",
+                    "baseline",
+                    True,
+                    "",
+                    False,
+                )
+            )
     return runs
 
 
 def main() -> None:
     commands = active_commands()
-    rows = [(run, values(run, commands)) for run in planned_runs()]
-    done_rows = [
-        row for _, row in rows
-        if row["status"].startswith("✅") and row.get("valid_for_comparison", True)
-    ]
-    best = {
-        "accuracy": max((r["accuracy"] for r in done_rows if isinstance(r["accuracy"], (int, float))), default=None),
-        "kappa": max((r["kappa"] for r in done_rows if isinstance(r["kappa"], (int, float))), default=None),
-        "auc_macro": max((r["auc_macro"] for r in done_rows if isinstance(r["auc_macro"], (int, float))), default=None),
-        "trainable": min((r["trainable"] for r in done_rows if isinstance(r["trainable"], (int, float))), default=None),
-        "storage_mb": min((r["storage_mb"] for r in done_rows if isinstance(r["storage_mb"], (int, float))), default=None),
-        "peak_gb": min((r["peak_gb"] for r in done_rows if isinstance(r["peak_gb"], (int, float))), default=None),
+    runs = planned_runs()
+    tables = {
+        checkpoint_tag: [(run, values(run, commands, checkpoint_tag)) for run in runs]
+        for checkpoint_tag, _, _, _ in CHECKPOINTS
     }
-    done = sum(row[1]["status"].startswith("✅") for row in rows)
-    running = sum(row[1]["status"].startswith("🔄") for row in rows)
-    failed = sum(row[1]["status"].startswith("❌") for row in rows)
-    pending = sum(row[1]["status"].startswith("⏳") for row in rows)
+    status_rows = tables["best_acc"]
+    done = sum(row[1]["status"].startswith("✅") for row in status_rows)
+    running = sum(row[1]["status"].startswith("🔄") for row in status_rows)
+    failed = sum(row[1]["status"].startswith("❌") for row in status_rows)
+    pending = sum(row[1]["status"].startswith("⏳") for row in status_rows)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
     lines = [
         "# Tiến độ thực nghiệm trên server hungph",
         "",
         f"> Tự động cập nhật: **{now}** · Protocol: batch 8 thật, BF16 AMP, NW8, seed 42, 30 epochs.",
-        "> Với mỗi run, bảng chọn checkpoint có **test Accuracy cao hơn** giữa `best_acc.pt` và "
-        "`best_kappa.pt`; mọi metric trên một hàng lấy đồng bộ từ checkpoint đó. Nếu hòa, ưu tiên `best_acc.pt`.",
+        "> Kết quả được tách cố định theo checkpoint; không chọn checkpoint bằng metric test.",
         "> Kappa được hiển thị theo phần trăm như slide tham chiếu.",
-        "> **Lưu ý phương pháp:** đây là bảng exploratory/test-selected (oracle giữa hai checkpoint), "
-        "không phải protocol test mù để báo cáo kết quả cuối trong paper.",
+        "> Run `H1_final_winner_beta100_lambda020` giữ batch 8, copy kiến trúc thắng giữa G2/G4 "
+        "và chỉ đổi `ml_beta=.10`, `ml_lambda=.02`; run này không tham gia chọn kiến trúc.",
         "",
         f"**Tổng quan:** ✅ {done} hoàn tất · 🔄 {running} đang chạy · ❌ {failed} lỗi · ⏳ {pending} chờ.",
-        "",
-        "| Method | Model | Accuracy ↑ | Kappa ↑ | Macro AUC ↑ | TrainableParams ↓ | Storage size ↓ | Peak GPU memory ↓ | Status | Checkpoint |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---|---|",
     ]
-    for run, row in rows:
-        label = f"**{run.label}**" if run.highlight else run.label
-        accuracy = fmt_size(100 * row["accuracy"], "%") if isinstance(row["accuracy"], (int, float)) else "—"
-        kappa = fmt_size(100 * row["kappa"], "%") if isinstance(row["kappa"], (int, float)) else "—"
-        auc_macro = fmt_size(100 * row["auc_macro"], "%") if isinstance(row["auc_macro"], (int, float)) else "—"
-        params = fmt_number(row["trainable"])
-        storage = fmt_size(row["storage_mb"], "MB")
-        peak = fmt_size(row["peak_gb"], "GB")
-        lines.append(
-            "| {method} | {label} | {acc} | {kappa} | {auc} | {params} | {storage} | {peak} | {status} | {checkpoint} |".format(
-                method=run.method,
-                label=label,
-                acc=bold_if_best(accuracy, row["accuracy"], best["accuracy"]),
-                kappa=bold_if_best(kappa, row["kappa"], best["kappa"]),
-                auc=bold_if_best(auc_macro, row["auc_macro"], best["auc_macro"]),
-                params=bold_if_best(params, row["trainable"], best["trainable"]),
-                storage=bold_if_best(storage, row["storage_mb"], best["storage_mb"]),
-                peak=bold_if_best(peak, row["peak_gb"], best["peak_gb"]),
-                status=row["status"],
-                checkpoint=f"`{row['checkpoint']}`" if row["checkpoint"] != "—" else "—",
+
+    for table_index, (checkpoint_tag, checkpoint_name, _, title) in enumerate(CHECKPOINTS, 1):
+        rows = tables[checkpoint_tag]
+        done_rows = [
+            row for _, row in rows
+            if row["status"].startswith("✅") and row.get("valid_for_comparison", True)
+        ]
+        best = {
+            "accuracy": max((r["accuracy"] for r in done_rows if isinstance(r["accuracy"], (int, float))), default=None),
+            "kappa": max((r["kappa"] for r in done_rows if isinstance(r["kappa"], (int, float))), default=None),
+            "auc_macro": max((r["auc_macro"] for r in done_rows if isinstance(r["auc_macro"], (int, float))), default=None),
+            "trainable": min((r["trainable"] for r in done_rows if isinstance(r["trainable"], (int, float))), default=None),
+            "storage_mb": min((r["storage_mb"] for r in done_rows if isinstance(r["storage_mb"], (int, float))), default=None),
+            "peak_gb": min((r["peak_gb"] for r in done_rows if isinstance(r["peak_gb"], (int, float))), default=None),
+        }
+        lines += [
+            "",
+            f"## Bảng {table_index} — {title} (`{checkpoint_name}`)",
+            "",
+            "| Method | Model | Accuracy ↑ | Kappa ↑ | Macro AUC ↑ | TrainableParams ↓ | Storage size ↓ | Peak GPU memory ↓ | Run status | Full test artifacts |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---|---|",
+        ]
+        for run, row in rows:
+            label = f"**{run.label}**" if run.highlight else run.label
+            accuracy = fmt_size(100 * row["accuracy"], "%") if isinstance(row["accuracy"], (int, float)) else "—"
+            kappa = fmt_size(100 * row["kappa"], "%") if isinstance(row["kappa"], (int, float)) else "—"
+            auc_macro = fmt_size(100 * row["auc_macro"], "%") if isinstance(row["auc_macro"], (int, float)) else "—"
+            params = fmt_number(row["trainable"])
+            storage = fmt_size(row["storage_mb"], "MB")
+            peak = fmt_size(row["peak_gb"], "GB")
+            lines.append(
+                "| {method} | {label} | {acc} | {kappa} | {auc} | {params} | {storage} | {peak} | {status} | {full_eval} |".format(
+                    method=run.method,
+                    label=label,
+                    acc=bold_if_best(accuracy, row["accuracy"], best["accuracy"]),
+                    kappa=bold_if_best(kappa, row["kappa"], best["kappa"]),
+                    auc=bold_if_best(auc_macro, row["auc_macro"], best["auc_macro"]),
+                    params=bold_if_best(params, row["trainable"], best["trainable"]),
+                    storage=bold_if_best(storage, row["storage_mb"], best["storage_mb"]),
+                    peak=bold_if_best(peak, row["peak_gb"], best["peak_gb"]),
+                    status=row["status"],
+                    full_eval=row["full_eval"],
+                )
             )
-        )
 
     lines += [
         "",
         "## Ghi chú vận hành",
         "",
         "- `Peak GPU memory` dùng peak allocated để cùng cách trình bày với slide cũ; reserved có thể cao hơn.",
-        "- `Checkpoint` là checkpoint có Accuracy trên test cao hơn; các metric trong hàng không được trộn giữa hai checkpoint.",
-        "- Vì checkpoint được chọn bằng test Accuracy, các số này có optimistic selection bias; báo cáo cuối nên chốt checkpoint bằng validation.",
+        "- Hai bảng cố định lần lượt dùng `best_acc.pt` và `best_kappa.pt`; metric giữa hai checkpoint không bị trộn.",
+        "- `FULL` nghĩa là checkpoint đã có metrics đầy đủ, predictions, per-class CSV và confusion matrix riêng.",
         "- Số in đậm là tốt nhất trong các run `DONE`: Accuracy/Kappa/Macro AUC cao nhất; Params/Storage/Peak GPU thấp nhất.",
         "- Swin hiện được ghi nhận lỗi OOM/NVML; scheduler không coi đây là kết quả hoàn tất.",
         "- Các biến thể 3DINO-v4 mới sẽ tự xuất hiện khi scheduler tạo output/log cho chúng.",
@@ -503,14 +549,17 @@ def main() -> None:
         "peak_gpu_memory_gb",
         "status",
         "checkpoint",
+        "checkpoint_role",
+        "full_evaluation_status",
         "output_dir",
     ]
     temp_csv = OUT_CSV.with_name(f".{OUT_CSV.name}.{os.getpid()}.tmp")
     with temp_csv.open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=csv_fields)
         writer.writeheader()
-        for run, row in rows:
-            writer.writerow(
+        for checkpoint_tag, checkpoint_name, _, _ in CHECKPOINTS:
+            for run, row in tables[checkpoint_tag]:
+                writer.writerow(
                 {
                     "method": run.method,
                     "model": run.label,
@@ -546,10 +595,12 @@ def main() -> None:
                         else ""
                     ),
                     "status": row["status"],
-                    "checkpoint": "" if row["checkpoint"] == "—" else row["checkpoint"],
+                    "checkpoint": checkpoint_name,
+                    "checkpoint_role": checkpoint_tag,
+                    "full_evaluation_status": row["full_eval"],
                     "output_dir": str(run.out_dir),
                 }
-            )
+                )
     os.replace(temp_csv, OUT_CSV)
 
 

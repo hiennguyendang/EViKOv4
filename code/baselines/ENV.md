@@ -51,4 +51,4 @@ và sau đó xác nhận kết luận qua nhiều seed.
 - Môi trường đang chạy thực tế là NumPy 1.26.4 + PyTorch 2.3.1+cu121, không phải NumPy 2.2.6.
 - Muốn kết quả tuyệt đối tất định hơn nữa có thể thêm `torch.use_deterministic_algorithms(True)` vào
   `common/engine.py::seed_everything`, nhưng vài op sẽ báo lỗi/không có kernel → hiện KHÔNG bật để tránh vỡ.
-- Audit đầy đủ và thiết kế DA-VPT batch/memory: `docs/REPRODUCIBILITY_AND_DAVPT_BATCH.md`.
+- Audit đầy đủ và thiết kế DA-VPT batch/memory: `docs/now/REPRODUCIBILITY_AND_DAVPT_BATCH.md`.

@@ -1,5 +1,0 @@
-[2026-07-27 14:10:33 UTC] START v3legacy_3dino_focal loss=focal ordinal_weight=0
-[2026-07-27 14:10:33 UTC] START v3legacy_3dino_focal_ord01 loss=focal_ordinal ordinal_weight=0.1
-[2026-07-27 19:15:25 UTC] DONE v3legacy_3dino_focal_ord01
-[2026-07-27 19:44:06 UTC] DONE v3legacy_3dino_focal
-[2026-07-27 19:44:07 UTC] v3legacy-3DINO pair complete

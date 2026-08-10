@@ -23,6 +23,24 @@ def main():
     )
     parser.add_argument("--dropout_adapter", type=float, default=0.3)
     parser.add_argument("--dense_mix", choices=["concat", "weighted_sum"], default="concat")
+    parser.add_argument("--prompt_mode", choices=["none", "davpt"], default="none")
+    parser.add_argument("--num_prompts", type=int, default=5)
+    parser.add_argument("--guided_prompts", type=int, default=None)
+    parser.add_argument("--use_prompt_ml", action="store_true")
+    parser.add_argument("--ml_beta", type=float, default=0.05)
+    parser.add_argument("--ml_lambda", type=float, default=0.05)
+    parser.add_argument("--ml_margin", type=float, default=0.1)
+    parser.add_argument("--ml_alpha", type=float, default=32.0)
+    parser.add_argument("--ml_pool", choices=["mean"], default="mean")
+    parser.add_argument("--ml_last_n", type=int, default=1)
+    parser.add_argument(
+        "--task_grad_to_prompt", choices=["on", "off"], default="on",
+        help="off removes focal gradients from raw prompts while preserving ML gradients",
+    )
+    parser.add_argument(
+        "--last_prompt_to_head", choices=["on", "off"], default="off",
+        help="mean [CLS; final prompt outputs] before the unchanged Linear(D,5) head",
+    )
     args = parser.parse_args()
     cfg = config_from_args(
         args,
@@ -38,7 +56,23 @@ def main():
         bus_tap="post_dropout",
         pre_adapter_mode="conv_channel",
         post_adapter_mode="conv_spatial",
+        prompt_mode=args.prompt_mode,
+        num_prompts=args.num_prompts,
+        guided_prompts=args.guided_prompts,
+        use_prompt_ml=args.use_prompt_ml,
+        ml_beta=args.ml_beta,
+        ml_lambda=args.ml_lambda,
+        ml_margin=args.ml_margin,
+        ml_alpha=args.ml_alpha,
+        ml_pool=args.ml_pool,
+        ml_last_n=args.ml_last_n,
+        task_grad_to_prompt=args.task_grad_to_prompt == "on",
+        last_prompt_to_head=args.last_prompt_to_head == "on",
     )
+    if args.task_grad_to_prompt == "off" and not args.use_prompt_ml:
+        parser.error("--task_grad_to_prompt off requires --use_prompt_ml")
+    if args.last_prompt_to_head == "on" and args.prompt_mode == "none":
+        parser.error("--last_prompt_to_head on requires --prompt_mode davpt")
     run(build_model, cfg, "densetransformer_3dino")
 
 

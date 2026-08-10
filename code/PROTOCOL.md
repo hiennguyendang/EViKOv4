@@ -148,7 +148,7 @@ rủi ro NaN. Engine có chốt `isfinite` sẽ dừng ngay nếu loss ra NaN/In
 Ngoài các trường trên, run cuối phải có source/data/pretrain SHA256, environment lock thật,
 strict-determinism diagnostic và so trajectory/hash theo step. Kết luận khoa học phải được xác
 nhận qua nhiều seed. Checklist và decision tree đầy đủ nằm tại
-`docs/REPRODUCIBILITY_AND_DAVPT_BATCH.md`.
+`docs/now/REPRODUCIBILITY_AND_DAVPT_BATCH.md`.
 
 ---
 
@@ -205,4 +205,4 @@ mean-patch/CLS feature ở các guided layer, bắt đầu 8 entry mỗi class (
 Queue phải train-only, detached, deterministic và được checkpoint đầy đủ. Đây không phải exact
 batch 40; nếu cần exact virtual batch 32 thì dùng two-pass gradient cache, không dùng accumulation.
 Thiết kế, công thức, memory estimate và ablation gate nằm trong
-`docs/REPRODUCIBILITY_AND_DAVPT_BATCH.md`.
+`docs/now/REPRODUCIBILITY_AND_DAVPT_BATCH.md`.
