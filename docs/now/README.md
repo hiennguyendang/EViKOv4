@@ -8,6 +8,8 @@
    — kiến trúc, run plan và artifact của sweep đang chạy.
 4. [`DAVPT_3DINO_W24_SELECTION_PROVENANCE.md`](DAVPT_3DINO_W24_SELECTION_PROVENANCE.md) — provenance quyết
    định của sweep.
+5. [`REPRODUCIBILITY_QUALIFICATION_PROTOCOL_20260820.md`](REPRODUCIBILITY_QUALIFICATION_PROTOCOL_20260820.md)
+   — gate kiểm định tái lập trước mọi quyết định chọn model.
 
 Tài liệu hỗ trợ còn giá trị:
 

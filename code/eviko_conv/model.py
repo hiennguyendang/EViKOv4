@@ -34,7 +34,9 @@ class EvikoConvModel(nn.Module):
         adapter_layers="all",
         # ---- v4.x opt-in (mặc định TẮT = hành vi cũ) ----
         use_vpt=False, vpt_len=5, vpt_ctx="densebus", vpt_share_up=True, vpt_pool="attn",
-        vpt_mode="context",
+        vpt_dualbus_fusion="concat_gated",
+        vpt_mode="context", vpt_base_mode="legacy", prompt_head_mode="cls",
+        vpt_generator="pool", vpt_update="base",
         use_ml=False, ml_beta=0.1, ml_lambda=0.1, ml_layers="deep_quarter",
         ml_margin=0.1, ml_alpha=32.0, ml_feat="attn", ml_proxy="auto",
         guided_prompts=None, ml_pool="tokens",
@@ -77,7 +79,13 @@ class EvikoConvModel(nn.Module):
             self.pre = None
             self.post = None
 
-        self.head = build_head(head_type, adapter_cfg.dim, num_classes, dropout=head_dropout)
+        if prompt_head_mode not in {"cls", "concat"}:
+            raise ValueError("prompt_head_mode must be cls|concat")
+        if prompt_head_mode == "concat" and not use_vpt:
+            raise ValueError("prompt_head_mode=concat requires use_vpt")
+        self.prompt_head_mode = prompt_head_mode
+        head_dim = adapter_cfg.dim * (vpt_len + 1) if prompt_head_mode == "concat" else adapter_cfg.dim
+        self.head = build_head(head_type, head_dim, num_classes, dropout=head_dropout)
         self.pool = pool
         self.head_type = head_type
         self.freeze_backbone = freeze_backbone
@@ -104,9 +112,31 @@ class EvikoConvModel(nn.Module):
         self.use_vpt = use_vpt
         self.vpt_ctx = vpt_ctx
         self.vpt_len = vpt_len
+        if vpt_dualbus_fusion not in {"concat_gated", "true_mix"}:
+            raise ValueError("vpt_dualbus_fusion must be concat_gated|true_mix")
+        self.vpt_dualbus_fusion = vpt_dualbus_fusion
         self.vpt_mode = vpt_mode
+        if vpt_base_mode not in {"legacy", "no_base", "semantic"}:
+            raise ValueError(f"vpt_base_mode must be legacy|no_base|semantic, got {vpt_base_mode}")
+        if vpt_base_mode == "semantic" and vpt_mode != "context":
+            raise ValueError("semantic base requires vpt_mode=context")
+        self.vpt_base_mode = vpt_base_mode
+        if vpt_generator not in {"pool", "cross"}:
+            raise ValueError("vpt_generator must be pool|cross")
+        if vpt_update not in {"base", "scalar", "gru_no_replace", "gru_replace"}:
+            raise ValueError("invalid vpt_update")
+        if vpt_generator == "cross" and vpt_base_mode != "semantic":
+            raise ValueError("cross generator requires a semantic D-space base")
+        self.vpt_generator = vpt_generator
+        self.vpt_update = vpt_update
+        self._generator_diag = None
         depth_ = adapter_cfg.depth
         self._vpt_active = set(range(depth_))
+        self.raw_prompts = None
+        self.vpt_gen = None
+        self.semantic_pool_gen = None
+        self.semantic_cross_gen = None
+        self.vpt_gate = None
         if use_vpt and vpt_mode == "context":
             assert use_adapter, "VPT context cần use_adapter=True (context lấy từ bottleneck ConvPass)"
             assert adapter_cfg.adapter_variant == "dense", \
@@ -114,7 +144,8 @@ class EvikoConvModel(nn.Module):
             assert adapter_cfg.dense_mode != "none", "VPT context cần dense_mode != none (cần bottleneck history)"
             from .ext.vpt import VptPromptGen, AttnPool
             dp = adapter_cfg.dp
-            ctx_dim = dp * (2 if vpt_ctx in {"both", "dualbus_gated"} else 1)
+            ctx_dim = dp * (2 if vpt_ctx == "both" or
+                            (vpt_ctx == "dualbus_gated" and vpt_dualbus_fusion == "concat_gated") else 1)
             self.vpt_pool_mode = vpt_pool
             self.vpt_pool = (
                 AttnPool(dp) if vpt_pool == "attn" and vpt_ctx != "postbus" else None
@@ -127,7 +158,7 @@ class EvikoConvModel(nn.Module):
                 if vpt_pool == "attn" and vpt_ctx in {"postbus", "dualbus_gated"}
                 else None
             )
-            if vpt_ctx == "dualbus_gated":
+            if vpt_ctx == "dualbus_gated" and not (vpt_base_mode == "semantic" and vpt_generator == "cross"):
                 self.vpt_gate = nn.ModuleList([nn.Linear(2 * dp, 1) for _ in range(depth_)])
                 for gate in self.vpt_gate:
                     nn.init.zeros_(gate.weight)
@@ -135,7 +166,24 @@ class EvikoConvModel(nn.Module):
             up = None
             if vpt_share_up:
                 up = self.pre.shared.up if hasattr(self.pre, "shared") else self.pre.adapters[0].up
-            self.vpt_gen = VptPromptGen(depth_, dp, adapter_cfg.dim, vpt_len, ctx_dim, up_proj=up)
+            if vpt_base_mode == "semantic":
+                from .ext.vpt import RawDeepPrompts, SemanticPoolPromptGen, SemanticCrossPromptGen
+                # Direct D-space DA-VPT base, not an input to U_delta.
+                self.raw_prompts = RawDeepPrompts(depth_, vpt_len, adapter_cfg.dim)
+                if vpt_generator == "pool":
+                    self.semantic_pool_gen = SemanticPoolPromptGen(
+                        depth_, dp, adapter_cfg.dim, vpt_len, ctx_dim, up_proj=up,
+                        use_rho=vpt_update == "scalar",
+                    )
+                else:
+                    self.semantic_cross_gen = SemanticCrossPromptGen(
+                        depth_, dp, adapter_cfg.dim, up_proj=up, update=vpt_update,
+                    )
+            else:
+                self.vpt_gen = VptPromptGen(
+                    depth_, dp, adapter_cfg.dim, vpt_len, ctx_dim, up_proj=up,
+                    no_base=(vpt_base_mode == "no_base"),
+                )
         elif use_vpt and vpt_mode == "raw":
             from .ext.vpt import RawDeepPrompts
             self.raw_prompts = RawDeepPrompts(depth_, vpt_len, adapter_cfg.dim)   # tách hẳn adapter
@@ -191,8 +239,146 @@ class EvikoConvModel(nn.Module):
         """pool (B, n_patch, dp) -> (B, dp) theo vpt_pool_mode."""
         pool = self.vpt_pool if pool is None else pool
         if pool is not None:
-            return pool(t)
+            out = pool(t)
+            if self._generator_diag is not None and pool.last_entropy is not None:
+                self._generator_diag["attn_entropy_sum"] += float(pool.last_entropy.cpu())
+                self._generator_diag["attn_entropy_count"] += 1
+            return out
         return t.mean(dim=1)
+
+    def reset_generator_stats(self):
+        """Reset train-epoch diagnostics for context-VPT generators only."""
+        if not (self.use_vpt and self.vpt_mode == "context"):
+            self._generator_diag = None
+            return
+        self._generator_diag = {
+            "layers": 0, "prompt_norm_sum": 0.0, "delta_norm_sum": 0.0,
+            "context_norm_sum": 0.0, "pairwise_cos_sum": 0.0,
+            "pairwise_cos_count": 0, "attn_entropy_sum": 0.0,
+            "attn_entropy_count": 0, "gate_sum": 0.0, "gate_count": 0,
+            "grad_generator_sum": 0.0, "grad_generator_count": 0,
+            "grad_up_sum": 0.0, "grad_up_count": 0,
+            "grad_adapter_sum": 0.0, "grad_adapter_count": 0,
+        }
+
+    @staticmethod
+    def _grad_l2(module):
+        total = None
+        for param in module.parameters():
+            if param.grad is not None:
+                value = param.grad.detach().float().square().sum()
+                total = value if total is None else total + value
+        return None if total is None else float(total.sqrt().cpu())
+
+    def capture_generator_gradients(self):
+        """Record one optimizer-step gradient snapshot for source-required audit."""
+        if self._generator_diag is None:
+            return
+        generator = (
+            self.semantic_cross_gen if self.vpt_generator == "cross"
+            else self.semantic_pool_gen if self.vpt_base_mode == "semantic"
+            else self.vpt_gen
+        )
+        groups = (
+            ("grad_generator", getattr(generator, "W_gen", generator)),
+            ("grad_up", generator.up),
+            ("grad_adapter", nn.ModuleList([self.pre, self.post])),
+        )
+        for name, module in groups:
+            value = self._grad_l2(module)
+            if value is not None:
+                self._generator_diag[f"{name}_sum"] += value
+                self._generator_diag[f"{name}_count"] += 1
+
+    def generator_diagnostics(self):
+        """JSON-serializable epoch diagnostics; no-base fields are explicit N/A."""
+        d = self._generator_diag
+        if d is None or d["layers"] == 0:
+            return None
+        mean = lambda key: d[f"{key}_sum"] / max(1, d[f"{key}_count"])
+        base_mode = self.vpt_base_mode
+        generator = (
+            self.semantic_cross_gen if self.vpt_generator == "cross"
+            else self.semantic_pool_gen if base_mode == "semantic"
+            else self.vpt_gen
+        )
+        base_norm = (
+            float(self.raw_prompts.prompt.detach().float().norm(dim=-1).mean().cpu())
+            if base_mode == "semantic" else "not_applicable"
+        )
+        delta_norm = d["delta_norm_sum"] / d["layers"]
+        rho = (
+            [float(value) for value in torch.sigmoid(generator.theta_rho.detach()).cpu()]
+            if getattr(generator, "theta_rho", None) is not None else "not_applicable"
+        )
+        out = {
+            "source": self.vpt_ctx,
+            "decoder": "share" if not generator._own_up else "no_share",
+            "base_mode": base_mode,
+            "prompt_norm": d["prompt_norm_sum"] / d["layers"],
+            "delta_norm": delta_norm,
+            "base_norm": base_norm,
+            "delta_base_ratio": (
+                delta_norm / max(base_norm, 1e-12) if base_mode == "semantic" else "not_applicable"
+            ),
+            "rho": rho,
+            "gate": mean("gate") if d["gate_count"] else "not_applicable",
+            "attention_entropy": mean("attn_entropy") if d["attn_entropy_count"] else "not_applicable",
+            "attention_diversity": "not_applicable_single_pool_per_source",
+            "pairwise_prompt_cosine": (
+                d["pairwise_cos_sum"] / d["pairwise_cos_count"]
+                if d["pairwise_cos_count"] else "not_applicable"
+            ),
+            "grad_base": (
+                self._grad_l2(self.raw_prompts) if base_mode == "semantic" else "not_applicable"
+            ),
+            "grad_generator": mean("grad_generator") if d["grad_generator_count"] else 0.0,
+            "grad_up": mean("grad_up") if d["grad_up_count"] else 0.0,
+            "grad_adapter": mean("grad_adapter") if d["grad_adapter_count"] else 0.0,
+        }
+        return out
+
+    def _record_generator_layer(self, prompt, delta, context, gate=None, decoder=None):
+        if self._generator_diag is None:
+            return
+        with torch.no_grad():
+            d = self._generator_diag
+            d["layers"] += 1
+            d["prompt_norm_sum"] += float(prompt.float().norm(dim=-1).mean().cpu())
+            decoder = self.vpt_gen if decoder is None else decoder
+            projected_delta = decoder.up(delta)
+            d["delta_norm_sum"] += float(projected_delta.float().norm(dim=-1).mean().cpu())
+            d["context_norm_sum"] += float(context.float().norm(dim=-1).mean().cpu())
+            if prompt.shape[1] > 1:
+                pn = torch.nn.functional.normalize(prompt.float(), dim=-1)
+                sim = pn @ pn.transpose(-1, -2)
+                tri = torch.triu_indices(prompt.shape[1], prompt.shape[1], offset=1, device=prompt.device)
+                d["pairwise_cos_sum"] += float(sim[:, tri[0], tri[1]].mean().cpu())
+                d["pairwise_cos_count"] += 1
+            if gate is not None:
+                d["gate_sum"] += float(gate.float().mean().cpu())
+                d["gate_count"] += 1
+
+    def _record_cross_generator_layer(self, prompt, delta, attention, gate=None):
+        if self._generator_diag is None:
+            return
+        with torch.no_grad():
+            d = self._generator_diag
+            d["layers"] += 1
+            d["prompt_norm_sum"] += float(prompt.float().norm(dim=-1).mean().cpu())
+            d["delta_norm_sum"] += float(delta.float().norm(dim=-1).mean().cpu())
+            entropy = -(attention * attention.clamp_min(1e-12).log()).sum(dim=-1).mean()
+            d["attn_entropy_sum"] += float(entropy.cpu())
+            d["attn_entropy_count"] += 1
+            if attention.shape[1] > 1:
+                maps = torch.nn.functional.normalize(attention.float(), dim=-1)
+                sim = maps @ maps.transpose(-1, -2)
+                tri = torch.triu_indices(attention.shape[1], attention.shape[1], offset=1, device=attention.device)
+                d["pairwise_cos_sum"] += float(sim[:, tri[0], tri[1]].mean().cpu())
+                d["pairwise_cos_count"] += 1
+            if gate is not None:
+                d["gate_sum"] += float(gate.float().mean().cpu())
+                d["gate_count"] += 1
 
     def _attn_with_prompts(self, blk, l, xn, hist_pre, hist_post):
         """VPT-deep: chèn M prompt vào attention rồi bỏ. raw=prompt học thẳng; context=sinh từ bus."""
@@ -212,7 +398,11 @@ class EvikoConvModel(nn.Module):
                 # At this point post_l does not exist yet; hist_post contains
                 # exactly post_0..post_{l-1}, so this has no causal cycle.
                 d_post = post_bus.mix_in(hist_post, l) if post_bus is not None else None
-            if self.vpt_ctx == "local":
+            if self.vpt_base_mode == "semantic" and self.vpt_generator == "cross":
+                # Cross mode consumes token K/V directly below; never apply the
+                # legacy pooled pre/post fusion (especially forbidden for both).
+                ctx = None
+            elif self.vpt_ctx == "local":
                 ctx = self._pool_ctx(a_local)
             elif self.vpt_ctx in {"densebus", "prebus"}:
                 ctx = self._pool_ctx(d_pre)
@@ -233,10 +423,41 @@ class EvikoConvModel(nn.Module):
                 )
                 gate = torch.sigmoid(self.vpt_gate[l](torch.cat([c_pre, c_post], dim=-1)))
                 # Keep the two latent bases separate; W_gen learns their fusion.
-                ctx = torch.cat([gate * c_pre, (1.0 - gate) * c_post], dim=-1)
-            P = self.vpt_gen(l, ctx)                            # (B, M, D)
+                if self.vpt_dualbus_fusion == "true_mix":
+                    # A single decoder sees the convex mixture, so W_gen cannot
+                    # absorb gate scale independently for pre and post columns.
+                    ctx = gate * c_pre + (1.0 - gate) * c_post
+                else:
+                    ctx = torch.cat([gate * c_pre, (1.0 - gate) * c_post], dim=-1)
+            if self.vpt_base_mode == "semantic" and self.vpt_generator == "cross":
+                if self.vpt_ctx == "prebus":
+                    cross_tokens = a_local
+                elif self.vpt_ctx == "dualbus_gated":
+                    # G3/both is direct token-axis KV concatenation: no legacy
+                    # pre/post fusion gate, projector, or residual alignment.
+                    post_tokens = d_post if d_post is not None else torch.zeros_like(a_local)
+                    cross_tokens = torch.cat([a_local, post_tokens], dim=1)
+                else:
+                    raise RuntimeError("cross generator source must be prebus|dualbus_gated")
+                base = self.raw_prompts.layer(l, B)
+                P, delta_d, attention_map, update_gate = self.semantic_cross_gen(l, base, cross_tokens)
+                self._record_cross_generator_layer(P, delta_d, attention_map, update_gate)
+            elif self.vpt_base_mode == "semantic":
+                delta = self.semantic_pool_gen.W_gen[l](ctx).view(B, self.vpt_len, self.pre.dp)
+                P = self.raw_prompts.layer(l, B) + self.semantic_pool_gen.up(delta)
+                self._record_generator_layer(
+                    P, delta, ctx, gate if self.vpt_ctx == "dualbus_gated" else None,
+                    decoder=self.semantic_pool_gen,
+                )
+            else:
+                delta = self.vpt_gen.W_gen[l](ctx).view(B, self.vpt_len, self.pre.dp)
+                if self.vpt_gen.no_base:
+                    P = self.vpt_gen.up(delta)
+                else:
+                    P = self.vpt_gen.up(self.vpt_gen.P_base[l].unsqueeze(0) + delta)
+                self._record_generator_layer(P, delta, ctx, gate if self.vpt_ctx == "dualbus_gated" else None)
         out = blk.attn(torch.cat([P, xn], dim=1))               # (B, M+N, D)
-        return out[:, self.vpt_len:, :], P                      # bỏ prompt, trả (token thật, P)
+        return out[:, self.vpt_len:, :], P, out[:, :self.vpt_len, :]
 
     def _freeze_backbone(self):
         for p in self.backbone.parameters():
@@ -248,7 +469,7 @@ class EvikoConvModel(nn.Module):
             p.requires_grad = False
         prompt_modules = [
             getattr(self, name, None)
-            for name in ("raw_prompts", "vpt_pool", "vpt_post_pool", "vpt_gen", "vpt_gate")
+            for name in ("raw_prompts", "vpt_pool", "vpt_post_pool", "vpt_gen", "semantic_pool_gen", "vpt_gate")
         ]
         for module in prompt_modules:
             if module is not None:
@@ -278,6 +499,7 @@ class EvikoConvModel(nn.Module):
 
         self._ml_cache = []
         hist_pre, hist_post = [], []
+        final_prompt_output = None
         for l, blk in enumerate(bb.blocks):
             xn = blk.norm1(x)
             active = self.use_adapter and (l in self._adapter_active)
@@ -286,13 +508,17 @@ class EvikoConvModel(nn.Module):
             if self.vpt_mode == "context" and not active:
                 vpt_here = False                                # context cần adapter (bus)
             if vpt_here:
-                a, _P = self._attn_with_prompts(blk, l, xn, hist_pre, hist_post)
+                a, _P, prompt_out = self._attn_with_prompts(blk, l, xn, hist_pre, hist_post)
+                if l == len(bb.blocks) - 1:
+                    final_prompt_output = prompt_out
                 if self.use_ml and self.training and (l in self._ml_active):
                     self._ml_cache.append((l, blk, xn, a))      # a = output SAU MHSA (saliency agg, §3.3)
             else:
                 a = blk.attn(xn)
             if blk.ls1 is not None:
                 a = blk.ls1(a)
+                if final_prompt_output is not None and l == len(bb.blocks) - 1:
+                    final_prompt_output = blk.ls1(final_prompt_output)
             x = x + a + up_pre
             xn2 = blk.norm2(x)
             m = blk.mlp(xn2)
@@ -304,6 +530,11 @@ class EvikoConvModel(nn.Module):
         x = bb.norm(x)
         self._last_cls = x[:, 0].detach()
         feat = x[:, 0] if self.pool == "cls" else x.mean(dim=1)
+        if self.prompt_head_mode == "concat":
+            if final_prompt_output is None:
+                raise RuntimeError("concat prompt head requires active prompts in the final block")
+            final_prompt_output = bb.norm(final_prompt_output)
+            feat = torch.cat([feat.unsqueeze(1), final_prompt_output], dim=1).flatten(1)
         return self.head(feat)
 
     # ---- tiện ích ----
@@ -329,12 +560,14 @@ class EvikoConvModel(nn.Module):
         pc = self.prompt_class_mask.to(labels.device)
         total, n = torch.zeros((), device=labels.device), 0
         for l, blk, xn, a in self._ml_cache:
-            if self.ml_proxy == "raw":
+            if self.ml_proxy == "raw" or self.vpt_base_mode == "semantic":
                 proxy_embed = self.raw_prompts.prompt[l]             # (P,D), static per layer
             else:
                 # Stable class anchor for context-VPT.  The full prompt used by
                 # MHSA remains U(P_base + delta(x)); delta(x) is deliberately
                 # excluded from the proxy identity.
+                if self.vpt_gen.P_base is None:
+                    raise RuntimeError("metric loss is invalid for no-base context VPT")
                 proxy_embed = self.vpt_gen.up(self.vpt_gen.P_base[l])  # (P,D)
             proxy_embed = proxy_embed[:self.guided_prompts]
             dim = proxy_embed.shape[-1]

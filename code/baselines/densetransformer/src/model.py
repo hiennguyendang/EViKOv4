@@ -18,6 +18,7 @@ visual_prompt_strategy='none', conv_dim=16, window=12, dropout_adapter=0.3.
 """
 
 import math
+from collections.abc import Mapping
 
 import torch
 from torch import nn
@@ -502,7 +503,7 @@ class UnifiedDenseAdapter(nn.Module):
 
         assert mode in self.VALID_MODES, f"Invalid mode: {mode}. Choose from {self.VALID_MODES}"
         assert window_size >= 0, f"window_size must be >= 0, got {window_size}"
-        assert dense_mix in {'concat', 'weighted_sum'}
+        assert dense_mix in {'concat', 'weighted_sum', 'mean'}
         assert dense_token_scope in {'all', 'patch'}
         assert down_style in {'legacy_two_stage', 'single'}
         assert conv_style in {'single', 'multiscale'}
@@ -656,7 +657,14 @@ class UnifiedDenseAdapter(nn.Module):
 
         return torch.cat(use, dim=-1)
 
-    def _apply_dense_sum(self, reduced: torch.Tensor, dense_in: torch.Tensor) -> torch.Tensor:
+    def _apply_dense_sum(
+        self,
+        reduced: torch.Tensor,
+        dense_in: torch.Tensor,
+        dense_self_weight: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        if dense_self_weight is not None:
+            reduced = reduced * dense_self_weight
         if dense_in is None:
             return reduced
         if self.dense_token_scope == 'patch':
@@ -726,7 +734,8 @@ class UnifiedDenseAdapter(nn.Module):
 
         return x
 
-    def forward(self, x_norm: torch.Tensor, prev_as: list, dense_in=None) -> tuple:
+    def forward(self, x_norm: torch.Tensor, prev_as: list, dense_in=None,
+                dense_self_weight=None) -> tuple:
         """
         Forward pass of the unified adapter
 
@@ -753,8 +762,8 @@ class UnifiedDenseAdapter(nn.Module):
             reduced = self.reduce_to_conv(down)
         else:
             reduced = self.down_act(self.down(cat))
-        if self.dense_mix == 'weighted_sum':
-            reduced = self._apply_dense_sum(reduced, dense_in)
+        if self.dense_mix in {'weighted_sum', 'mean'}:
+            reduced = self._apply_dense_sum(reduced, dense_in, dense_self_weight)
 
         # 4. Reshape to 3D for spatial operations
         cls, patches = self._reshape_to_3d(reduced, B)
@@ -843,6 +852,9 @@ class UnifiedDenseTransformer(nn.Module):
         conv_style: str = 'single',
         activation_style: str = 'legacy',
         bus_tap: str = 'post_dropout',
+        dense_weight_init: str = 'legacy_uniform',
+        dense_history_init_mass: float = 0.2,
+        dense_history_decay: float = 0.8,
         prompt_mode: str = 'none',
         num_prompts: int = 5,
         guided_prompts: int = None,
@@ -854,6 +866,7 @@ class UnifiedDenseTransformer(nn.Module):
         ml_alpha: float = 32.0,
         ml_pool: str = 'tokens',
         ml_layers: str = 'last1',
+        last_prompt_to_head: bool = False,
     ):
         super().__init__()
 
@@ -865,6 +878,18 @@ class UnifiedDenseTransformer(nn.Module):
         self.window = window
         self.use_dense_connections = window > 0
         self.dense_mix = dense_mix
+        if dense_weight_init not in {'legacy_uniform', 'self_recency_softmax'}:
+            raise ValueError(
+                'dense_weight_init must be legacy_uniform|self_recency_softmax, '
+                f'got {dense_weight_init}'
+            )
+        if not 0.0 < dense_history_init_mass < 1.0:
+            raise ValueError('dense_history_init_mass must be in (0, 1)')
+        if not 0.0 < dense_history_decay < 1.0:
+            raise ValueError('dense_history_decay must be in (0, 1)')
+        self.dense_weight_init = dense_weight_init
+        self.dense_history_init_mass = float(dense_history_init_mass)
+        self.dense_history_decay = float(dense_history_decay)
         assert prompt_mode in {'none', 'davpt', 'prebus_noshare'}
         assert not use_prompt_ml or prompt_mode != 'none'
         assert num_prompts <= num_classes, (
@@ -903,6 +928,8 @@ class UnifiedDenseTransformer(nn.Module):
             )
         self.ml_layers = ml_layers
         self._ml_cache = []
+        self.last_prompt_to_head = bool(last_prompt_to_head)
+        self.last_prompt_output = None
 
         pre_mode = pre_adapter_mode if pre_adapter_mode is not None else adapter_mode
         post_mode = post_adapter_mode if post_adapter_mode is not None else adapter_mode
@@ -978,9 +1005,18 @@ class UnifiedDenseTransformer(nn.Module):
         if self.use_dense_connections and dense_mix == 'weighted_sum':
             self.pre_dense_W = nn.Parameter(torch.zeros(depth, depth))
             self.post_dense_W = nn.Parameter(torch.zeros(depth, depth))
+            if dense_weight_init == 'self_recency_softmax':
+                self.pre_dense_self_logit = nn.Parameter(torch.zeros(depth))
+                self.post_dense_self_logit = nn.Parameter(torch.zeros(depth))
+                self._init_self_recency_logits()
+            else:
+                self.register_parameter('pre_dense_self_logit', None)
+                self.register_parameter('post_dense_self_logit', None)
         else:
             self.register_parameter('pre_dense_W', None)
             self.register_parameter('post_dense_W', None)
+            self.register_parameter('pre_dense_self_logit', None)
+            self.register_parameter('post_dense_self_logit', None)
 
         self.adapter_config = {
             'pre_adapter_mode': pre_mode,
@@ -989,6 +1025,9 @@ class UnifiedDenseTransformer(nn.Module):
             'window': window,
             'use_dense_connections': self.use_dense_connections,
             'dense_mix': dense_mix,
+            'dense_weight_init': dense_weight_init,
+            'dense_history_init_mass': self.dense_history_init_mass,
+            'dense_history_decay': self.dense_history_decay,
             'dense_token_scope': dense_token_scope,
             'down_style': down_style,
             'conv_style': conv_style,
@@ -1002,6 +1041,25 @@ class UnifiedDenseTransformer(nn.Module):
             'ml_pool': self.ml_pool,
         }
 
+    def _init_self_recency_logits(self):
+        """Initialize self/history probabilities exactly, without random logits."""
+        eps = self.dense_history_init_mass
+        log_decay = math.log(self.dense_history_decay)
+        with torch.no_grad():
+            for layer_idx in range(1, self.depth):
+                n = layer_idx
+                # history[0] is oldest and history[n - 1] is most recent.
+                history_logits = torch.arange(
+                    n - 1, -1, -1,
+                    device=self.pre_dense_W.device,
+                    dtype=self.pre_dense_W.dtype,
+                ) * log_decay
+                self.pre_dense_W[layer_idx, :n].copy_(history_logits)
+                self.post_dense_W[layer_idx, :n].copy_(history_logits)
+                self_logit = torch.logsumexp(history_logits, dim=0) + math.log((1.0 - eps) / eps)
+                self.pre_dense_self_logit[layer_idx].copy_(self_logit)
+                self.post_dense_self_logit[layer_idx].copy_(self_logit)
+
     @staticmethod
     def _weighted_history(history: list, layer_idx: int, W: torch.Tensor):
         if layer_idx == 0 or not history:
@@ -1012,6 +1070,30 @@ class UnifiedDenseTransformer(nn.Module):
         for j in range(1, n):
             mixed = mixed + weights[j] * history[j]
         return mixed
+
+    @staticmethod
+    def _mean_history(history: list, layer_idx: int):
+        """Fixed causal arithmetic mean of earlier buses; no learned scalars."""
+        if layer_idx == 0 or not history:
+            return None
+        mixed = history[0]
+        for previous in history[1:]:
+            mixed = mixed + previous
+        return mixed / len(history)
+
+    def _weighted_history_with_self(self, history: list, layer_idx: int, W: torch.Tensor,
+                                    self_logits: torch.Tensor):
+        if layer_idx == 0 or not history:
+            return None, None
+        n = len(history)
+        alpha = torch.softmax(
+            torch.cat([self_logits[layer_idx:layer_idx + 1], W[layer_idx, :n]]), dim=0
+        )
+        self_weight, weights = alpha[:1], alpha[1:]
+        mixed = weights[0] * history[0]
+        for j in range(1, n):
+            mixed = mixed + weights[j] * history[j]
+        return mixed, self_weight
 
     @torch.no_grad()
     def update_prompt_mapping(self, class_representations):
@@ -1057,18 +1139,33 @@ class UnifiedDenseTransformer(nn.Module):
         self.semantic_centers.copy_(centers.to(self.semantic_centers.dtype))
         self.semantic_centers_valid.fill_(True)
 
-    def ml_loss(self, labels):
-        """DA-VPT losses averaged over the configured guided blocks."""
+    def ml_loss_components(self, labels):
+        """Return raw and weighted DA-VPT terms averaged over guided blocks.
+
+        The train engine consumes these fields for audit logging.  Keeping the
+        decomposition here ensures the log is the exact tensor computation
+        used to form ``total``, rather than a post-hoc estimate.
+        """
+        zero = labels.new_zeros((), dtype=torch.float32)
+        result = {
+            'patch_raw': zero,
+            'cls_raw': zero,
+            'patch_weighted': zero,
+            'cls_weighted': zero,
+            'total': zero,
+            'guided_layers': len(self._ml_cache),
+        }
         if not self.use_prompt_ml or not self._ml_cache:
-            return labels.new_zeros((), dtype=torch.float32)
-        total = labels.new_zeros((), dtype=torch.float32)
+            return result
+        patch_total, cls_total = zero, zero
         for attn, proxy_embed, token_features in self._ml_cache:
             # Use the actual normalized query projection of the frozen attention.
             proxy_q = attn.to_qkv(attn.norm(proxy_embed[:self.guided_prompts]))[..., :proxy_embed.shape[-1]]
             cls_features = token_features[:, 0]
             patch_features = token_features[:, 1:]
             batch, patches, dim = patch_features.shape
-            layer_loss = proxy_q.new_zeros(())
+            patch_raw = proxy_q.new_zeros(())
+            cls_raw = proxy_q.new_zeros(())
             if self.ml_beta > 0:
                 if self.ml_pool == 'mean':
                     patch_samples = patch_features.mean(dim=1)
@@ -1076,7 +1173,7 @@ class UnifiedDenseTransformer(nn.Module):
                 else:
                     patch_samples = patch_features.reshape(batch * patches, dim)
                     patch_labels = labels.repeat_interleave(patches)
-                layer_loss = layer_loss + self.ml_beta * semantic_proxy_anchor_loss(
+                patch_raw = semantic_proxy_anchor_loss(
                     proxy_q,
                     patch_samples,
                     patch_labels,
@@ -1085,7 +1182,7 @@ class UnifiedDenseTransformer(nn.Module):
                     self.ml_alpha,
                 )
             if self.ml_lambda > 0:
-                layer_loss = layer_loss + self.ml_lambda * semantic_proxy_anchor_loss(
+                cls_raw = semantic_proxy_anchor_loss(
                     proxy_q,
                     cls_features,
                     labels,
@@ -1093,24 +1190,50 @@ class UnifiedDenseTransformer(nn.Module):
                     self.ml_margin,
                     self.ml_alpha,
                 )
-            total = total + layer_loss
-        return total / len(self._ml_cache)
+            patch_total = patch_total + patch_raw
+            cls_total = cls_total + cls_raw
+        count = len(self._ml_cache)
+        patch_raw = patch_total / count
+        cls_raw = cls_total / count
+        patch_weighted = self.ml_beta * patch_raw
+        cls_weighted = self.ml_lambda * cls_raw
+        return {
+            'patch_raw': patch_raw,
+            'cls_raw': cls_raw,
+            'patch_weighted': patch_weighted,
+            'cls_weighted': cls_weighted,
+            'total': patch_weighted + cls_weighted,
+            'guided_layers': count,
+        }
+
+    def ml_loss(self, labels):
+        """Backward-compatible scalar DA-VPT objective."""
+        return self.ml_loss_components(labels)['total']
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         prev_pre = [] if self.use_dense_connections else None
         prev_post = [] if self.use_dense_connections else None
         self._ml_cache = []
+        self.last_prompt_output = None
 
         for layer_idx, (pre_ad, attn, post_ad, ff) in enumerate(self.layers):
             # Pre-adapter branch
             x_norm = attn.norm(x)
-            dense_pre = (
-                self._weighted_history(prev_pre, layer_idx, self.pre_dense_W)
-                if self.dense_mix == 'weighted_sum' else None
-            )
-            a_pre, up_pre = pre_ad(
-                x_norm, prev_pre if self.use_dense_connections else [], dense_in=dense_pre
-            )
+            if self.dense_mix == 'weighted_sum' and self.pre_dense_self_logit is not None:
+                dense_pre, dense_pre_self = self._weighted_history_with_self(
+                    prev_pre, layer_idx, self.pre_dense_W, self.pre_dense_self_logit
+                )
+            elif self.dense_mix == 'mean':
+                dense_pre = self._mean_history(prev_pre, layer_idx)
+                dense_pre_self = None
+            else:
+                dense_pre = self._weighted_history(prev_pre, layer_idx, self.pre_dense_W) \
+                    if self.dense_mix == 'weighted_sum' else None
+                dense_pre_self = None
+            pre_kwargs = {'dense_in': dense_pre}
+            if dense_pre_self is not None:
+                pre_kwargs['dense_self_weight'] = dense_pre_self
+            a_pre, up_pre = pre_ad(x_norm, prev_pre if self.use_dense_connections else [], **pre_kwargs)
 
             if self.use_dense_connections and a_pre is not None:
                 prev_pre.append(a_pre)
@@ -1127,6 +1250,8 @@ class UnifiedDenseTransformer(nn.Module):
                 attn_out = attn(x)
             else:
                 prompted_out = attn(torch.cat([prompt, x], dim=1))
+                if self.last_prompt_to_head and layer_idx == self.depth - 1:
+                    self.last_prompt_output = prompted_out[:, :self.num_prompts]
                 attn_out = prompted_out[:, self.num_prompts:]
                 if self.use_prompt_ml and layer_idx in self._ml_active:
                     proxy = (
@@ -1139,13 +1264,21 @@ class UnifiedDenseTransformer(nn.Module):
 
             # Post-adapter branch
             x_norm2 = ff.norm(x)
-            dense_post = (
-                self._weighted_history(prev_post, layer_idx, self.post_dense_W)
-                if self.dense_mix == 'weighted_sum' else None
-            )
-            a_post, up_post = post_ad(
-                x_norm2, prev_post if self.use_dense_connections else [], dense_in=dense_post
-            )
+            if self.dense_mix == 'weighted_sum' and self.post_dense_self_logit is not None:
+                dense_post, dense_post_self = self._weighted_history_with_self(
+                    prev_post, layer_idx, self.post_dense_W, self.post_dense_self_logit
+                )
+            elif self.dense_mix == 'mean':
+                dense_post = self._mean_history(prev_post, layer_idx)
+                dense_post_self = None
+            else:
+                dense_post = self._weighted_history(prev_post, layer_idx, self.post_dense_W) \
+                    if self.dense_mix == 'weighted_sum' else None
+                dense_post_self = None
+            post_kwargs = {'dense_in': dense_post}
+            if dense_post_self is not None:
+                post_kwargs['dense_self_weight'] = dense_post_self
+            a_post, up_post = post_ad(x_norm2, prev_post if self.use_dense_connections else [], **post_kwargs)
 
             if self.use_dense_connections and a_post is not None:
                 prev_post.append(a_post)
@@ -1224,6 +1357,9 @@ class UnifiedVisionTransformer(nn.Module):
         conv_style='single',
         activation_style='legacy',
         bus_tap='post_dropout',
+        dense_weight_init='legacy_uniform',
+        dense_history_init_mass=0.2,
+        dense_history_decay=0.8,
         # NEW: 2D→3D Adaptation Strategy Switches
         pos_embed_strategy='decomposed',      # 'original', 'decomposed', 'decomposed_adapted'
         patch_embed_strategy='center_weighted',  # 'replicate', 'center_weighted', 'adapted'
@@ -1243,6 +1379,8 @@ class UnifiedVisionTransformer(nn.Module):
         ml_alpha=32.0,
         ml_pool='tokens',
         ml_layers='last1',
+        task_grad_to_prompt=True,
+        last_prompt_to_head=False,
         head_type='softmax',
     ):
         super().__init__()
@@ -1364,6 +1502,9 @@ class UnifiedVisionTransformer(nn.Module):
             conv_style=conv_style,
             activation_style=activation_style,
             bus_tap=bus_tap,
+            dense_weight_init=dense_weight_init,
+            dense_history_init_mass=dense_history_init_mass,
+            dense_history_decay=dense_history_decay,
             prompt_mode=prompt_mode,
             num_prompts=num_prompts,
             guided_prompts=guided_prompts,
@@ -1375,22 +1516,32 @@ class UnifiedVisionTransformer(nn.Module):
             ml_alpha=ml_alpha,
             ml_pool=ml_pool,
             ml_layers=ml_layers,
+            last_prompt_to_head=last_prompt_to_head,
         )
 
         self.pool = pool
         self.use_prompt_ml = bool(use_prompt_ml)
+        self.task_grad_to_prompt = bool(task_grad_to_prompt)
+        self.last_prompt_to_head = bool(last_prompt_to_head)
+        if self.last_prompt_to_head and prompt_mode != 'davpt':
+            raise ValueError('last_prompt_to_head requires prompt_mode=davpt')
         self.num_classes = num_classes
         self.register_buffer('_semantic_sum', torch.zeros(num_classes, dim), persistent=False)
         self.register_buffer('_semantic_count', torch.zeros(num_classes), persistent=False)
         self._last_cls = None
         self.to_latent = nn.Identity()
+        head_dim = dim * (num_prompts + 1) if self.last_prompt_to_head else dim
         if head_type == 'softmax':
-            self.mlp_head = nn.Linear(dim, num_classes)
+            self.mlp_head = nn.Linear(head_dim, num_classes)
         elif head_type == 'coral':
             from common.ordinal import CoralHead
+            if self.last_prompt_to_head:
+                raise ValueError('last_prompt_to_head is only defined for the softmax concat head')
             self.mlp_head = CoralHead(dim, num_classes)
         elif head_type == 'corn':
             from common.ordinal import CornHead
+            if self.last_prompt_to_head:
+                raise ValueError('last_prompt_to_head is only defined for the softmax concat head')
             self.mlp_head = CornHead(dim, num_classes)
         else:
             raise ValueError(f"head_type must be softmax|coral|corn, got {head_type}")
@@ -1429,6 +1580,26 @@ class UnifiedVisionTransformer(nn.Module):
         for param in self.mlp_head.parameters():
             param.requires_grad = True
         self._prompt_only_stage2 = True
+
+    def prompt_parameters(self):
+        if self.transformer.raw_prompts is None:
+            return []
+        return [p for p in self.transformer.raw_prompts.parameters() if p.requires_grad]
+
+    def adapter_parameters(self):
+        parameters = []
+        for layer in self.transformer.layers:
+            for adapter in (layer[0], layer[2]):
+                parameters.extend(p for p in adapter.parameters() if p.requires_grad)
+        for parameter in (
+            self.transformer.pre_dense_W,
+            self.transformer.post_dense_W,
+            self.transformer.pre_dense_self_logit,
+            self.transformer.post_dense_self_logit,
+        ):
+            if parameter is not None and parameter.requires_grad:
+                parameters.append(parameter)
+        return parameters
 
     def _freeze_pretrained_and_enable_adapters(self):
         """Freeze pretrained weights and enable only adapter parameters"""
@@ -1514,13 +1685,86 @@ class UnifiedVisionTransformer(nn.Module):
         return self
 
     def load_pretrain(self, pretrain_path):
-        """Load pretrained weights with strategy-aware loading"""
-        jax_dict = torch.load(pretrain_path, map_location='cpu')
-        new_dict = {}
+        """Load and audit a bare timm ViT state dict before 2D→3D inflation.
 
-        def add_item(key, value):
-            key = key.replace('blocks', 'transformer.layers')
-            new_dict[key] = value
+        The DenseTransformer attention projection deliberately has no QKV bias,
+        whereas timm ViT checkpoints do.  Those source-only biases are the one
+        allowed backbone omission; every parameter represented by this backbone
+        must map to a shape-compatible target tensor.  Failing here is safer
+        than silently training a randomly initialized ViT.
+        """
+        jax_dict = torch.load(pretrain_path, map_location='cpu', weights_only=True)
+        if not isinstance(jax_dict, Mapping):
+            raise RuntimeError(
+                f"pretrained checkpoint must be a bare state_dict, got {type(jax_dict).__name__}"
+            )
+        non_tensor = [key for key, value in jax_dict.items() if not isinstance(value, torch.Tensor)]
+        if non_tensor:
+            raise RuntimeError(
+                "pretrained checkpoint must be a bare tensor state_dict; "
+                f"non-tensor top-level keys={non_tensor[:10]}"
+            )
+
+        source_shapes = {key: tuple(value.shape) for key, value in jax_dict.items()}
+        required_source_shapes = {
+            'patch_embed.proj.weight': (self.dim, 3, self.image_patch_size, self.image_patch_size),
+            'patch_embed.proj.bias': (self.dim,),
+            'pos_embed': (1, 197, self.dim),
+            'cls_token': (1, 1, self.dim),
+            'norm.weight': (self.dim,),
+            'norm.bias': (self.dim,),
+        }
+        for key, expected_shape in required_source_shapes.items():
+            actual_shape = source_shapes.get(key)
+            if actual_shape != expected_shape:
+                raise RuntimeError(
+                    f"pretrained source shape mismatch for {key}: "
+                    f"expected {expected_shape}, got {actual_shape}"
+                )
+
+        expected_blocks = set(range(len(self.transformer.layers)))
+        actual_blocks = {
+            int(key.split('.')[1]) for key in jax_dict
+            if key.startswith('blocks.') and len(key.split('.')) > 1 and key.split('.')[1].isdigit()
+        }
+        if actual_blocks != expected_blocks:
+            raise RuntimeError(
+                f"pretrained block indices mismatch: expected={sorted(expected_blocks)} "
+                f"got={sorted(actual_blocks)}"
+            )
+
+        for block_idx in sorted(expected_blocks):
+            block_shapes = {
+                f'blocks.{block_idx}.norm1.weight': (self.dim,),
+                f'blocks.{block_idx}.norm1.bias': (self.dim,),
+                f'blocks.{block_idx}.attn.qkv.weight': (self.dim * 3, self.dim),
+                f'blocks.{block_idx}.attn.qkv.bias': (self.dim * 3,),
+                f'blocks.{block_idx}.attn.proj.weight': (self.dim, self.dim),
+                f'blocks.{block_idx}.attn.proj.bias': (self.dim,),
+                f'blocks.{block_idx}.norm2.weight': (self.dim,),
+                f'blocks.{block_idx}.norm2.bias': (self.dim,),
+                f'blocks.{block_idx}.mlp.fc1.weight': (self.transformer.layers[block_idx][3].net[0].out_features, self.dim),
+                f'blocks.{block_idx}.mlp.fc1.bias': (self.transformer.layers[block_idx][3].net[0].out_features,),
+                f'blocks.{block_idx}.mlp.fc2.weight': (self.dim, self.transformer.layers[block_idx][3].net[0].out_features),
+                f'blocks.{block_idx}.mlp.fc2.bias': (self.dim,),
+            }
+            for key, expected_shape in block_shapes.items():
+                actual_shape = source_shapes.get(key)
+                if actual_shape != expected_shape:
+                    raise RuntimeError(
+                        f"pretrained source shape mismatch for {key}: "
+                        f"expected {expected_shape}, got {actual_shape}"
+                    )
+
+        new_dict = {}
+        mapped_source_keys = {}
+        omitted_source_keys = {}
+
+        def add_item(source_key, target_key, value):
+            if target_key in new_dict:
+                raise RuntimeError(f"duplicate pretrained mapping to {target_key}")
+            new_dict[target_key] = value
+            mapped_source_keys[target_key] = source_key
 
         def resize_pos_embed(posemb, new_h, new_w):
             """Resize 2D positional embedding to new spatial dimensions"""
@@ -1612,44 +1856,120 @@ class UnifiedVisionTransformer(nn.Module):
 
         for key, value in jax_dict.items():
             if key == 'cls_token':
-                new_dict[key] = value
+                add_item(key, key, value)
             elif 'norm1' in key:
-                add_item(key.replace('norm1', '1.norm'), value)
+                add_item(key, key.replace('blocks', 'transformer.layers').replace('norm1', '1.norm'), value)
             elif 'attn.qkv' in key:
-                add_item(key.replace('attn.qkv', '1.to_qkv'), value)
+                if key.endswith('.weight'):
+                    add_item(key, key.replace('blocks', 'transformer.layers').replace('attn.qkv', '1.to_qkv'), value)
+                elif key.endswith('.bias'):
+                    omitted_source_keys[key] = 'DenseTransformer Attention.to_qkv has bias=False'
+                else:
+                    raise RuntimeError(f"unsupported QKV checkpoint key: {key}")
             elif 'attn.proj' in key:
-                add_item(key.replace('attn.proj', '1.to_out.0'), value)
+                add_item(key, key.replace('blocks', 'transformer.layers').replace('attn.proj', '1.to_out.0'), value)
             elif 'norm2' in key:
-                add_item(key.replace('norm2', '3.norm'), value)
+                add_item(key, key.replace('blocks', 'transformer.layers').replace('norm2', '3.norm'), value)
             elif 'mlp.fc1' in key:
-                add_item(key.replace('mlp.fc1', '3.net.0'), value)
+                add_item(key, key.replace('blocks', 'transformer.layers').replace('mlp.fc1', '3.net.0'), value)
             elif 'mlp.fc2' in key:
-                add_item(key.replace('mlp.fc2', '3.net.3'), value)
+                add_item(key, key.replace('blocks', 'transformer.layers').replace('mlp.fc2', '3.net.3'), value)
             elif 'patch_embed.proj.weight' in key:
                 d_kernel = self.conv_proj[0].kernel_size[0]
                 if self.patch_embed_strategy == 'center_weighted':
                     weight_3d = smart_kernel_inflation(value, d_kernel)
                 else:  # 'replicate' or 'adapted'
                     weight_3d = mean_kernel_replicate(value, d_kernel)
-                new_dict['conv_proj.0.weight'] = weight_3d
+                add_item(key, 'conv_proj.0.weight', weight_3d)
             elif 'patch_embed.proj.bias' in key:
-                new_dict['conv_proj.0.bias'] = value
+                add_item(key, 'conv_proj.0.bias', value)
             elif key == 'pos_embed':
                 if self.pos_embed_strategy == 'original':
-                    new_dict['pos_embedding'] = interpolate_pos_embedding_3d(value)
+                    add_item(key, 'pos_embedding', interpolate_pos_embedding_3d(value))
                 else:  # 'decomposed' or 'decomposed_adapted'
                     h = self.image_size // self.image_patch_size
                     w = h
                     cls_tok, spatial_grid = resize_pos_embed(value, h, w)
-                    new_dict['pos_embed_spatial'] = spatial_grid
+                    add_item(key, 'pos_embed_spatial', spatial_grid)
+                    # ``cls_token`` is intentionally sourced from pos_embed for
+                    # decomposed positional embeddings, replacing the source
+                    # cls token mapping above.
                     new_dict['cls_token'] = cls_tok
+                    mapped_source_keys['cls_token'] = key
                     # pos_embed_temporal is initialized to zeros (learnable)
             elif key == 'norm.weight':
-                add_item('transformer.norm.weight', value)
+                add_item(key, 'transformer.norm.weight', value)
             elif key == 'norm.bias':
-                add_item('transformer.norm.bias', value)
+                add_item(key, 'transformer.norm.bias', value)
+            elif key.startswith('head.'):
+                # ImageNet classifier dimensions are unrelated to the KL
+                # five-way head and are never part of the frozen backbone.
+                omitted_source_keys[key] = 'source ImageNet classifier is intentionally replaced by the KL head'
+            else:
+                raise RuntimeError(f"unmapped pretrained checkpoint key: {key}")
 
-        self.load_state_dict(new_dict, strict=False)
+        incompatible = self.load_state_dict(new_dict, strict=False)
+
+        required_targets = {
+            'cls_token', 'conv_proj.0.weight', 'conv_proj.0.bias',
+            'transformer.norm.weight', 'transformer.norm.bias',
+        }
+        if self.pos_embed_strategy == 'original':
+            required_targets.add('pos_embedding')
+        else:
+            required_targets.add('pos_embed_spatial')
+        for block_idx in sorted(expected_blocks):
+            required_targets.update({
+                f'transformer.layers.{block_idx}.1.norm.weight',
+                f'transformer.layers.{block_idx}.1.norm.bias',
+                f'transformer.layers.{block_idx}.1.to_qkv.weight',
+                f'transformer.layers.{block_idx}.1.to_out.0.weight',
+                f'transformer.layers.{block_idx}.1.to_out.0.bias',
+                f'transformer.layers.{block_idx}.3.norm.weight',
+                f'transformer.layers.{block_idx}.3.norm.bias',
+                f'transformer.layers.{block_idx}.3.net.0.weight',
+                f'transformer.layers.{block_idx}.3.net.0.bias',
+                f'transformer.layers.{block_idx}.3.net.3.weight',
+                f'transformer.layers.{block_idx}.3.net.3.bias',
+            })
+        missing_required = sorted(required_targets - set(mapped_source_keys))
+        missing_backbone = sorted(set(incompatible.missing_keys) & required_targets)
+        if missing_required or missing_backbone or incompatible.unexpected_keys:
+            raise RuntimeError(
+                "incomplete pretrained backbone load: "
+                f"missing_mappings={missing_required[:10]} "
+                f"missing_backbone={missing_backbone[:10]} "
+                f"unexpected={incompatible.unexpected_keys[:10]}"
+            )
+
+        self.pretrain_load_audit = {
+            'checkpoint_format': 'bare_state_dict',
+            'source_key_count': len(jax_dict),
+            'mapped_source_key_count': len(mapped_source_keys),
+            'loaded_target_key_count': len(mapped_source_keys),
+            'required_backbone_target_key_count': len(required_targets),
+            'required_backbone_target_keys_loaded': len(required_targets),
+            'source_shapes': {
+                'patch_embed.proj.weight': source_shapes['patch_embed.proj.weight'],
+                'pos_embed': source_shapes['pos_embed'],
+                'block_count': len(actual_blocks),
+            },
+            'omitted_source_keys': omitted_source_keys,
+            'missing_keys': list(incompatible.missing_keys),
+            'missing_keys_explanation': (
+                'These are DenseTransformer-only adapter tensors, semantic buffers, '
+                'and the 5-way classifier head. They do not exist in the 2D ImageNet '
+                'ViT checkpoint; no represented frozen-backbone target key is missing.'
+            ),
+            'unexpected_keys': list(incompatible.unexpected_keys),
+            'unexpected_keys_explanation': (
+                'An empty list is required. Any unexpected target key is treated as '
+                'an incomplete pretrained-backbone load and raises before training.'
+            ),
+            'backbone_random_fallback': False,
+            'patch_embed_strategy': self.patch_embed_strategy,
+            'patch_rgb_reduce': self.patch_rgb_reduce,
+        }
 
         # Initialize temporal embedding to zeros
         if hasattr(self, 'pos_embed_temporal') and self.pos_embed_temporal is not None:
@@ -1723,7 +2043,14 @@ class UnifiedVisionTransformer(nn.Module):
         x = self.transformer(x)
         self._last_cls = x[:, 0].detach()
 
-        x = x.mean(dim=1) if self.pool == 'mean' else x[:, 0]
+        if self.last_prompt_to_head:
+            final_prompt_output = self.transformer.last_prompt_output
+            if final_prompt_output is None:
+                raise RuntimeError('last_prompt_to_head requires final deep prompt outputs')
+            final_prompt_output = self.transformer.norm(final_prompt_output)
+            x = torch.cat([x[:, 0], final_prompt_output.flatten(1)], dim=1)
+        else:
+            x = x.mean(dim=1) if self.pool == 'mean' else x[:, 0]
         x = self.to_latent(x)
 
         return self.mlp_head(x)
@@ -1755,6 +2082,9 @@ class UnifiedVisionTransformer(nn.Module):
 
     def ml_loss(self, labels):
         return self.transformer.ml_loss(labels)
+
+    def ml_loss_components(self, labels):
+        return self.transformer.ml_loss_components(labels)
 
     def get_model_summary(self) -> dict:
         """Get comprehensive model summary for ablation study logging"""
@@ -1818,6 +2148,9 @@ _DEFAULTS = dict(
     conv_style='single',
     activation_style='legacy',
     bus_tap='post_dropout',
+    dense_weight_init='legacy_uniform',
+    dense_history_init_mass=0.2,
+    dense_history_decay=0.8,
     # 2D->3D adaptation strategies
     pos_embed_strategy='original',
     patch_embed_strategy='center_weighted',
@@ -1836,6 +2169,8 @@ _DEFAULTS = dict(
     ml_alpha=32.0,
     ml_pool='tokens',
     ml_layers='last1',
+    task_grad_to_prompt=True,
+    last_prompt_to_head=False,
     head_type='softmax',
 )
 
@@ -1883,6 +2218,9 @@ def build_model(cfg):
         conv_style=mk['conv_style'],
         activation_style=mk['activation_style'],
         bus_tap=mk['bus_tap'],
+        dense_weight_init=mk['dense_weight_init'],
+        dense_history_init_mass=mk['dense_history_init_mass'],
+        dense_history_decay=mk['dense_history_decay'],
         pos_embed_strategy=mk['pos_embed_strategy'],
         patch_embed_strategy=mk['patch_embed_strategy'],
         patch_rgb_reduce=mk['patch_rgb_reduce'],
@@ -1900,6 +2238,8 @@ def build_model(cfg):
         ml_alpha=mk['ml_alpha'],
         ml_pool=mk['ml_pool'],
         ml_layers=mk['ml_layers'],
+        task_grad_to_prompt=mk['task_grad_to_prompt'],
+        last_prompt_to_head=mk['last_prompt_to_head'],
         head_type=mk['head_type'],
     )
     if mk['head_type'] in {'coral', 'corn'}:

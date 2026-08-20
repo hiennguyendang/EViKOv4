@@ -15,9 +15,11 @@ class AttnPool(nn.Module):
     def __init__(self, dp: int):
         super().__init__()
         self.score = nn.Linear(dp, 1)
+        self.last_entropy = None
 
     def forward(self, x):            # x: (B, n, dp)
         w = torch.softmax(self.score(x), dim=1)   # (B, n, 1)
+        self.last_entropy = (-(w * w.clamp_min(1e-12).log()).sum(dim=1).mean()).detach()
         return (w * x).sum(dim=1)                 # (B, dp)
 
 
@@ -28,14 +30,21 @@ class VptPromptGen(nn.Module):
     init the prompt == 0 (identity-friendly). ctx_dim = dp (local/densebus) or 2*dp (both).
     """
 
-    def __init__(self, depth: int, dp: int, dim: int, M: int, ctx_dim: int, up_proj: nn.Linear = None):
+    def __init__(self, depth: int, dp: int, dim: int, M: int, ctx_dim: int,
+                 up_proj: nn.Linear = None, no_base: bool = False):
         super().__init__()
         self.M, self.dp, self.dim, self.depth = M, dp, dim, depth
-        self.P_base = nn.Parameter(torch.zeros(depth, M, dp))
-        self.W_gen = nn.ModuleList([nn.Linear(ctx_dim, M * dp) for _ in range(depth)])
+        self.no_base = bool(no_base)
+        # G1/no-base is deliberately only an input-conditioned delta.  A linear
+        # bias would be an unrequested static prompt, so it must be absent.
+        self.P_base = None if self.no_base else nn.Parameter(torch.zeros(depth, M, dp))
+        self.W_gen = nn.ModuleList([
+            nn.Linear(ctx_dim, M * dp, bias=not self.no_base) for _ in range(depth)
+        ])
         for lin in self.W_gen:
             nn.init.zeros_(lin.weight)
-            nn.init.zeros_(lin.bias)
+            if lin.bias is not None:
+                nn.init.zeros_(lin.bias)
         if up_proj is not None:
             self.up = up_proj            # SHARED with the ConvPass adapter's up (dp->dim)
             self._own_up = False
@@ -52,13 +61,137 @@ class VptPromptGen(nn.Module):
     def forward(self, l: int, ctx):       # ctx: (B, ctx_dim) -> (B, M, dim)
         B = ctx.shape[0]
         delta = self.W_gen[l](ctx).view(B, self.M, self.dp)
+        if self.no_base:
+            return self.up(delta)                         # (B, M, dim)
         p_bott = self.P_base[l].unsqueeze(0) + delta      # (B, M, dp)
         return self.up(p_bott)                            # (B, M, dim)
 
 
+class SemanticPoolPromptGen(nn.Module):
+    """No-bias pooled-context correction decoder for semantic D-space bases.
+
+    ``B[l,m,D]`` is intentionally owned by ``RawDeepPrompts`` in the caller so
+    the DA-VPT base keeps its standard truncated-normal initialization and can
+    be used directly as the fixed semantic ML proxy.  This module owns only the
+    patient-conditioned correction ``Delta = U_delta(W_gen(context))``.
+    """
+
+    def __init__(self, depth: int, dp: int, dim: int, M: int, ctx_dim: int,
+                 up_proj: nn.Linear = None, use_rho: bool = False,
+                 rho_init: float = 0.05):
+        super().__init__()
+        if not 0.0 < rho_init < 1.0:
+            raise ValueError("rho_init must be in (0,1)")
+        self.M, self.dp, self.dim, self.depth = M, dp, dim, depth
+        self.W_gen = nn.ModuleList([
+            nn.Linear(ctx_dim, M * dp, bias=False) for _ in range(depth)
+        ])
+        for layer in self.W_gen:
+            nn.init.zeros_(layer.weight)
+        if up_proj is not None:
+            self.up = up_proj
+            self._own_up = False
+        else:
+            self.up = nn.Linear(dp, dim)
+            nn.init.xavier_uniform_(self.up.weight)
+            nn.init.zeros_(self.up.bias)
+            self._own_up = True
+        if use_rho:
+            init_theta = torch.logit(torch.tensor(float(rho_init)))
+            self.theta_rho = nn.Parameter(torch.full((depth,), init_theta))
+        else:
+            self.register_parameter("theta_rho", None)
+
+    def delta(self, l: int, context: torch.Tensor) -> torch.Tensor:
+        batch = context.shape[0]
+        latent = self.W_gen[l](context).view(batch, self.M, self.dp)
+        return self.up(latent)
+
+    def rho(self, l: int):
+        return None if self.theta_rho is None else torch.sigmoid(self.theta_rho[l])
+
+
+class SemanticCrossPromptGen(nn.Module):
+    """Single-head r=dp prompt-wise cross-attention correction generator.
+
+    Query comes only from the semantic D-space base.  Key/value come from
+    causal adapter bottleneck tokens.  All candidate projections are bias-free
+    so the dynamic correction cannot hide another static prompt term; the sole
+    intentional bias is the GRU update gate, initialized near 0.1 as specified.
+    """
+
+    def __init__(self, depth: int, dp: int, dim: int, use_rho: bool = False,
+                 rho_init: float = 0.05, update: str = "base", up_proj: nn.Linear = None):
+        super().__init__()
+        if update not in {"base", "scalar", "gru_no_replace", "gru_replace"}:
+            raise ValueError(f"invalid cross update={update}")
+        self.depth, self.dp, self.dim, self.r = depth, dp, dim, dp
+        self.update = update
+        self.base_norm = nn.ModuleList([nn.LayerNorm(dim) for _ in range(depth)])
+        self.context_norm = nn.ModuleList([nn.LayerNorm(dp) for _ in range(depth)])
+        self.W_q = nn.ModuleList([nn.Linear(dim, dp, bias=False) for _ in range(depth)])
+        self.W_k = nn.ModuleList([nn.Linear(dp, dp, bias=False) for _ in range(depth)])
+        self.W_v = nn.ModuleList([nn.Linear(dp, dp, bias=False) for _ in range(depth)])
+        self.W_d = nn.ModuleList([
+            nn.Linear(2 * dp if update.startswith("gru_") else dp, dp, bias=False)
+            for _ in range(depth)
+        ])
+        self.W_b = nn.ModuleList([nn.Linear(dim, dp, bias=False) for _ in range(depth)])
+        self.W_r = nn.ModuleList([nn.Linear(2 * dp, dp, bias=False) for _ in range(depth)])
+        self.W_z = nn.ModuleList([nn.Linear(2 * dp, 1, bias=True) for _ in range(depth)])
+        for group in (self.W_q, self.W_k, self.W_v, self.W_d, self.W_b, self.W_r):
+            for layer in group:
+                nn.init.xavier_uniform_(layer.weight)
+        z_bias = torch.logit(torch.tensor(0.1))
+        for layer in self.W_z:
+            nn.init.zeros_(layer.weight)
+            nn.init.constant_(layer.bias, float(z_bias))
+        if up_proj is not None:
+            self.up = up_proj
+            self._own_up = False
+        else:
+            self.up = nn.Linear(dp, dim)
+            nn.init.xavier_uniform_(self.up.weight)
+            nn.init.zeros_(self.up.bias)
+            self._own_up = True
+        if use_rho or update == "scalar":
+            init_theta = torch.logit(torch.tensor(float(rho_init)))
+            self.theta_rho = nn.Parameter(torch.full((depth,), init_theta))
+        else:
+            self.register_parameter("theta_rho", None)
+
+    def forward(self, l: int, base: torch.Tensor, tokens: torch.Tensor):
+        """Return ``(prompt, delta, attention, update_gate)`` for one layer."""
+        q = self.W_q[l](self.base_norm[l](base))
+        h = self.context_norm[l](tokens)
+        k, v = self.W_k[l](h), self.W_v[l](h)
+        attn = torch.softmax((q @ k.transpose(-1, -2)) / (self.r ** 0.5), dim=-1)
+        context = attn @ v
+        gate = None
+        if self.update.startswith("gru_"):
+            b = self.W_b[l](self.base_norm[l](base))
+            joined = torch.cat([b, context], dim=-1)
+            reset = torch.sigmoid(self.W_r[l](joined))
+            gate = torch.sigmoid(self.W_z[l](joined))
+            latent = torch.tanh(self.W_d[l](torch.cat([reset * b, context], dim=-1)))
+            delta = self.up(latent)
+            prompt = (base + gate * delta if self.update == "gru_no_replace"
+                      else (1.0 - gate) * base + gate * delta)
+        else:
+            latent = self.W_d[l](context)
+            delta = self.up(latent)
+            if self.update == "scalar":
+                gate = torch.sigmoid(self.theta_rho[l]).view(1, 1, 1)
+                prompt = base + gate * delta
+            else:
+                prompt = base + delta
+        return prompt, delta, attn, gate
+
+
 def freeze_generator(gen: VptPromptGen):
     """Freeze the ENTIRE generator: P_base and all W_gen params (requires_grad_(False))."""
-    gen.P_base.requires_grad_(False)
+    if gen.P_base is not None:
+        gen.P_base.requires_grad_(False)
     for lin in gen.W_gen:
         lin.requires_grad_(False)
     return gen

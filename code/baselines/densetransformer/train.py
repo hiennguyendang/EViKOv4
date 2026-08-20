@@ -29,7 +29,21 @@ def main():
     p.add_argument("--conv_dim", type=int, default=16)
     p.add_argument("--window", type=int, default=12)
     p.add_argument("--dropout_adapter", type=float, default=0.3)
-    p.add_argument("--dense_mix", default="concat", choices=["concat", "weighted_sum"])
+    # Keep these explicit: ViT-L checkpoints cannot be loaded into the ViT-B
+    # defaults below.  Every ViT-L launcher must pass all five values.
+    p.add_argument("--dim", type=int, default=768)
+    p.add_argument("--depth", type=int, default=12)
+    p.add_argument("--heads", type=int, default=12)
+    p.add_argument("--mlp_dim", type=int, default=3072)
+    p.add_argument("--dim_head", type=int, default=64)
+    p.add_argument("--dense_mix", default="concat", choices=["concat", "weighted_sum", "mean"])
+    p.add_argument(
+        "--dense_weight_init", default="legacy_uniform",
+        choices=["legacy_uniform", "self_recency_softmax"],
+        help="weighted-sum init; self_recency_softmax mixes local reduced feature with age-decayed history",
+    )
+    p.add_argument("--dense_history_init_mass", type=float, default=0.2)
+    p.add_argument("--dense_history_decay", type=float, default=0.8)
     p.add_argument("--dense_token_scope", default="all", choices=["all", "patch"])
     p.add_argument("--down_style", default="legacy_two_stage",
                    choices=["legacy_two_stage", "single"])
@@ -61,6 +75,10 @@ def main():
     p.add_argument("--ml_layers", default="last1",
                    choices=["last1", "last3", "deep_quarter", "deep_third", "deep_half"],
                    help="các block áp dụng semantic ML")
+    p.add_argument("--task_grad_to_prompt", choices=["on", "off"], default="on",
+                   help="off removes task-loss gradients from raw prompts only")
+    p.add_argument("--last_prompt_to_head", choices=["on", "off"], default="off",
+                   help="on uses the required concat [CLS; P0; ...] Linear((M+1)D,5) head")
     p.add_argument("--no_freeze_vit", action="store_true",
                    help="tắt freeze backbone ViT (mặc định freeze = PEFT)")
     p.add_argument("--measure_mem", action="store_true")
@@ -75,7 +93,15 @@ def main():
         conv_dim=args.conv_dim,
         window=args.window,
         dropout_adapter=args.dropout_adapter,
+        dim=args.dim,
+        depth=args.depth,
+        heads=args.heads,
+        mlp_dim=args.mlp_dim,
+        dim_head=args.dim_head,
         dense_mix=args.dense_mix,
+        dense_weight_init=args.dense_weight_init,
+        dense_history_init_mass=args.dense_history_init_mass,
+        dense_history_decay=args.dense_history_decay,
         dense_token_scope=args.dense_token_scope,
         down_style=args.down_style,
         conv_style=args.conv_style,
@@ -95,6 +121,8 @@ def main():
         ml_alpha=args.ml_alpha,
         ml_pool=args.ml_pool,
         ml_layers=args.ml_layers,
+        task_grad_to_prompt=args.task_grad_to_prompt == "on",
+        last_prompt_to_head=args.last_prompt_to_head == "on",
         freeze_vit=not args.no_freeze_vit,
         head_type=args.head_type,
     )
@@ -104,6 +132,10 @@ def main():
         p.error("--head_type corn must be paired with --loss corn")
     if args.head_type == "softmax" and args.loss_type in {"coral", "corn"}:
         p.error("ordinal threshold losses require their matching head_type")
+    if args.task_grad_to_prompt == "off" and not args.use_prompt_ml:
+        p.error("--task_grad_to_prompt off requires --use_prompt_ml")
+    if args.last_prompt_to_head == "on" and args.prompt_mode != "davpt":
+        p.error("--last_prompt_to_head on requires --prompt_mode davpt")
     run(build_model, cfg, "densetransformer", measure_mem=args.measure_mem)
 
 

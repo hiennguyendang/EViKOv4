@@ -14,6 +14,7 @@ import json
 import argparse
 import torch
 import pandas as pd
+from dense_weight_artifact import capture_dense_weight_scalars, write_dense_weight_scalars
 
 from .run_config import RunConfig
 from .factory import build_eviko_model
@@ -60,6 +61,15 @@ def main():
               "dualbus_gated=gated pre/post histories; both=legacy pre-local+pre-bus"),
     )
     ap.add_argument("--vpt_pool", default="attn", choices=["attn", "mean"])
+    ap.add_argument("--vpt_dualbus_fusion", default="concat_gated", choices=["concat_gated", "true_mix"],
+                    help="dualbus only: legacy scaled concat or identifiable pre/post convex mixture")
+    ap.add_argument("--vpt_base_mode", default="legacy", choices=["legacy", "no_base", "semantic"],
+                    help="no_base: P=U(W_gen(context)); semantic: direct D-space DA-VPT base + delta")
+    ap.add_argument("--prompt_head_mode", default="cls", choices=["cls", "concat"],
+                    help="concat is [CLS; final prompts] -> classifier; G2 uses concat")
+    ap.add_argument("--vpt_generator", default="pool", choices=["pool", "cross"])
+    ap.add_argument("--vpt_update", default="base",
+                    choices=["base", "scalar", "gru_no_replace", "gru_replace"])
     ap.add_argument("--no_vpt_share_up", action="store_true",
                     help="VPT dùng up-proj RIÊNG (không chia sẻ adapter)")
     ap.add_argument("--vpt_static", action="store_true",
@@ -156,7 +166,11 @@ def main():
                                            adapter_variant=args.adapter_variant, conv_extra=args.conv_extra,
                                            use_vpt=args.use_vpt, vpt_len=args.vpt_len, vpt_ctx=args.vpt_ctx,
                                            vpt_share_up=not args.no_vpt_share_up, vpt_pool=args.vpt_pool,
-                                           vpt_mode=args.vpt_mode, use_ml=args.use_ml,
+                                           vpt_dualbus_fusion=args.vpt_dualbus_fusion,
+                                           vpt_mode=args.vpt_mode, vpt_base_mode=args.vpt_base_mode,
+                                           prompt_head_mode=args.prompt_head_mode,
+                                           vpt_generator=args.vpt_generator, vpt_update=args.vpt_update,
+                                           use_ml=args.use_ml,
                                            ml_beta=args.ml_beta, ml_lambda=args.ml_lambda,
                                            ml_layers=args.ml_layers,
                                            ml_margin=args.ml_margin, ml_alpha=args.ml_alpha, ml_feat=args.ml_feat,
@@ -168,6 +182,8 @@ def main():
     if args.use_vpt and args.vpt_static and args.vpt_mode == "context":
         from .ext.vpt import freeze_context
         freeze_context(model.vpt_gen)   # đóng băng W_gen -> VPT tĩnh (chỉ P_base học)
+    if args.vpt_base_mode == "no_base" and args.use_ml:
+        raise ValueError("--vpt_base_mode no_base forbids --use_ml: no-base generator has no static proxy")
     if args.init_checkpoint:
         init_ckpt = torch.load(args.init_checkpoint, map_location="cpu")
         init_state = init_ckpt.get("model_state_dict", init_ckpt)
@@ -209,6 +225,9 @@ def main():
         "adapter_variant": args.adapter_variant, "conv_extra": args.conv_extra,
         "use_vpt": args.use_vpt, "vpt_len": args.vpt_len, "vpt_ctx": args.vpt_ctx,
         "vpt_pool": args.vpt_pool, "vpt_share_up": not args.no_vpt_share_up,
+        "vpt_dualbus_fusion": args.vpt_dualbus_fusion,
+        "vpt_base_mode": args.vpt_base_mode, "prompt_head_mode": args.prompt_head_mode,
+        "vpt_generator": args.vpt_generator, "vpt_update": args.vpt_update,
         "vpt_static": args.vpt_static, "vpt_mode": args.vpt_mode,
         "use_ml": args.use_ml, "ml_beta": args.ml_beta, "ml_lambda": args.ml_lambda,
         "ml_layers": args.ml_layers, "ml_margin": args.ml_margin, "ml_alpha": args.ml_alpha,
@@ -224,25 +243,30 @@ def main():
     train_loader, val_loader, test_loader, _ = build_loaders(df, run_cfg)
 
     best_path = train(model, train_loader, val_loader, run_cfg, device)
+    dense_weight_snapshots = {"last_train_state": capture_dense_weight_scalars(model)}
 
-    def _eval_ckpt(fp):
+    def _eval_ckpt(fp, snapshot_name):
         ck = torch.load(fp, map_location=device)
         model.load_state_dict(ck["model_state_dict"], strict=False)   # trainable-only (backbone giữ pretrained)
+        dense_weight_snapshots[snapshot_name] = capture_dense_weight_scalars(model)
         m = evaluate(model, test_loader, run_cfg, device)
         return {k: float(v) for k, v in m.items()}, int(ck.get("epoch", -1))
 
     # best.pt = theo early_stop_metric -> "test" (giữ compat run.sh SUMMARY)
-    test_m, best_ep = _eval_ckpt(best_path)
+    test_m, best_ep = _eval_ckpt(best_path, "best")
     out = {**meta, "test": test_m, "best_epoch": best_ep}
     # GIỮ CẢ 2: eval riêng best_acc.pt + best_kappa.pt
     for tag, fname in [("test_best_acc", "best_acc.pt"), ("test_best_kappa", "best_kappa.pt")]:
         fp = os.path.join(run_cfg.out_dir, fname)
         if os.path.isfile(fp):
-            tm, ep = _eval_ckpt(fp)
+            tm, ep = _eval_ckpt(fp, tag.replace("test_", ""))
             tm["best_epoch"] = ep
             out[tag] = tm
             print(f"[{tag}] acc {tm['accuracy']*100:.2f}% | QWK {tm['kappa']:.4f} | "
                   f"MAE {tm['mae']:.3f} | off1 {tm['off_by_one']*100:.1f}% (E{ep+1})")
+    write_dense_weight_scalars(
+        os.path.join(run_cfg.out_dir, "dense_weight_scalars.json"), dense_weight_snapshots
+    )
     # PGM — peak GPU memory của run (nvidia-smi bị MIG chặn quyền nên đo bằng torch).
     # reserved_gb = con số so được với cột "peak GPU memory" trong bảng paper.
     if torch.cuda.is_available():

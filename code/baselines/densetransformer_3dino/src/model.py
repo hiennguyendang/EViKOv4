@@ -13,6 +13,8 @@ the two trainable bypass branches are instantiated directly from v3's
 No EViKO-v4 DenseBranch implementation is used here.
 """
 
+import math
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -30,6 +32,15 @@ class DenseTransformer3DINO(nn.Module):
                  conv_dim: int = 16, window: int | None = None,
                  dropout_adapter: float = 0.3,
                  dense_mix: str = "concat",
+                 dense_weight_init: str = "legacy_uniform",
+                 dense_history_init_mass: float = 0.2,
+                 dense_history_decay: float = 0.8,
+                 dense_scalar_schedule: str = "none",
+                 dense_scalar_lr_mult: float = 1.0,
+                 dense_schedule_warmup_epochs: int = 10,
+                 dense_temperature_start: float = 1.0,
+                 dense_temperature_end: float = 1.0,
+                 dense_schedule_history_start_mass: float = 0.4,
                  prompt_mode: str = "none",
                  num_prompts: int = 5,
                  guided_prompts: int | None = None,
@@ -41,10 +52,12 @@ class DenseTransformer3DINO(nn.Module):
                  ml_pool: str = "mean",
                  ml_last_n: int = 1,
                  task_grad_to_prompt: bool = True,
-                 last_prompt_to_head: bool = False):
+                 last_prompt_to_head: bool = False,
+                 prompt_head_mode: str = "cls",
+                 adapter_mode: str = "v3_legacy_exact"):
         super().__init__()
-        if dense_mix not in {"concat", "weighted_sum"}:
-            raise ValueError(f"dense_mix must be concat|weighted_sum, got {dense_mix}")
+        if dense_mix not in {"concat", "weighted_sum", "mean"}:
+            raise ValueError(f"dense_mix must be concat|weighted_sum|mean, got {dense_mix}")
         meta = inspect_3dino_ckpt(pretrained_path)
         self.backbone, _ = build_3dino_backbone(
             pretrained_path,
@@ -53,6 +66,7 @@ class DenseTransformer3DINO(nn.Module):
             num_patches=1000,
             frame_patch=12,
         )
+        self.pretrain_load_audit = dict(self.backbone.pretrain_load_audit)
         self.dim = int(meta["dim"])
         self.depth = int(meta["depth"])
         self.num_classes = int(num_classes)
@@ -60,6 +74,35 @@ class DenseTransformer3DINO(nn.Module):
         # semantic invariant after swapping to the 24-block 3DINO backbone.
         self.window = self.depth if window is None or int(window) <= 0 else int(window)
         self.dense_mix = dense_mix
+        if dense_weight_init not in {"legacy_uniform", "self_recency_softmax"}:
+            raise ValueError("dense_weight_init must be legacy_uniform|self_recency_softmax")
+        if not 0.0 < dense_history_init_mass < 1.0:
+            raise ValueError("dense_history_init_mass must be in (0, 1)")
+        if not 0.0 < dense_history_decay < 1.0:
+            raise ValueError("dense_history_decay must be in (0, 1)")
+        self.dense_weight_init = dense_weight_init
+        self.dense_history_init_mass = float(dense_history_init_mass)
+        self.dense_history_decay = float(dense_history_decay)
+        if dense_scalar_schedule not in {"none", "explore_commit"}:
+            raise ValueError("dense_scalar_schedule must be none|explore_commit")
+        if dense_scalar_lr_mult <= 0:
+            raise ValueError("dense_scalar_lr_mult must be positive")
+        if dense_schedule_warmup_epochs < 0:
+            raise ValueError("dense_schedule_warmup_epochs must be non-negative")
+        if dense_temperature_start <= 0 or dense_temperature_end <= 0:
+            raise ValueError("dense temperatures must be positive")
+        self.dense_scalar_schedule = dense_scalar_schedule
+        self.dense_scalar_lr_mult = float(dense_scalar_lr_mult)
+        self.dense_schedule_warmup_epochs = int(dense_schedule_warmup_epochs)
+        self.dense_temperature_start = float(dense_temperature_start)
+        self.dense_temperature_end = float(dense_temperature_end)
+        if not 0.0 < dense_schedule_history_start_mass < 1.0:
+            raise ValueError("dense_schedule_history_start_mass must be in (0, 1)")
+        self.dense_schedule_history_start_mass = float(dense_schedule_history_start_mass)
+        if adapter_mode not in {"v3_legacy_exact", "none"}:
+            raise ValueError("adapter_mode must be v3_legacy_exact|none")
+        self.adapter_mode = adapter_mode
+        self.use_adapters = adapter_mode != "none"
         if self.window > self.depth:
             raise ValueError(f"window={self.window} exceeds backbone depth={self.depth}")
 
@@ -83,30 +126,72 @@ class DenseTransformer3DINO(nn.Module):
         self.pre_adapters = nn.ModuleList([
             UnifiedDenseAdapter(mode="conv_channel", **common)
             for _ in range(self.depth)
-        ])
+        ]) if self.use_adapters else nn.ModuleList()
         self.post_adapters = nn.ModuleList([
             UnifiedDenseAdapter(mode="conv_spatial", **common)
             for _ in range(self.depth)
-        ])
-        if dense_mix == "weighted_sum":
+        ]) if self.use_adapters else nn.ModuleList()
+        if self.use_adapters and dense_mix == "weighted_sum":
             # Same learned, zero-initialized (therefore initially uniform after
             # softmax) full-history mixer as DenseTransformer-v3.
             self.pre_dense_W = nn.Parameter(torch.zeros(self.depth, self.depth))
             self.post_dense_W = nn.Parameter(torch.zeros(self.depth, self.depth))
+            if dense_weight_init == "self_recency_softmax":
+                self.pre_dense_self_logit = nn.Parameter(torch.zeros(self.depth))
+                self.post_dense_self_logit = nn.Parameter(torch.zeros(self.depth))
+                if dense_scalar_schedule == "explore_commit":
+                    # Learned tensors are offsets; the scheduled prior is a buffer
+                    # so the optimizer cannot erase the 60/40 -> 80/20 curriculum.
+                    self.register_buffer("pre_dense_prior_W", torch.zeros(self.depth, self.depth))
+                    self.register_buffer("post_dense_prior_W", torch.zeros(self.depth, self.depth))
+                    self.register_buffer("pre_dense_prior_self_logit", torch.zeros(self.depth))
+                    self.register_buffer("post_dense_prior_self_logit", torch.zeros(self.depth))
+                    self.register_buffer("dense_mix_temperature", torch.tensor(1.0))
+                    self.set_dense_scalar_schedule(0, 1)
+                else:
+                    self.register_buffer("dense_mix_temperature", torch.tensor(1.0))
+                    self._init_self_recency_logits()
+            else:
+                self.register_parameter("pre_dense_self_logit", None)
+                self.register_parameter("post_dense_self_logit", None)
+                self.register_buffer("pre_dense_prior_W", None)
+                self.register_buffer("post_dense_prior_W", None)
+                self.register_buffer("pre_dense_prior_self_logit", None)
+                self.register_buffer("post_dense_prior_self_logit", None)
+                self.register_buffer("dense_mix_temperature", torch.tensor(1.0))
         else:
             self.register_parameter("pre_dense_W", None)
             self.register_parameter("post_dense_W", None)
-        self.head = nn.Linear(self.dim, num_classes)
+            self.register_parameter("pre_dense_self_logit", None)
+            self.register_parameter("post_dense_self_logit", None)
+            self.register_buffer("pre_dense_prior_W", None)
+            self.register_buffer("post_dense_prior_W", None)
+            self.register_buffer("pre_dense_prior_self_logit", None)
+            self.register_buffer("post_dense_prior_self_logit", None)
+            self.register_buffer("dense_mix_temperature", torch.tensor(1.0))
+        # Validate the prompt-head shape before creating the shared head.  It
+        # must be initialized before raw prompts to preserve the documented
+        # seed-42 shared-parameter ordering.
+        if prompt_mode not in {"none", "davpt"}:
+            raise ValueError(f"prompt_mode must be none|davpt, got {prompt_mode}")
+        if num_prompts < 1:
+            raise ValueError("num_prompts must be positive")
+        if prompt_head_mode not in {"cls", "mean", "concat"}:
+            raise ValueError("prompt_head_mode must be cls|mean|concat")
+        if last_prompt_to_head and prompt_head_mode == "cls":
+            prompt_head_mode = "mean"
+        if prompt_head_mode != "cls" and prompt_mode != "davpt":
+            raise ValueError("prompt_head_mode mean|concat requires prompt_mode=davpt")
+        self.prompt_head_mode = prompt_head_mode
+        self.last_prompt_to_head = self.prompt_head_mode != "cls"
+        head_dim = self.dim * (num_prompts + 1) if prompt_head_mode == "concat" else self.dim
+        self.head = nn.Linear(head_dim, num_classes)
         nn.init.xavier_uniform_(self.head.weight)
         nn.init.zeros_(self.head.bias)
 
         # IMPORTANT: prompt parameters are intentionally constructed only after
         # adapters, dense weights, and head.  Seed-42 shared tensors therefore
         # remain identical to the audited prompt-free decision-4 anchor.
-        if prompt_mode not in {"none", "davpt"}:
-            raise ValueError(f"prompt_mode must be none|davpt, got {prompt_mode}")
-        if num_prompts < 1:
-            raise ValueError("num_prompts must be positive")
         guided = num_prompts if guided_prompts is None else int(guided_prompts)
         if not 1 <= guided <= min(num_prompts, num_classes):
             raise ValueError(
@@ -132,7 +217,6 @@ class DenseTransformer3DINO(nn.Module):
         self.ml_last_n = int(ml_last_n)
         self._ml_active = set(range(self.depth - self.ml_last_n, self.depth))
         self.task_grad_to_prompt = bool(task_grad_to_prompt)
-        self.last_prompt_to_head = bool(last_prompt_to_head)
         self.raw_prompts = (
             RawDeepPrompts(self.depth, self.num_prompts, self.dim)
             if self.prompt_mode == "davpt" else None
@@ -169,8 +253,9 @@ class DenseTransformer3DINO(nn.Module):
         super().train(mode)
         if mode:
             self.backbone.eval()
-            self.pre_adapters.train()
-            self.post_adapters.train()
+            if self.use_adapters:
+                self.pre_adapters.train()
+                self.post_adapters.train()
             self.head.train()
             if self.raw_prompts is not None:
                 self.raw_prompts.train()
@@ -188,10 +273,98 @@ class DenseTransformer3DINO(nn.Module):
             p for module in (self.pre_adapters, self.post_adapters)
             for p in module.parameters() if p.requires_grad
         ]
-        for p in (self.pre_dense_W, self.post_dense_W):
+        for p in (
+            self.pre_dense_W,
+            self.post_dense_W,
+            self.pre_dense_self_logit,
+            self.post_dense_self_logit,
+        ):
             if p is not None and p.requires_grad:
                 params.append(p)
         return params
+
+    def _init_self_recency_logits(self):
+        eps = self.dense_history_init_mass
+        log_decay = math.log(self.dense_history_decay)
+        with torch.no_grad():
+            for layer_idx in range(1, self.depth):
+                n = layer_idx
+                history_logits = torch.arange(
+                    n - 1, -1, -1,
+                    device=self.pre_dense_W.device,
+                    dtype=self.pre_dense_W.dtype,
+                ) * log_decay
+                self.pre_dense_W[layer_idx, :n].copy_(history_logits)
+                self.post_dense_W[layer_idx, :n].copy_(history_logits)
+                self_logit = torch.logsumexp(history_logits, dim=0) + math.log((1.0 - eps) / eps)
+                self.pre_dense_self_logit[layer_idx].copy_(self_logit)
+                self.post_dense_self_logit[layer_idx].copy_(self_logit)
+
+    @staticmethod
+    def _recency_logits(depth: int, history_mass: float, decay: float, temperature: float,
+                        device, dtype):
+        """Logits whose temperature-softmax equals a self+recency target prior."""
+        history = torch.zeros(depth, depth, device=device, dtype=dtype)
+        self_logits = torch.zeros(depth, device=device, dtype=dtype)
+        for layer_idx in range(1, depth):
+            n = layer_idx
+            powers = torch.arange(n - 1, -1, -1, device=device, dtype=dtype)
+            probs = history_mass * (1.0 - decay) * torch.pow(
+                torch.tensor(decay, device=device, dtype=dtype), powers
+            ) / (1.0 - decay ** n)
+            history[layer_idx, :n] = float(temperature) * probs.log()
+            self_logits[layer_idx] = float(temperature) * math.log(1.0 - history_mass)
+        return history, self_logits
+
+    @torch.no_grad()
+    def set_dense_scalar_schedule(self, epoch: int, total_epochs: int):
+        """Apply the opt-in 60/40 exploration -> 80/20 commit prior for one epoch."""
+        if self.dense_scalar_schedule != "explore_commit":
+            return None
+        if total_epochs < 1:
+            raise ValueError("total_epochs must be positive")
+        warmup = min(self.dense_schedule_warmup_epochs, max(0, total_epochs - 1))
+        if epoch < warmup:
+            progress = 0.0
+        else:
+            progress = 1.0 if total_epochs <= warmup else (epoch - warmup + 1) / (total_epochs - warmup)
+        history_mass = self.dense_schedule_history_start_mass + (
+            self.dense_history_init_mass - self.dense_schedule_history_start_mass
+        ) * progress
+        temp_progress = epoch / max(1, total_epochs - 1)
+        temperature = self.dense_temperature_start + (
+            self.dense_temperature_end - self.dense_temperature_start
+        ) * temp_progress
+        W, self_logits = self._recency_logits(
+            self.depth, history_mass, self.dense_history_decay, temperature,
+            self.pre_dense_W.device, self.pre_dense_W.dtype,
+        )
+        self.pre_dense_prior_W.copy_(W)
+        self.post_dense_prior_W.copy_(W)
+        self.pre_dense_prior_self_logit.copy_(self_logits)
+        self.post_dense_prior_self_logit.copy_(self_logits)
+        self.dense_mix_temperature.fill_(temperature)
+        return {"epoch": int(epoch), "history_mass": history_mass, "self_mass": 1.0 - history_mass,
+                "temperature": temperature, "phase": "explore" if progress == 0 else "anneal"}
+
+    def dense_scalar_parameters(self):
+        if self.dense_scalar_schedule != "explore_commit":
+            return []
+        return [self.pre_dense_W, self.post_dense_W,
+                self.pre_dense_self_logit, self.post_dense_self_logit]
+
+    def effective_dense_weight_logits(self):
+        """Effective (prior + learned offset) logits for auditable scheduled runs."""
+        if self.dense_scalar_schedule != "explore_commit":
+            return None
+        return {
+            "pre_W": self.pre_dense_W + self.pre_dense_prior_W,
+            "post_W": self.post_dense_W + self.post_dense_prior_W,
+            "pre_self": self.pre_dense_self_logit + self.pre_dense_prior_self_logit,
+            "post_self": self.post_dense_self_logit + self.post_dense_prior_self_logit,
+            "temperature": float(self.dense_mix_temperature.detach().cpu()),
+            "schedule": self.dense_scalar_schedule,
+        }
 
     @staticmethod
     def _weighted_history(history: list, layer_idx: int, weights: torch.Tensor):
@@ -203,6 +376,31 @@ class DenseTransformer3DINO(nn.Module):
         for previous_idx in range(1, n):
             mixed = mixed + alpha[previous_idx] * history[previous_idx]
         return mixed
+
+    @staticmethod
+    def _mean_history(history: list, layer_idx: int):
+        """Fixed causal arithmetic mean of earlier buses; no learned scalars."""
+        if layer_idx == 0 or not history:
+            return None
+        mixed = history[0]
+        for previous in history[1:]:
+            mixed = mixed + previous
+        return mixed / len(history)
+
+    def _weighted_history_with_self(self, history: list, layer_idx: int, weights: torch.Tensor,
+                                    self_logits: torch.Tensor):
+        if layer_idx == 0 or not history:
+            return None, None
+        n = len(history)
+        temperature = self.dense_mix_temperature.to(device=weights.device, dtype=weights.dtype)
+        alpha = torch.softmax(
+            torch.cat([self_logits[layer_idx:layer_idx + 1], weights[layer_idx, :n]]) / temperature, dim=0
+        )
+        self_weight, alpha = alpha[:1], alpha[1:]
+        mixed = alpha[0] * history[0]
+        for previous_idx in range(1, n):
+            mixed = mixed + alpha[previous_idx] * history[previous_idx]
+        return mixed, self_weight
 
     @torch.no_grad()
     def reset_semantic_stats(self):
@@ -313,16 +511,32 @@ class DenseTransformer3DINO(nn.Module):
         history_pre, history_post = [], []
         self._ml_cache = []
         final_prompt_output = None
+        scheduled = self.effective_dense_weight_logits()
+        pre_W = scheduled["pre_W"] if scheduled is not None else self.pre_dense_W
+        post_W = scheduled["post_W"] if scheduled is not None else self.post_dense_W
+        pre_self = scheduled["pre_self"] if scheduled is not None else self.pre_dense_self_logit
+        post_self = scheduled["post_self"] if scheduled is not None else self.post_dense_self_logit
         for layer_idx, block in enumerate(bb.blocks):
             x_norm = block.norm1(x)
-            dense_pre = (
-                self._weighted_history(history_pre, layer_idx, self.pre_dense_W)
-                if self.dense_mix == "weighted_sum" else None
-            )
-            a_pre, up_pre = self.pre_adapters[layer_idx](
-                x_norm, history_pre, dense_in=dense_pre
-            )
-            history_pre.append(a_pre)
+            if self.use_adapters and self.dense_mix == "weighted_sum" and pre_self is not None:
+                dense_pre, dense_pre_self = self._weighted_history_with_self(
+                    history_pre, layer_idx, pre_W, pre_self
+                )
+            elif self.use_adapters and self.dense_mix == "mean":
+                dense_pre = self._mean_history(history_pre, layer_idx)
+                dense_pre_self = None
+            else:
+                dense_pre = self._weighted_history(history_pre, layer_idx, self.pre_dense_W) \
+                    if self.use_adapters and self.dense_mix == "weighted_sum" else None
+                dense_pre_self = None
+            if self.use_adapters:
+                pre_kwargs = {"dense_in": dense_pre}
+                if dense_pre_self is not None:
+                    pre_kwargs["dense_self_weight"] = dense_pre_self
+                a_pre, up_pre = self.pre_adapters[layer_idx](x_norm, history_pre, **pre_kwargs)
+                history_pre.append(a_pre)
+            else:
+                up_pre = 0.0
 
             if self.raw_prompts is None:
                 attention = block.attn(x_norm)
@@ -348,21 +562,32 @@ class DenseTransformer3DINO(nn.Module):
             x = x + attention + up_pre
 
             x_norm2 = block.norm2(x)
-            dense_post = (
-                self._weighted_history(history_post, layer_idx, self.post_dense_W)
-                if self.dense_mix == "weighted_sum" else None
-            )
-            a_post, up_post = self.post_adapters[layer_idx](
-                x_norm2, history_post, dense_in=dense_post
-            )
-            history_post.append(a_post)
+            if self.use_adapters and self.dense_mix == "weighted_sum" and post_self is not None:
+                dense_post, dense_post_self = self._weighted_history_with_self(
+                    history_post, layer_idx, post_W, post_self
+                )
+            elif self.use_adapters and self.dense_mix == "mean":
+                dense_post = self._mean_history(history_post, layer_idx)
+                dense_post_self = None
+            else:
+                dense_post = self._weighted_history(history_post, layer_idx, self.post_dense_W) \
+                    if self.use_adapters and self.dense_mix == "weighted_sum" else None
+                dense_post_self = None
+            if self.use_adapters:
+                post_kwargs = {"dense_in": dense_post}
+                if dense_post_self is not None:
+                    post_kwargs["dense_self_weight"] = dense_post_self
+                a_post, up_post = self.post_adapters[layer_idx](x_norm2, history_post, **post_kwargs)
+                history_post.append(a_post)
+            else:
+                up_post = 0.0
 
             mlp = block.mlp(x_norm2)
             if block.ls2 is not None:
                 mlp = block.ls2(mlp)
             x = x + mlp + up_post
 
-            if len(history_pre) > self.window:
+            if self.use_adapters and len(history_pre) > self.window:
                 history_pre = history_pre[-self.window:]
             if len(history_post) > self.window:
                 history_post = history_post[-self.window:]
@@ -374,7 +599,8 @@ class DenseTransformer3DINO(nn.Module):
             if final_prompt_output is None:
                 raise RuntimeError("last_prompt_to_head requires prompt_mode=davpt")
             final_prompt_output = bb.norm(final_prompt_output)
-            pooled = torch.cat([pooled.unsqueeze(1), final_prompt_output], dim=1).mean(dim=1)
+            head_tokens = torch.cat([pooled.unsqueeze(1), final_prompt_output], dim=1)
+            pooled = head_tokens.mean(dim=1) if self.prompt_head_mode == "mean" else head_tokens.flatten(1)
         return self.head(pooled)
 
 
@@ -387,6 +613,15 @@ def build_model(cfg):
         window=kwargs.get("window"),
         dropout_adapter=float(kwargs.get("dropout_adapter", 0.3)),
         dense_mix=str(kwargs.get("dense_mix", "concat")),
+        dense_weight_init=str(kwargs.get("dense_weight_init", "legacy_uniform")),
+        dense_history_init_mass=float(kwargs.get("dense_history_init_mass", 0.2)),
+        dense_history_decay=float(kwargs.get("dense_history_decay", 0.8)),
+        dense_scalar_schedule=str(kwargs.get("dense_scalar_schedule", "none")),
+        dense_scalar_lr_mult=float(kwargs.get("dense_scalar_lr_mult", 1.0)),
+        dense_schedule_warmup_epochs=int(kwargs.get("dense_schedule_warmup_epochs", 10)),
+        dense_temperature_start=float(kwargs.get("dense_temperature_start", 1.0)),
+        dense_temperature_end=float(kwargs.get("dense_temperature_end", 1.0)),
+        dense_schedule_history_start_mass=float(kwargs.get("dense_schedule_history_start_mass", 0.4)),
         prompt_mode=str(kwargs.get("prompt_mode", "none")),
         num_prompts=int(kwargs.get("num_prompts", 5)),
         guided_prompts=kwargs.get("guided_prompts"),
@@ -399,4 +634,6 @@ def build_model(cfg):
         ml_last_n=int(kwargs.get("ml_last_n", 1)),
         task_grad_to_prompt=bool(kwargs.get("task_grad_to_prompt", True)),
         last_prompt_to_head=bool(kwargs.get("last_prompt_to_head", False)),
+        prompt_head_mode=str(kwargs.get("prompt_head_mode", "cls")),
+        adapter_mode=str(kwargs.get("adapter_mode", "v3_legacy_exact")),
     )

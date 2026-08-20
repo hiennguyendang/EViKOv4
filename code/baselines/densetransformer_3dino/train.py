@@ -22,7 +22,23 @@ def main():
         help="0 preserves v3 full-history semantics by using the detected backbone depth",
     )
     parser.add_argument("--dropout_adapter", type=float, default=0.3)
-    parser.add_argument("--dense_mix", choices=["concat", "weighted_sum"], default="concat")
+    parser.add_argument("--dense_mix", choices=["concat", "weighted_sum", "mean"], default="concat")
+    parser.add_argument(
+        "--dense_weight_init", choices=["legacy_uniform", "self_recency_softmax"],
+        default="legacy_uniform",
+    )
+    parser.add_argument("--dense_history_init_mass", type=float, default=0.2)
+    parser.add_argument("--dense_history_decay", type=float, default=0.8)
+    parser.add_argument("--dense_scalar_schedule", choices=["none", "explore_commit"], default="none",
+                        help="opt-in 60/40 exploration -> 80/20 commit prior for self-recency DenseBus")
+    parser.add_argument("--dense_scalar_lr_mult", type=float, default=1.0,
+                        help="separate LR multiplier for DenseBus scalar offsets")
+    parser.add_argument("--dense_schedule_warmup_epochs", type=int, default=10)
+    parser.add_argument("--dense_temperature_start", type=float, default=1.0)
+    parser.add_argument("--dense_temperature_end", type=float, default=1.0)
+    parser.add_argument("--dense_schedule_history_start_mass", type=float, default=0.4,
+                        help="history mass during the schedule's exploration plateau; remainder is local/self")
+    parser.add_argument("--adapter_mode", choices=["v3_legacy_exact", "none"], default="v3_legacy_exact")
     parser.add_argument("--prompt_mode", choices=["none", "davpt"], default="none")
     parser.add_argument("--num_prompts", type=int, default=5)
     parser.add_argument("--guided_prompts", type=int, default=None)
@@ -41,6 +57,8 @@ def main():
         "--last_prompt_to_head", choices=["on", "off"], default="off",
         help="mean [CLS; final prompt outputs] before the unchanged Linear(D,5) head",
     )
+    parser.add_argument("--prompt_head_mode", choices=["cls", "mean", "concat"], default="cls",
+                        help="Phase 1/2 concat uses Linear((M+1)D,5); mean is legacy-only")
     args = parser.parse_args()
     cfg = config_from_args(
         args,
@@ -49,6 +67,16 @@ def main():
         dropout_adapter=args.dropout_adapter,
         adapter_core="v3_legacy_exact",
         dense_mix=args.dense_mix,
+        dense_weight_init=args.dense_weight_init,
+        dense_history_init_mass=args.dense_history_init_mass,
+        dense_history_decay=args.dense_history_decay,
+        dense_scalar_schedule=args.dense_scalar_schedule,
+        dense_scalar_lr_mult=args.dense_scalar_lr_mult,
+        dense_schedule_warmup_epochs=args.dense_schedule_warmup_epochs,
+        dense_temperature_start=args.dense_temperature_start,
+        dense_temperature_end=args.dense_temperature_end,
+        dense_schedule_history_start_mass=args.dense_schedule_history_start_mass,
+        adapter_mode=args.adapter_mode,
         dense_token_scope="all",
         down_style="legacy_two_stage",
         conv_style="single",
@@ -68,11 +96,12 @@ def main():
         ml_last_n=args.ml_last_n,
         task_grad_to_prompt=args.task_grad_to_prompt == "on",
         last_prompt_to_head=args.last_prompt_to_head == "on",
+        prompt_head_mode=args.prompt_head_mode,
     )
     if args.task_grad_to_prompt == "off" and not args.use_prompt_ml:
         parser.error("--task_grad_to_prompt off requires --use_prompt_ml")
-    if args.last_prompt_to_head == "on" and args.prompt_mode == "none":
-        parser.error("--last_prompt_to_head on requires --prompt_mode davpt")
+    if (args.last_prompt_to_head == "on" or args.prompt_head_mode != "cls") and args.prompt_mode == "none":
+        parser.error("prompt head requires --prompt_mode davpt")
     run(build_model, cfg, "densetransformer_3dino")
 
 

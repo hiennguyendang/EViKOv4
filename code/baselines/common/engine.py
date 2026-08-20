@@ -91,6 +91,7 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
     if hasattr(model, "reset_semantic_stats"):
         model.reset_semantic_stats()
     running, preds, labels = 0.0, [], []
+    dense_scalar_params = list(model.dense_scalar_parameters()) if hasattr(model, "dense_scalar_parameters") else []
     component_sums = {
         "task": 0.0, "ml_patch_raw": 0.0, "ml_cls_raw": 0.0,
         "ml_patch_weighted": 0.0, "ml_cls_weighted": 0.0,
@@ -103,17 +104,13 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
             logits = model(batch)
             task_loss = _task_loss(criterion, logits, y)
             if getattr(model, "use_prompt_ml", False):
-                if hasattr(model, "ml_loss_components"):
-                    ml_components = model.ml_loss_components(y)
-                    ml_loss = ml_components["total"]
-                else:
-                    ml_loss = model.ml_loss(y)
-                    ml_components = {
-                        "patch_raw": ml_loss.detach().new_zeros(()),
-                        "cls_raw": ml_loss.detach().new_zeros(()),
-                        "patch_weighted": ml_loss.detach().new_zeros(()),
-                        "cls_weighted": ml_loss.detach().new_zeros(()),
-                    }
+                if not hasattr(model, "ml_loss_components"):
+                    raise RuntimeError(
+                        "DA-VPT model must implement ml_loss_components(); "
+                        "zero-placeholder ML logging is forbidden"
+                    )
+                ml_components = model.ml_loss_components(y)
+                ml_loss = ml_components["total"]
             else:
                 ml_loss = task_loss.new_zeros(())
                 ml_components = {
@@ -155,6 +152,8 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
                     ml_to_prompt = _source_grad_norm(ml_loss, prompt_params)
                     ml_to_adapter = _source_grad_norm(ml_loss, adapter_params)
             loss.backward()
+        if i == 0 and dense_scalar_params:
+            dense_scalar_grad = _parameter_grad_norm(dense_scalar_params)
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=grad_clip)
         optimizer.step()
         if scheduler is not None and not isinstance(
@@ -178,6 +177,8 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
                 float(ml_components["cls_weighted"].detach()), float(loss.detach()),
                 task_to_prompt, ml_to_prompt, ml_to_adapter, route_task_to_prompt,
             )
+            if dense_scalar_params:
+                logging.info("DenseBus scalar batch0 E%d | grad_l2=%.6e", epoch + 1, dense_scalar_grad)
         probs = _class_probs(criterion, logits)
         preds.extend(_predictions(criterion, logits, probs).detach().cpu().numpy())
         labels.extend(y.detach().cpu().numpy())
@@ -239,6 +240,10 @@ def train(model, train_loader, val_loader, criterion, optimizer, scheduler,
     for epoch in range(start_epoch, cfg.epochs):
         t0 = time.time()
         amp = getattr(cfg, "amp", False)
+        if hasattr(model, "set_dense_scalar_schedule"):
+            schedule = model.set_dense_scalar_schedule(epoch, cfg.epochs)
+            if schedule is not None:
+                logging.info("DenseBus scalar schedule E%d | %s", epoch + 1, schedule)
         tr_loss, tr_m = train_one_epoch(model, train_loader, criterion, optimizer,
                                         scheduler, device, epoch, nc, cfg.grad_clip, amp)
         va_loss, va_m = validate(model, val_loader, criterion, device, epoch, nc, amp)

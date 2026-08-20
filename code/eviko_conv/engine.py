@@ -3,6 +3,7 @@
 Giải mã dự đoán theo head: softmax->argmax; corn->cumprod. Loss theo run_cfg.loss_type.
 """
 
+import json
 import math
 import os
 import random
@@ -93,6 +94,8 @@ def _run_epoch(model, loader, criterion, predict_fn, device, optimizer=None, sch
                     raise RuntimeError(f"loss không hữu hạn ({loss.item()}) tại batch {i} "
                                        f"— nghi AMP/loss underflow, dừng sớm.")
                 (loss / accum).backward()
+                if hasattr(model, "capture_generator_gradients"):
+                    model.capture_generator_gradients()
                 if (i + 1) % accum == 0 or (i + 1) == n_batches:
                     torch.nn.utils.clip_grad_norm_(
                         [p for p in model.parameters() if p.requires_grad], grad_clip)
@@ -222,9 +225,19 @@ def train(model, train_loader, val_loader, run_cfg, device):
     for epoch in range(start_epoch, run_cfg.epochs):
         if hasattr(model, "reset_semantic_stats"):
             model.reset_semantic_stats()
+        if hasattr(model, "reset_generator_stats"):
+            model.reset_generator_stats()
         tr_loss, tr_m = _run_epoch(model, train_loader, criterion, predict_fn, device,
                                    optimizer, scheduler, run_cfg.grad_clip,
                                    desc=f"E{epoch+1}[train]", accum=accum, amp=amp)
+        if hasattr(model, "generator_diagnostics"):
+            generator_diag = model.generator_diagnostics()
+            if generator_diag is not None:
+                generator_diag["epoch"] = epoch + 1
+                generator_diag["split"] = "train"
+                with open(os.path.join(run_cfg.out_dir, "generator_diagnostics.jsonl"), "a") as f:
+                    f.write(json.dumps(generator_diag, sort_keys=True) + "\n")
+                print("[generator diagnostics] " + json.dumps(generator_diag, sort_keys=True))
         if hasattr(model, "refresh_prompt_mapping"):
             model.refresh_prompt_mapping()
         va_loss, va_m = _run_epoch(model, val_loader, criterion, predict_fn, device,

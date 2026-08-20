@@ -23,6 +23,7 @@ from .checkpoint import (TrainingState, count_trainable_params,
 from .engine import train, evaluate_model, measure_peak_gpu_memory_one_epoch
 from .viz import run_full_evaluation, plot_training_curves
 from .ordinal import CoralLoss, CornLoss
+from dense_weight_artifact import capture_dense_weight_scalars, write_dense_weight_scalars
 
 
 class OrdinalCELoss(nn.Module):
@@ -72,8 +73,12 @@ def _semantic_cache_path(model, cfg):
         "depth": int(getattr(model, "depth", 0)),
         "window": int(getattr(model, "window", 0)),
         "dense_mix": str(getattr(model, "dense_mix", "")),
+        # Prompt/head construction consumes RNG before the frozen pre-pass.
+        # A cache may therefore only cross runs with identical forward setup.
+        "prompt_mode": str(getattr(model, "prompt_mode", "")),
         "num_prompts": int(getattr(model, "num_prompts", 0)),
         "guided_prompts": int(getattr(model, "guided_prompts", 0)),
+        "prompt_head_mode": str(getattr(model, "prompt_head_mode", "")),
     }
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     key = hashlib.sha256(encoded).hexdigest()
@@ -100,9 +105,15 @@ def _initialize_semantic_mapping(model, loader, device, amp, cfg):
     """DA-VPT pre-pass: form class representations from ground-truth-grouped CLS tokens."""
     if not getattr(model, "use_prompt_ml", False):
         return
+    prepass_mode = os.environ.get("DAVPT_SEMANTIC_PREPASS_MODE", "auto")
+    if prepass_mode not in {"auto", "force"}:
+        raise ValueError(
+            "DAVPT_SEMANTIC_PREPASS_MODE must be auto|force, got "
+            f"{prepass_mode!r}"
+        )
     guided = int(getattr(model, "guided_prompts", 0))
     classes = int(getattr(model, "num_classes", cfg.num_classes))
-    if guided == classes:
+    if guided == classes and prepass_mode != "force":
         # M=C has the exact fixed solution one prompt per class. The model
         # constructs that identity mask before training, so a 5,698-volume
         # forward pass cannot change the loss or mapping.
@@ -195,13 +206,21 @@ def _setup_logging(out_dir):
 
 
 def build_optimizer_scheduler(model, cfg, steps_per_epoch):
-    params = [p for p in model.parameters() if p.requires_grad]
+    scalar_params = list(model.dense_scalar_parameters()) if hasattr(model, "dense_scalar_parameters") else []
+    scalar_ids = {id(p) for p in scalar_params}
+    regular_params = [p for p in model.parameters() if p.requires_grad and id(p) not in scalar_ids]
+    params = regular_params
+    scalar_mult = float(getattr(model, "dense_scalar_lr_mult", 1.0))
+    if scalar_params:
+        params = [{"params": regular_params, "lr": cfg.lr},
+                  {"params": scalar_params, "lr": cfg.lr * scalar_mult}]
     if cfg.weight_decay > 0:
         optimizer = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=cfg.weight_decay)
     else:
         optimizer = torch.optim.Adam(params, lr=cfg.lr)
+    max_lr = [cfg.max_lr, cfg.max_lr * scalar_mult] if scalar_params else cfg.max_lr
     scheduler = OneCycleLR(
-        optimizer, max_lr=cfg.max_lr, total_steps=steps_per_epoch * cfg.epochs,
+        optimizer, max_lr=max_lr, total_steps=steps_per_epoch * cfg.epochs,
         pct_start=cfg.pct_start, div_factor=10.0, final_div_factor=1000.0,
         anneal_strategy="cos", three_phase=False)
     return optimizer, scheduler
@@ -271,6 +290,7 @@ def run(build_model, cfg, model_name, measure_mem=False):
 
     state = train(model, train_loader, val_loader, criterion, optimizer, scheduler,
                   device, cfg, TrainingState())
+    dense_weight_snapshots = {"last_train_state": capture_dense_weight_scalars(model)}
 
     # peak VRAM thực tế của vòng train (nvidia-smi bị chặn quyền dưới MIG nên đo bằng torch)
     peak = {}
@@ -293,11 +313,12 @@ def run(build_model, cfg, model_name, measure_mem=False):
     # ---- EVAL trên test: đánh giá CẢ best_acc.pt VÀ best_kappa.pt ----
     eval_dir = os.path.join(cfg.out_dir, "test_evaluation")
 
-    def _eval_ckpt(path, full):
+    def _eval_ckpt(path, full, snapshot_name):
         if not os.path.isfile(path):
             return None
         load_checkpoint(model, path, device, strict=True, verbose=False)
         model.to(device)
+        dense_weight_snapshots[snapshot_name] = capture_dense_weight_scalars(model)
         if full:
             r, _ = run_full_evaluation(model, test_loader, criterion, device, cfg.num_classes,
                                        save_dir=eval_dir, model_name=model_name, amp=cfg.amp)
@@ -305,10 +326,14 @@ def run(build_model, cfg, model_name, measure_mem=False):
         return evaluate_model(model, test_loader, criterion, device, cfg.num_classes, amp=cfg.amp)
 
     # bản chính = best_acc (early_stop_metric mặc định là accuracy) -> sinh đủ plot/csv
-    results = _eval_ckpt(os.path.join(cfg.out_dir, "best_acc.pt"), full=True)
-    res_kappa = _eval_ckpt(os.path.join(cfg.out_dir, "best_kappa.pt"), full=False)
+    results = _eval_ckpt(os.path.join(cfg.out_dir, "best_acc.pt"), full=True, snapshot_name="best_acc")
+    res_kappa = _eval_ckpt(os.path.join(cfg.out_dir, "best_kappa.pt"), full=False, snapshot_name="best_kappa")
     if results is None:   # fallback nếu vì lý do gì đó chưa có best_acc.pt
-        results = _eval_ckpt(os.path.join(cfg.out_dir, "best.pt"), full=True)
+        results = _eval_ckpt(os.path.join(cfg.out_dir, "best.pt"), full=True, snapshot_name="best")
+
+    write_dense_weight_scalars(
+        os.path.join(cfg.out_dir, "dense_weight_scalars.json"), dense_weight_snapshots
+    )
 
     # gộp cả hai vào test_metrics.json (cùng định dạng eviko_conv để dễ so bảng)
     _K = ("accuracy", "kappa", "mae", "rmse", "off_by_one_accuracy", "f1_macro", "auc_macro")

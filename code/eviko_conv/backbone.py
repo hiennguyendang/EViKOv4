@@ -326,8 +326,10 @@ def build_3dino_backbone(path, in_ch=1, patch=(12, 16, 16), num_patches=1000, fr
                         num_patches=num_patches, layerscale=meta["has_layerscale"])
 
     new = {}
+    omitted_source = {}
     for k, v in sd.items():
         if k.startswith(("register_tokens", "mask_token", "head", "pre_logits", "fc_norm")):
+            omitted_source[k] = "source-only register/mask/classifier tensor"
             continue                                   # bỏ token/head không dùng
         if k == "patch_embed.proj.weight":
             new[k] = _resize_patch_kernel(v, patch, frame_patch)
@@ -337,6 +339,16 @@ def build_3dino_backbone(path, in_ch=1, patch=(12, 16, 16), num_patches=1000, fr
             new[k] = v
 
     missing, unexpected = model.load_state_dict(new, strict=False)
+    model.pretrain_load_audit = {
+        "source_key_count": len(sd),
+        "mapped_source_key_count": len(new),
+        "loaded_target_key_count": len(new) - len(unexpected),
+        "source_meta": meta,
+        "omitted_source_keys": omitted_source,
+        "missing_keys": list(missing),
+        "unexpected_keys": list(unexpected),
+        "backbone_random_fallback": False,
+    }
     if verbose:
         print(f"[3dino] loaded {len(new)} keys | missing={len(missing)} unexpected={len(unexpected)}")
         if unexpected:

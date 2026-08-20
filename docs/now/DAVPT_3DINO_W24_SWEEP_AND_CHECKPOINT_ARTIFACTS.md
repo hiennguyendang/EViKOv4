@@ -252,6 +252,77 @@ phải giữ đủ:
 Phải sinh prediction vector cho mọi run để làm paired McNemar/bootstrap với anchor trên cùng 1.636 test
 subjects. Một seed chỉ là screening signal; p-value trên fixed test set không thay thế variance qua seed.
 
+### 4.1 Artifact diễn giải bắt buộc cho **mọi run M5** (test-only)
+
+Mọi candidate **M5/guided5** phải export semantic cosine alignment I3. Candidate M5 dùng
+`concat-all-prompts` nhận đúng thứ tự `[CLS; P0; ...; P4]` của **block cuối** và có kích thước đầu vào
+`6D`; chúng phải export thêm I1 và I2. M5 `head-off` không có đường prompt → head nên I1/I2 được ghi
+`not_applicable`, không thay bằng một phép đo khác rồi đặt cùng tên. Vì vậy ba artifact dưới đây không
+nhất thiết cùng áp dụng cho một M5 head-off, nhưng toàn bộ tập M5 phải giữ I3 và mọi M5 concat phải giữ
+đủ I1--I3.
+
+Ba artifact dưới đây là yêu cầu bắt buộc của checkpoint được chọn **trước bằng validation**.
+Chúng không được sinh cho toàn bộ candidates rồi dùng test để chọn kiến trúc, số prompt, layer hoặc
+`beta/lambda`. Có thể chạy trên validation để kiểm thử implementation; số đưa vào báo cáo khoa học chỉ
+được tính một lần trên test checkpoint đã chốt của từng run M5.
+
+Mọi artifact phải ghi: checkpoint hash, config hash, split, seed, `M`, mapping `prompt_class_mask`, thứ tự
+token của concat, và danh sách subject ID. Lưu prediction/embedding theo subject để bootstrap theo bệnh nhân.
+
+#### I1 — prompt-to-logit contribution matrix
+
+Với head concat `z = W[ h_CLS ; h_{P0}; ... ; h_{P(M-1)} ] + b`, tách contribution không có bias:
+
+\[
+a_{i,j,c}=W_{c,P_j}h_{i,P_j}.
+\]
+
+Tạo ma trận `(M, C)` theo class thật:
+
+\[
+A_{j,c}=\frac{1}{|D_c|}\sum_{i:y_i=c}a_{i,j,c}.
+\]
+
+Lưu `test_prompt_logit_contribution.csv` (prompt, true_class, mean, bootstrap-95% CI) và
+`test_prompt_logit_contribution.npz` (subject-wise `a`, labels, logits, predicted labels). Với M5/C5,
+heatmap 5×5 được kỳ vọng có diagonal mạnh nếu prompt `Pj` đóng góp trực tiếp cho logit KL`j`; đây là
+descriptive evidence, không phải tiêu chí chọn checkpoint.
+
+#### I2 — leave-one-prompt-out recall drop
+
+Từ **cùng một** final forward, cache `h_CLS`, tất cả `h_Pj` và logits full. Không chạy lại backbone;
+với từng `j`, chỉ zero block input `h_Pj` của concat head rồi tính lại logits. Báo cáo:
+
+\[
+\Delta R_{j,c}=R_c^{full}-R_c^{-P_j}.
+\]
+
+Lưu `test_prompt_ablation.csv` gồm recall full/ablated, `DeltaRecall`, accuracy/QWK đầy đủ và ablated
+prediction vector; lưu tensor trong `test_prompt_ablation.npz`. Bảng `(M,C)` này là kiểm tra counterfactual
+readout: nếu `Pj` thực sự cần cho KL`j`, bỏ nó nên làm recall KL`j` giảm nổi bật. Đây chỉ ablate đường vào
+head; không được diễn giải là đã xóa ảnh hưởng của prompt `Pj` trong attention của các block.
+
+#### I3 — semantic cosine alignment matrix
+
+Ở từng metric-guided layer, export proxy query `q_j` đúng tensor dùng trong metric loss, feature CLS sau
+MHSA và mean patch feature sau MHSA. Từ test set, lập prototype per-class:
+
+\[
+\mu_c^{CLS}=\operatorname{normalize}\left(\frac{1}{|D_c|}\sum_{i:y_i=c}f^{CLS}_i\right),
+\qquad
+S^{CLS}_{j,c}=\cos(q_j,\mu_c^{CLS}),
+\]
+
+và làm tương tự `S_patch` với mean patch feature. Average **sau khi tính cosine theo từng guided layer**;
+không trộn feature của các layer chưa chuẩn hóa. Lưu `test_prompt_semantic_alignment.csv` với layer, source
+(`cls|patch`), prompt, class, cosine, bootstrap-95% CI và margin; lưu `test_prompt_semantic_alignment.npz`
+với feature/proxy subject-wise cần để tái bootstrap. Với M5 identity mapping, margin của prompt `j` là
+`S[j,j] - mean(S[j,c != j])`; với M<C, positive set phải lấy từ `prompt_class_mask`, không giả định diagonal.
+
+Ba artifact trả lời ba câu hỏi khác nhau: I3 prompt được metric guide gần class nào; I1 prompt đẩy logit
+class nào; I2 prediction class nào phụ thuộc vào prompt đó. Không dùng MRI/attention heatmap như bằng chứng
+semantic chính nếu chưa có ROI annotation độc lập và đánh giá từ chuyên gia.
+
 ## 5. Protocol bắt buộc — không được tự ý đổi
 
 Mọi run screening giữ đúng protocol đã dùng cho decision-4:
