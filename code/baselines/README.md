@@ -31,10 +31,11 @@ python -m densenet.train --out_dir ../../output/baselines/densenet --mode ordina
 Kết quả mỗi run: `<out_dir>/best.pt`, `last.pt` (resume), `training_log.txt`, `training_curves.png`,
 `meta.json`, và `test_evaluation/test_metrics.json` (+ confusion, per-class csv).
 
-## Chạy tất cả
-```bash
-bash run_all.sh                 # tuần tự, 1 run/lượt (server nhỏ)
-```
+## Chạy nhiều model
+
+`run_all.sh` là launcher lịch sử đã được loại bỏ. Hãy gọi trực tiếp
+`<model>/scripts/train.sh` cho từng model để command và output directory được
+ghi rõ trong manifest của run.
 
 ## Task / số lớp
 `--mode ordinal` (5 lớp KL 0..4, MẶC ĐỊNH, khớp bảng paper) | `diagnosis` (3) | `detection` (2).

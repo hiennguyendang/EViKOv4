@@ -52,6 +52,18 @@ def _rebuild(meta, run_cfg):
         prompt_head_mode=meta.get("prompt_head_mode", "cls"),
         vpt_generator=meta.get("vpt_generator", "pool"),
         vpt_update=meta.get("vpt_update", "base"),
+        viapt_mode=meta.get("viapt_mode", "off"),
+        viapt_generator_arch=meta.get("viapt_generator_arch", "conv3d"),
+        viapt_memory=meta.get("viapt_memory", "none"),
+        viapt_pca_dim=meta.get("viapt_pca_dim", 128),
+        viapt_sample_mode=meta.get("viapt_sample_mode", "fixed"),
+        viapt_kl_beta=meta.get("viapt_kl_beta", 0.0),
+        viapt_update=meta.get("viapt_update", "base"),
+        viapt_phase_schedule=meta.get("viapt_phase_schedule", "one_phase"),
+        viapt_phase1_end=meta.get("viapt_phase1_end", 10),
+        viapt_phase2_end=meta.get("viapt_phase2_end", 20),
+        viapt_da_schedule=meta.get("viapt_da_schedule", "off"),
+        viapt_da_warmup_end=meta.get("viapt_da_warmup_end", 10),
         use_ml=meta.get("use_ml", False), ml_beta=meta.get("ml_beta", 0.1),
         ml_lambda=meta.get("ml_lambda", 0.1), ml_layers=meta.get("ml_layers", "deep_quarter"),
         ml_margin=meta.get("ml_margin", 0.1), ml_alpha=meta.get("ml_alpha", 32.0),
@@ -154,6 +166,9 @@ def main():
     model, _ = _rebuild(meta, run_cfg)
     ckpt = torch.load(os.path.join(args.out_dir, args.ckpt), map_location=device)
     model.load_state_dict(ckpt["model_state_dict"], strict=False)   # trainable-only hoặc full (cũ)
+    model.load_viapt_state_dict(ckpt.get("viapt_state_dict"))
+    if hasattr(model, "set_viapt_epoch"):
+        model.set_viapt_epoch(int(ckpt.get("epoch", -1)) + 1)
     model = model.to(device)
 
     df = pd.read_csv(run_cfg.csv_path)

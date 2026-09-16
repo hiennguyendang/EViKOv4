@@ -87,6 +87,8 @@ def _run_epoch(model, loader, criterion, predict_fn, device, optimizer=None, sch
                 loss = criterion(logits, y)
                 if train and getattr(model, "use_ml", False):
                     loss = loss + model.ml_loss(y)   # DA-VPT metric loss (đã nhân ml_weight)
+                if train and getattr(model, "viapt_kl_beta", 0.0) > 0:
+                    loss = loss + model.viapt_kl_beta * model.viapt_kl_loss()
             if train and hasattr(model, "accumulate_semantic_stats"):
                 model.accumulate_semantic_stats(y)
             if train:
@@ -159,10 +161,75 @@ def initialize_semantic_mapping(model, loader, device, amp=False):
         random.setstate(rng["random"])
 
 
+@torch.no_grad()
+def fit_viapt_pca(model, loader, run_cfg, device, amp=False):
+    """Fit ViaPT PCA from a deterministic, train-only, no-worker view."""
+    controller = getattr(model, "viapt_controller", None)
+    if controller is None or not controller.needs_pca or controller.pca_ready:
+        return
+    rng = {
+        "torch": torch.get_rng_state(),
+        "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+        "numpy": np.random.get_state(),
+        "random": random.getstate(),
+    }
+    old_phase = (controller.phase, controller.dynamic_active, controller.memory_active)
+    try:
+        # PCA must see the generator branch even when E1/E2 starts with a
+        # static warm-up.  Layer-0 collection never needs prompt memory.
+        controller.dynamic_active = True
+        controller.memory_active = False
+        states = []
+        seen = 0
+        max_samples = int(getattr(run_cfg, "viapt_max_pca_samples", 2048))
+        fit_loader = torch.utils.data.DataLoader(
+            loader.dataset,
+            batch_size=loader.batch_size,
+            shuffle=False,
+            num_workers=0,
+            pin_memory=False,
+            collate_fn=loader.collate_fn,
+            drop_last=False,
+        )
+        model.eval()
+        for x, _ in fit_loader:
+            with _amp_ctx(amp, device):
+                state = model.collect_viapt_pca_state(x.to(device))
+            if state is not None:
+                states.append(state.cpu())
+                seen += state.shape[0] * state.shape[1]
+            if seen >= max_samples:
+                break
+        if not states:
+            raise RuntimeError("ViaPT PCA requested but no prompt states were collected")
+        flat = torch.cat(states, dim=0).reshape(-1, controller.dim)[:max_samples]
+        controller.pca.fit(flat)
+        torch.save(controller.pca.state_dict(), os.path.join(run_cfg.out_dir, "viapt_pca_state.pt"))
+        with open(os.path.join(run_cfg.out_dir, "viapt_pca.json"), "w") as f:
+            json.dump({
+                "source": "train_only_layer0_post_mhsa_prompt_output",
+                "samples": int(flat.shape[0]),
+                "dim": controller.dim,
+                "components": controller.pca_dim,
+                "explained_variance": [float(x) for x in controller.pca.explained_variance.cpu()],
+            }, f, indent=2)
+        print(f"[ViaPT PCA] fit train-only samples={flat.shape[0]} m={controller.pca_dim}")
+    finally:
+        controller.phase, controller.dynamic_active, controller.memory_active = old_phase
+        torch.set_rng_state(rng["torch"])
+        if rng["cuda"] is not None:
+            torch.cuda.set_rng_state_all(rng["cuda"])
+        np.random.set_state(rng["numpy"])
+        random.setstate(rng["random"])
+
+
 def train(model, train_loader, val_loader, run_cfg, device):
     os.makedirs(run_cfg.out_dir, exist_ok=True)
     criterion = build_criterion(run_cfg)
     predict_fn = build_predict(run_cfg)
+    if hasattr(model, "set_viapt_epoch"):
+        model.set_viapt_epoch(1)
+    fit_viapt_pca(model, train_loader, run_cfg, device, amp=getattr(run_cfg, "amp", False))
     trainable = [p for p in model.parameters() if p.requires_grad]
     wd = getattr(run_cfg, "weight_decay", 0.0)
     if wd > 0:
@@ -192,12 +259,14 @@ def train(model, train_loader, val_loader, run_cfg, device):
         return {k: v for k, v in model.state_dict().items() if k in trainable_names}
     def _ckpt(epoch, va_m):
         return {"epoch": epoch, "model_state_dict": _tr_sd(),
+                "viapt_state_dict": model.viapt_state_dict(),
                 "val_metrics": va_m, "run_cfg": vars(run_cfg)}
 
     # ---- RESUME (opt-in): tiếp tục từ last.pt nếu có (chống mất tiến độ khi bị kill) ----
     if getattr(run_cfg, "resume", False) and os.path.isfile(last_path):
         ck = torch.load(last_path, map_location=device)
         model.load_state_dict(ck["model_state_dict"], strict=False)   # trainable-only (hoặc full cũ)
+        model.load_viapt_state_dict(ck.get("viapt_state_dict"))
         optimizer.load_state_dict(ck["optimizer_state_dict"])
         scheduler.load_state_dict(ck["scheduler_state_dict"])
         # tương thích ngược: last.pt cũ chỉ có scalar 'best' (theo early_stop_metric)
@@ -223,6 +292,8 @@ def train(model, train_loader, val_loader, run_cfg, device):
     initialize_semantic_mapping(model, train_loader, device, amp=amp)
 
     for epoch in range(start_epoch, run_cfg.epochs):
+        if hasattr(model, "set_viapt_epoch"):
+            model.set_viapt_epoch(epoch + 1)
         if hasattr(model, "reset_semantic_stats"):
             model.reset_semantic_stats()
         if hasattr(model, "reset_generator_stats"):
@@ -264,6 +335,7 @@ def train(model, train_loader, val_loader, run_cfg, device):
             since += 1
         # ---- luôn lưu last.pt (đủ để resume) — atomic qua file tạm rồi rename ----
         torch.save({"epoch": epoch, "model_state_dict": _tr_sd(),
+                    "viapt_state_dict": model.viapt_state_dict(),
                     "optimizer_state_dict": optimizer.state_dict(),
                     "scheduler_state_dict": scheduler.state_dict(),
                     "best_acc": best_acc, "best_kappa": best_kappa, "since": since,

@@ -74,6 +74,22 @@ def main():
                     help="VPT dùng up-proj RIÊNG (không chia sẻ adapter)")
     ap.add_argument("--vpt_static", action="store_true",
                     help="đóng băng W_gen -> VPT tĩnh (ablation cô lập phần context-aware)")
+    ap.add_argument("--viapt_mode", default="off",
+                    choices=["off", "static", "c1", "c2", "c3", "c4", "c5", "c6", "current"],
+                    help="ViaPT mode: faithful c1/c2/c3 or named EViKO hybrid c4/c5/c6")
+    ap.add_argument("--viapt_generator_arch", default="conv3d", choices=["conv3d", "conv1d", "mlp"])
+    ap.add_argument("--viapt_memory", default="none", choices=["none", "full_output", "generated_delta"])
+    ap.add_argument("--viapt_pca_dim", type=int, default=128)
+    ap.add_argument("--viapt_sample_mode", default="fixed", choices=["deterministic", "fixed", "random"])
+    ap.add_argument("--viapt_kl_beta", type=float, default=0.0)
+    ap.add_argument("--viapt_update", default="base",
+                    choices=["base", "scalar", "gru_no_replace", "gru_replace"])
+    ap.add_argument("--viapt_phase_schedule", default="one_phase", choices=["one_phase", "e1", "e2"])
+    ap.add_argument("--viapt_phase1_end", type=int, default=10)
+    ap.add_argument("--viapt_phase2_end", type=int, default=20)
+    ap.add_argument("--viapt_da_schedule", default="off", choices=["off", "always", "warmup"])
+    ap.add_argument("--viapt_da_warmup_end", type=int, default=10)
+    ap.add_argument("--viapt_max_pca_samples", type=int, default=2048)
     # ---- DA-VPT: raw VPT-Deep + metric loss (mặc định = hành vi cũ) ----
     ap.add_argument("--vpt_mode", default="context", choices=["context", "raw"],
                     help="context=generator từ bus (cũ); raw=VPT-Deep prompt học thẳng (DA-VPT)")
@@ -102,11 +118,16 @@ def main():
     ap.add_argument("--stop_after_epoch", type=int, default=0,
                     help="dừng sau E nhưng giữ horizon OneCycle theo --epochs")
     ap.add_argument("--train_bs", type=int, default=8, help="micro-batch thật nạp lên GPU")
+    ap.add_argument("--eval_bs", type=int, default=4)
     ap.add_argument("--grad_accum", type=int, default=1,
                     help="gradient accumulation; effective batch = train_bs * grad_accum")
     ap.add_argument("--amp", action="store_true",
                     help="mixed precision bfloat16 (H100). LƯU Ý: với 3dino AMP TỐN THÊM VRAM.")
     ap.add_argument("--num_workers", type=int, default=16)
+    ap.add_argument("--pct_start", type=float, default=None)
+    ap.add_argument("--patience", type=int, default=None)
+    ap.add_argument("--grad_clip", type=float, default=None)
+    ap.add_argument("--focal_gamma", type=float, default=None)
     ap.add_argument("--lr", type=float, default=None)
     ap.add_argument("--max_lr", type=float, default=None)
     ap.add_argument("--weight_decay", type=float, default=None,
@@ -129,7 +150,8 @@ def main():
     args = ap.parse_args()
 
     run_cfg = RunConfig(backbone=args.backbone, head_type=args.head_type, loss_type=args.loss_type,
-                        epochs=args.epochs, train_bs=args.train_bs, num_workers=args.num_workers,
+                        epochs=args.epochs, train_bs=args.train_bs, eval_bs=args.eval_bs,
+                        num_workers=args.num_workers,
                         pool=args.pool)
     run_cfg.use_adapter = not args.no_adapter
     run_cfg.adapter_layers = args.adapter_layers
@@ -149,6 +171,23 @@ def main():
     run_cfg.kshot = args.kshot
     run_cfg.grad_accum = max(1, args.grad_accum)
     run_cfg.amp = args.amp
+    if args.pct_start is not None: run_cfg.pct_start = args.pct_start
+    if args.patience is not None: run_cfg.patience = args.patience
+    if args.grad_clip is not None: run_cfg.grad_clip = args.grad_clip
+    if args.focal_gamma is not None: run_cfg.focal_gamma = args.focal_gamma
+    run_cfg.viapt_mode = args.viapt_mode
+    run_cfg.viapt_generator_arch = args.viapt_generator_arch
+    run_cfg.viapt_memory = args.viapt_memory
+    run_cfg.viapt_pca_dim = args.viapt_pca_dim
+    run_cfg.viapt_sample_mode = args.viapt_sample_mode
+    run_cfg.viapt_kl_beta = args.viapt_kl_beta
+    run_cfg.viapt_update = args.viapt_update
+    run_cfg.viapt_phase_schedule = args.viapt_phase_schedule
+    run_cfg.viapt_phase1_end = args.viapt_phase1_end
+    run_cfg.viapt_phase2_end = args.viapt_phase2_end
+    run_cfg.viapt_da_schedule = args.viapt_da_schedule
+    run_cfg.viapt_da_warmup_end = args.viapt_da_warmup_end
+    run_cfg.viapt_max_pca_samples = args.viapt_max_pca_samples
     run_cfg.validate()
     os.makedirs(run_cfg.out_dir, exist_ok=True)
 
@@ -170,6 +209,18 @@ def main():
                                            vpt_mode=args.vpt_mode, vpt_base_mode=args.vpt_base_mode,
                                            prompt_head_mode=args.prompt_head_mode,
                                            vpt_generator=args.vpt_generator, vpt_update=args.vpt_update,
+                                           viapt_mode=args.viapt_mode,
+                                           viapt_generator_arch=args.viapt_generator_arch,
+                                           viapt_memory=args.viapt_memory,
+                                           viapt_pca_dim=args.viapt_pca_dim,
+                                           viapt_sample_mode=args.viapt_sample_mode,
+                                           viapt_kl_beta=args.viapt_kl_beta,
+                                           viapt_update=args.viapt_update,
+                                           viapt_phase_schedule=args.viapt_phase_schedule,
+                                           viapt_phase1_end=args.viapt_phase1_end,
+                                           viapt_phase2_end=args.viapt_phase2_end,
+                                           viapt_da_schedule=args.viapt_da_schedule,
+                                           viapt_da_warmup_end=args.viapt_da_warmup_end,
                                            use_ml=args.use_ml,
                                            ml_beta=args.ml_beta, ml_lambda=args.ml_lambda,
                                            ml_layers=args.ml_layers,
@@ -179,7 +230,7 @@ def main():
                                            use_lora=args.use_lora, lora_rank=args.lora_rank,
                                            lora_alpha=args.lora_alpha,
                                            lora_targets=tuple(args.lora_targets.split(",")))
-    if args.use_vpt and args.vpt_static and args.vpt_mode == "context":
+    if args.use_vpt and args.vpt_static and args.vpt_mode == "context" and model.vpt_gen is not None:
         from .ext.vpt import freeze_context
         freeze_context(model.vpt_gen)   # đóng băng W_gen -> VPT tĩnh (chỉ P_base học)
     if args.vpt_base_mode == "no_base" and args.use_ml:
@@ -188,6 +239,7 @@ def main():
         init_ckpt = torch.load(args.init_checkpoint, map_location="cpu")
         init_state = init_ckpt.get("model_state_dict", init_ckpt)
         missing, unexpected = model.load_state_dict(init_state, strict=False)
+        model.load_viapt_state_dict(init_ckpt.get("viapt_state_dict"))
         print(f"stage-2 init={args.init_checkpoint} missing={len(missing)} unexpected={len(unexpected)}")
     if args.freeze_adapters_for_prompt:
         if not args.init_checkpoint:
@@ -211,6 +263,9 @@ def main():
         "pretrained_path": run_cfg.pretrained_path, "num_classes": run_cfg.num_classes,
         "trainable": tr, "total": tot, "seed": run_cfg.seed,
         "train_bs": run_cfg.train_bs, "grad_accum": run_cfg.grad_accum,
+        "eval_bs": run_cfg.eval_bs, "lr": run_cfg.lr, "max_lr": run_cfg.max_lr,
+        "pct_start": run_cfg.pct_start, "patience": run_cfg.patience,
+        "grad_clip": run_cfg.grad_clip, "focal_gamma": run_cfg.focal_gamma,
         "epochs": run_cfg.epochs, "stop_after_epoch": run_cfg.stop_after_epoch,
         "effective_bs": run_cfg.train_bs * run_cfg.grad_accum,
         "amp": run_cfg.amp, "num_workers": run_cfg.num_workers,
@@ -229,6 +284,13 @@ def main():
         "vpt_base_mode": args.vpt_base_mode, "prompt_head_mode": args.prompt_head_mode,
         "vpt_generator": args.vpt_generator, "vpt_update": args.vpt_update,
         "vpt_static": args.vpt_static, "vpt_mode": args.vpt_mode,
+        "viapt_mode": args.viapt_mode, "viapt_generator_arch": args.viapt_generator_arch,
+        "viapt_memory": args.viapt_memory, "viapt_pca_dim": args.viapt_pca_dim,
+        "viapt_sample_mode": args.viapt_sample_mode, "viapt_kl_beta": args.viapt_kl_beta,
+        "viapt_update": args.viapt_update, "viapt_phase_schedule": args.viapt_phase_schedule,
+        "viapt_phase1_end": args.viapt_phase1_end, "viapt_phase2_end": args.viapt_phase2_end,
+        "viapt_da_schedule": args.viapt_da_schedule, "viapt_da_warmup_end": args.viapt_da_warmup_end,
+        "viapt_max_pca_samples": args.viapt_max_pca_samples,
         "use_ml": args.use_ml, "ml_beta": args.ml_beta, "ml_lambda": args.ml_lambda,
         "ml_layers": args.ml_layers, "ml_margin": args.ml_margin, "ml_alpha": args.ml_alpha,
         "ml_feat": args.ml_feat, "ml_proxy": model.ml_proxy,
@@ -248,6 +310,9 @@ def main():
     def _eval_ckpt(fp, snapshot_name):
         ck = torch.load(fp, map_location=device)
         model.load_state_dict(ck["model_state_dict"], strict=False)   # trainable-only (backbone giữ pretrained)
+        model.load_viapt_state_dict(ck.get("viapt_state_dict"))
+        if hasattr(model, "set_viapt_epoch"):
+            model.set_viapt_epoch(int(ck.get("epoch", -1)) + 1)
         dense_weight_snapshots[snapshot_name] = capture_dense_weight_scalars(model)
         m = evaluate(model, test_loader, run_cfg, device)
         return {k: float(v) for k, v in m.items()}, int(ck.get("epoch", -1))

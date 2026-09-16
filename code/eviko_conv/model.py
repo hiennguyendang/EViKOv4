@@ -41,12 +41,18 @@ class EvikoConvModel(nn.Module):
         ml_margin=0.1, ml_alpha=32.0, ml_feat="attn", ml_proxy="auto",
         guided_prompts=None, ml_pool="tokens",
         use_lora=False, lora_rank=4, lora_alpha=8.0, lora_targets=("q", "v"),
+        viapt_mode="off", viapt_generator_arch="conv3d", viapt_memory="none",
+        viapt_pca_dim=128, viapt_sample_mode="fixed", viapt_kl_beta=0.0,
+        viapt_update="base", viapt_phase_schedule="one_phase",
+        viapt_phase1_end=10, viapt_phase2_end=20,
+        viapt_da_schedule="off", viapt_da_warmup_end=10,
     ):
         super().__init__()
         adapter_cfg.validate()
         num_patches = adapter_cfg.n_patch()
         assert pool in {"cls", "mean"}
         self.use_adapter = use_adapter
+        self.num_classes = num_classes
         # E6: chọn tập layer bật adapter. deep_half/shallow_half theo depth backbone.
         depth = adapter_cfg.depth
         if adapter_layers == "deep_half":
@@ -137,7 +143,22 @@ class EvikoConvModel(nn.Module):
         self.semantic_pool_gen = None
         self.semantic_cross_gen = None
         self.vpt_gate = None
-        if use_vpt and vpt_mode == "context":
+        self.vpt_pool = None
+        self.vpt_post_pool = None
+        self.vpt_pool_mode = vpt_pool
+        self.viapt_mode = viapt_mode
+        self.viapt_kl_beta = float(viapt_kl_beta)
+        self.viapt_controller = None
+        self._viapt_epoch = 0
+        self._viapt_dynamic_active = True
+        self._viapt_memory_active = True
+        self._viapt_da_active = False
+        self._viapt_phase_schedule = viapt_phase_schedule
+        self._viapt_phase1_end = viapt_phase1_end
+        self._viapt_phase2_end = viapt_phase2_end
+        self._viapt_da_schedule = viapt_da_schedule
+        self._viapt_da_warmup_end = viapt_da_warmup_end
+        if use_vpt and vpt_mode == "context" and viapt_mode in {"off", "current"}:
             assert use_adapter, "VPT context cần use_adapter=True (context lấy từ bottleneck ConvPass)"
             assert adapter_cfg.adapter_variant == "dense", \
                 "VPT context chỉ hỗ trợ adapter_variant='dense' (cần history bottleneck)"
@@ -184,11 +205,36 @@ class EvikoConvModel(nn.Module):
                     depth_, dp, adapter_cfg.dim, vpt_len, ctx_dim, up_proj=up,
                     no_base=(vpt_base_mode == "no_base"),
                 )
-        elif use_vpt and vpt_mode == "raw":
+        elif use_vpt and (vpt_mode == "raw" or viapt_mode not in {"off", "current"}):
             from .ext.vpt import RawDeepPrompts
             self.raw_prompts = RawDeepPrompts(depth_, vpt_len, adapter_cfg.dim)   # tách hẳn adapter
 
         # ---- Metric loss L_ML: raw prompt HOẶC static P_base làm class proxy ----
+        # New ViaPT modes are isolated from the legacy context generator.
+        if viapt_mode not in {"off", "current"}:
+            if not use_vpt or not use_adapter or vpt_mode != "context" or vpt_base_mode != "semantic":
+                raise ValueError("ViaPT modes require use_vpt + adapter + context mode + semantic base")
+            from .ext.viapt import ViaPTController
+            if viapt_mode in {"c4", "c5", "c6"} and vpt_pool == "attn":
+                from .ext.vpt import AttnPool
+                self.vpt_pool = AttnPool(adapter_cfg.dp)
+                if vpt_ctx in {"postbus", "dualbus_gated"}:
+                    self.vpt_post_pool = AttnPool(adapter_cfg.dp)
+            viapt_up = None
+            if vpt_share_up:
+                viapt_up = self.pre.shared.up if hasattr(self.pre, "shared") else self.pre.adapters[0].up
+            self.viapt_controller = ViaPTController(
+                depth_, adapter_cfg.dim, adapter_cfg.dp, vpt_len,
+                mode=viapt_mode, generator_arch=viapt_generator_arch,
+                patch_grid=adapter_cfg.patch_grid, memory=viapt_memory,
+                pca_dim=viapt_pca_dim, sample_mode=viapt_sample_mode,
+                update=viapt_update, up_proj=viapt_up,
+            )
+            self.viapt_controller.configure_schedule(
+                viapt_phase_schedule, viapt_phase1_end, viapt_phase2_end,
+                viapt_da_schedule, viapt_da_warmup_end,
+            )
+
         self.use_ml = bool(use_ml) and use_vpt
         self.ml_beta, self.ml_lambda = ml_beta, ml_lambda        # Eq.5: β cho L_ML(X,P), λ cho L_ML(P,cls)
         self.ml_margin, self.ml_alpha, self.ml_feat = ml_margin, ml_alpha, ml_feat
@@ -240,14 +286,20 @@ class EvikoConvModel(nn.Module):
         pool = self.vpt_pool if pool is None else pool
         if pool is not None:
             out = pool(t)
-            if self._generator_diag is not None and pool.last_entropy is not None:
-                self._generator_diag["attn_entropy_sum"] += float(pool.last_entropy.cpu())
-                self._generator_diag["attn_entropy_count"] += 1
+            if pool.last_entropy is not None:
+                if self._generator_diag is not None:
+                    self._generator_diag["attn_entropy_sum"] += float(pool.last_entropy.cpu())
+                    self._generator_diag["attn_entropy_count"] += 1
+                if self.viapt_controller is not None:
+                    self.viapt_controller.record_pool_entropy(pool.last_entropy.cpu())
             return out
         return t.mean(dim=1)
 
     def reset_generator_stats(self):
         """Reset train-epoch diagnostics for context-VPT generators only."""
+        if self.viapt_controller is not None:
+            self.viapt_controller.reset_epoch_stats()
+            return
         if not (self.use_vpt and self.vpt_mode == "context"):
             self._generator_diag = None
             return
@@ -272,6 +324,9 @@ class EvikoConvModel(nn.Module):
 
     def capture_generator_gradients(self):
         """Record one optimizer-step gradient snapshot for source-required audit."""
+        if self.viapt_controller is not None:
+            self.viapt_controller.capture_gradients()
+            return
         if self._generator_diag is None:
             return
         generator = (
@@ -292,6 +347,8 @@ class EvikoConvModel(nn.Module):
 
     def generator_diagnostics(self):
         """JSON-serializable epoch diagnostics; no-base fields are explicit N/A."""
+        if self.viapt_controller is not None:
+            return self.viapt_controller.diagnostics()
         d = self._generator_diag
         if d is None or d["layers"] == 0:
             return None
@@ -380,9 +437,45 @@ class EvikoConvModel(nn.Module):
                 d["gate_sum"] += float(gate.float().mean().cpu())
                 d["gate_count"] += 1
 
-    def _attn_with_prompts(self, blk, l, xn, hist_pre, hist_post):
+    def _viapt_context(self, l, hist_pre, hist_post, batch=None, ref=None):
+        """Return one dp-dimensional causal context for ViaPT hybrids."""
+        if not hist_pre:
+            if ref is None:
+                ref = next(self.parameters())
+            return ref.new_zeros(batch or 1, self.pre.dp)
+        a_local = hist_pre[-1]
+        pre_bus = getattr(self.pre, "bus", None)
+        d_pre = pre_bus.mix_in(hist_pre[:-1], l) if pre_bus is not None else None
+        d_pre = a_local if d_pre is None else d_pre
+        if self.vpt_ctx == "postbus":
+            post_bus = getattr(self.post, "bus", None)
+            d_post = post_bus.mix_in(hist_post, l) if post_bus is not None else None
+            return self._pool_ctx(d_post, self.vpt_post_pool) if d_post is not None else a_local.mean(dim=1)
+        if self.vpt_ctx in {"both", "dualbus_gated"}:
+            post_bus = getattr(self.post, "bus", None)
+            d_post = post_bus.mix_in(hist_post, l) if post_bus is not None else None
+            c_post = self._pool_ctx(d_post, self.vpt_post_pool) if d_post is not None else self._pool_ctx(d_pre)
+            return 0.5 * (self._pool_ctx(d_pre) + c_post)
+        return self._pool_ctx(d_pre)
+
+    def _attn_with_prompts(self, blk, l, xn, hist_pre, hist_post, e0=None,
+                           prev_output=None, prev_delta=None):
         """VPT-deep: chèn M prompt vào attention rồi bỏ. raw=prompt học thẳng; context=sinh từ bus."""
         B = xn.shape[0]
+        if self.viapt_controller is not None:
+            base = self.raw_prompts.layer(l, B)
+            context = (None if self.viapt_mode in {"static", "c1", "c2", "c3"}
+                       else self._viapt_context(l, hist_pre, hist_post, batch=B, ref=xn))
+            P, delta, viapt_info = self.viapt_controller(
+                l, e0, base, context, prev_output=prev_output, prev_delta=prev_delta,
+            )
+            out = blk.attn(torch.cat([P, xn], dim=1))
+            return out[:, self.vpt_len:, :], P, out[:, :self.vpt_len, :], delta, viapt_info
+        if (not self._viapt_dynamic_active and self.raw_prompts is not None
+                and self.vpt_mode == "context"):
+            P = self.raw_prompts.layer(l, B)
+            out = blk.attn(torch.cat([P, xn], dim=1))
+            return out[:, self.vpt_len:, :], P, out[:, :self.vpt_len, :], None, None
         if self.vpt_mode == "raw":
             P = self.raw_prompts.layer(l, B)                    # (B, M, D)
         else:
@@ -457,7 +550,7 @@ class EvikoConvModel(nn.Module):
                     P = self.vpt_gen.up(self.vpt_gen.P_base[l].unsqueeze(0) + delta)
                 self._record_generator_layer(P, delta, ctx, gate if self.vpt_ctx == "dualbus_gated" else None)
         out = blk.attn(torch.cat([P, xn], dim=1))               # (B, M+N, D)
-        return out[:, self.vpt_len:, :], P, out[:, :self.vpt_len, :]
+        return out[:, self.vpt_len:, :], P, out[:, :self.vpt_len, :], None, None
 
     def _freeze_backbone(self):
         for p in self.backbone.parameters():
@@ -469,7 +562,8 @@ class EvikoConvModel(nn.Module):
             p.requires_grad = False
         prompt_modules = [
             getattr(self, name, None)
-            for name in ("raw_prompts", "vpt_pool", "vpt_post_pool", "vpt_gen", "semantic_pool_gen", "vpt_gate")
+            for name in ("raw_prompts", "vpt_pool", "vpt_post_pool", "vpt_gen", "semantic_pool_gen", "vpt_gate",
+                         "viapt_controller")
         ]
         for module in prompt_modules:
             if module is not None:
@@ -490,16 +584,78 @@ class EvikoConvModel(nn.Module):
                 self.post.eval()
         return self
 
+    def set_viapt_epoch(self, epoch):
+        """Update explicit ViaPT and DA phase state at an epoch boundary."""
+        self._viapt_epoch = int(epoch)
+        if self.viapt_controller is not None:
+            self.viapt_controller.set_epoch(epoch)
+            self._viapt_dynamic_active = self.viapt_controller.dynamic_active
+            self._viapt_memory_active = self.viapt_controller.memory_active
+            self._viapt_da_active = self.viapt_controller.da_active
+            return
+        if self._viapt_phase_schedule == "one_phase":
+            phase = 3
+        elif self._viapt_phase_schedule == "e1":
+            phase = 1 if epoch <= self._viapt_phase1_end else 2
+        else:
+            phase = 1 if epoch <= self._viapt_phase1_end else 2 if epoch <= self._viapt_phase2_end else 3
+        self._viapt_dynamic_active = phase >= 2
+        self._viapt_memory_active = phase >= (3 if self._viapt_phase_schedule == "e2" else 2)
+        self._viapt_da_active = self._viapt_da_schedule == "always" or (
+            self._viapt_da_schedule == "warmup" and epoch <= self._viapt_da_warmup_end
+        )
+
+    def viapt_kl_loss(self):
+        if self.viapt_controller is None:
+            return torch.zeros((), device=next(self.parameters()).device)
+        return self.viapt_controller.kl_loss()
+
+    def viapt_state_dict(self):
+        return None if self.viapt_controller is None else self.viapt_controller.state_dict()
+
+    def load_viapt_state_dict(self, state):
+        if self.viapt_controller is not None and state is not None:
+            self.viapt_controller.load_state_dict(state, strict=False)
+
+    @torch.no_grad()
+    def collect_viapt_pca_state(self, img):
+        """Collect layer-0 post-MHSA prompt output for train-only PCA fitting."""
+        if self.viapt_controller is None or not self.viapt_controller.needs_pca:
+            return None
+        self.viapt_controller.begin_forward()
+        bb = self.backbone
+        x = bb.patch_embed(img)
+        batch = x.shape[0]
+        e0 = x
+        x = torch.cat([bb.cls_token.expand(batch, -1, -1), x], dim=1) + bb.pos_embed
+        hist_pre, hist_post = [], []
+        blk = bb.blocks[0]
+        xn = blk.norm1(x)
+        self.pre.layer(0, xn, hist_pre)
+        base = self.raw_prompts.layer(0, batch)
+        context = (None if self.viapt_mode in {"static", "c1", "c2", "c3"}
+                   else self._viapt_context(0, hist_pre, hist_post, batch=batch, ref=xn))
+        prompt, _, _ = self.viapt_controller(0, e0, base, context)
+        out = blk.attn(torch.cat([prompt, xn], dim=1))[:, :self.vpt_len]
+        if blk.ls1 is not None:
+            out = blk.ls1(out)
+        return out.detach().float()
+
     def forward(self, img):
         bb = self.backbone
         x = bb.patch_embed(img)                       # (B, 1000, dim)
+        e0 = x
         b = x.shape[0]
         cls = bb.cls_token.expand(b, -1, -1)
         x = torch.cat([cls, x], dim=1) + bb.pos_embed  # (B, 1001, dim)
 
         self._ml_cache = []
+        if self.viapt_controller is not None:
+            self.viapt_controller.begin_forward()
         hist_pre, hist_post = [], []
         final_prompt_output = None
+        prev_prompt_output = None
+        prev_delta = None
         for l, blk in enumerate(bb.blocks):
             xn = blk.norm1(x)
             active = self.use_adapter and (l in self._adapter_active)
@@ -507,18 +663,26 @@ class EvikoConvModel(nn.Module):
             vpt_here = self.use_vpt and (l in self._vpt_active)
             if self.vpt_mode == "context" and not active:
                 vpt_here = False                                # context cần adapter (bus)
+            prompt_out = None
+            layer_delta = None
             if vpt_here:
-                a, _P, prompt_out = self._attn_with_prompts(blk, l, xn, hist_pre, hist_post)
-                if l == len(bb.blocks) - 1:
-                    final_prompt_output = prompt_out
+                a, _P, prompt_out, layer_delta, _viapt_info = self._attn_with_prompts(
+                    blk, l, xn, hist_pre, hist_post, e0=e0,
+                    prev_output=prev_prompt_output, prev_delta=prev_delta,
+                )
                 if self.use_ml and self.training and (l in self._ml_active):
                     self._ml_cache.append((l, blk, xn, a))      # a = output SAU MHSA (saliency agg, §3.3)
             else:
                 a = blk.attn(xn)
             if blk.ls1 is not None:
                 a = blk.ls1(a)
-                if final_prompt_output is not None and l == len(bb.blocks) - 1:
-                    final_prompt_output = blk.ls1(final_prompt_output)
+                if prompt_out is not None:
+                    prompt_out = blk.ls1(prompt_out)
+            if prompt_out is not None:
+                prev_prompt_output = prompt_out
+                prev_delta = layer_delta
+                if l == len(bb.blocks) - 1:
+                    final_prompt_output = prompt_out
             x = x + a + up_pre
             xn2 = blk.norm2(x)
             m = blk.mlp(xn2)
@@ -555,6 +719,8 @@ class EvikoConvModel(nn.Module):
         Grad chảy về prompt (qua W_Q frozen) VÀ qua token về adapter/CLS (hiệu ứng cầu nối).
         """
         if not self.use_ml or not self._ml_cache:
+            return torch.zeros((), device=labels.device)
+        if self.viapt_controller is not None and not self._viapt_da_active:
             return torch.zeros((), device=labels.device)
         from .ext.vpt import proxy_anchor_loss
         pc = self.prompt_class_mask.to(labels.device)

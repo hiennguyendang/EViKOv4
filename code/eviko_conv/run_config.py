@@ -56,6 +56,21 @@ class RunConfig:
     resume: bool = False                  # True = tiếp tục từ last.pt nếu có (chống mất tiến độ khi bị kill)
     kshot: int = 0                        # A4: >0 -> few-shot, lấy K mẫu/lớp cho train (0 = full)
 
+    # ===== faithful ViaPT / named project hybrids =====
+    viapt_mode: str = "off"              # off|current|static|c1|c2|c3|c4|c5|c6
+    viapt_generator_arch: str = "conv3d"  # conv3d|conv1d|mlp
+    viapt_memory: str = "none"           # none|full_output|generated_delta
+    viapt_pca_dim: int = 128
+    viapt_sample_mode: str = "fixed"     # deterministic|fixed|random
+    viapt_kl_beta: float = 0.0
+    viapt_update: str = "base"           # base|scalar|gru_no_replace|gru_replace
+    viapt_phase_schedule: str = "one_phase"  # one_phase|e1|e2
+    viapt_phase1_end: int = 10
+    viapt_phase2_end: int = 20
+    viapt_da_schedule: str = "off"        # off|always|warmup
+    viapt_da_warmup_end: int = 10
+    viapt_max_pca_samples: int = 2048
+
     def validate(self):
         assert self.mode in {"ordinal", "diagnosis", "detection"}
         assert self.pool in {"cls", "mean"}
@@ -69,6 +84,16 @@ class RunConfig:
         # ordinal_ce dùng head softmax (num_classes logits)
         if self.loss_type == "ordinal_ce":
             assert self.head_type == "softmax", "ordinal_ce yêu cầu head_type='softmax'"
+        assert self.viapt_mode in {"off", "current", "static", "c1", "c2", "c3", "c4", "c5", "c6"}
+        assert self.viapt_generator_arch in {"conv3d", "conv1d", "mlp"}
+        assert self.viapt_memory in {"none", "full_output", "generated_delta"}
+        assert self.viapt_sample_mode in {"deterministic", "fixed", "random"}
+        assert self.viapt_update in {"base", "scalar", "gru_no_replace", "gru_replace"}
+        assert self.viapt_phase_schedule in {"one_phase", "e1", "e2"}
+        assert self.viapt_da_schedule in {"off", "always", "warmup"}
+        assert self.viapt_pca_dim >= 0
+        assert self.viapt_phase1_end >= 0 and self.viapt_phase2_end >= self.viapt_phase1_end
+        assert self.viapt_max_pca_samples > 0
         return self
 
 
