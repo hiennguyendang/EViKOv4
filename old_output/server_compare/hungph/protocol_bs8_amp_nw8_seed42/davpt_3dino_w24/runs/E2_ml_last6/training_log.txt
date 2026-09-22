@@ -1,0 +1,146 @@
+2026-08-04 06:59:31,923 - ===== densetransformer_3dino | device=cuda | mode=ordinal num_classes=5 | kwargs={'conv_dim': 16, 'window': 0, 'dropout_adapter': 0.3, 'adapter_core': 'v3_legacy_exact', 'dense_mix': 'weighted_sum', 'dense_token_scope': 'all', 'down_style': 'legacy_two_stage', 'conv_style': 'single', 'activation_style': 'legacy', 'bus_tap': 'post_dropout', 'pre_adapter_mode': 'conv_channel', 'post_adapter_mode': 'conv_spatial', 'prompt_mode': 'davpt', 'num_prompts': 5, 'guided_prompts': 5, 'use_prompt_ml': True, 'ml_beta': 0.025, 'ml_lambda': 0.025, 'ml_margin': 0.1, 'ml_alpha': 32.0, 'ml_pool': 'mean', 'ml_last_n': 6, 'task_grad_to_prompt': True, 'last_prompt_to_head': False} =====
+2026-08-04 06:59:36,171 - trainable params: 2,919,637
+2026-08-04 06:59:36,171 - DA-VPT semantic pre-pass SKIP: guided_prompts=num_classes=5 uses the fixed one-grade-per-prompt mapping
+2026-08-04 06:59:37,069 - START TRAIN | epochs=30 patience=10 metric=accuracy out=/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/davpt_3dino_w24/runs/E2_ml_last6
+2026-08-04 06:59:52,250 - DA-VPT batch0 E1 | task=3.286062 patch_raw=9.810640 cls_raw=9.801304 patch_weighted=0.245266 cls_weighted=0.245033 total=3.776360 | grad task->prompt=2.345856e+00 ML->prompt=4.044022e-01 ML->adapter=3.763464e-01 route_task=True
+2026-08-04 07:11:56,569 - DA-VPT epoch components E1 | task=1.087891 ml_patch_raw=8.152411 ml_cls_raw=8.238297 ml_patch_weighted=0.203810 ml_cls_weighted=0.205957
+2026-08-04 07:12:24,035 - [E1] train 1.4977/0.3882 val 0.9638/0.4650 qwk 0.4277 lr 4.81e-05
+2026-08-04 07:12:24,345 -   new best_acc=0.4650 -> best_acc.pt
+2026-08-04 07:12:24,502 -   new best_kappa=0.4277 -> best_kappa.pt
+2026-08-04 07:12:24,820 -   epoch time 767.8s
+2026-08-04 07:12:32,651 - DA-VPT batch0 E2 | task=0.254444 patch_raw=7.799157 cls_raw=7.661027 patch_weighted=0.194979 cls_weighted=0.191526 total=0.640949 | grad task->prompt=2.635521e-01 ML->prompt=2.443738e-01 ML->adapter=2.401794e-01 route_task=True
+2026-08-04 07:24:20,276 - DA-VPT epoch components E2 | task=0.839284 ml_patch_raw=7.767630 ml_cls_raw=7.752499 ml_patch_weighted=0.194191 ml_cls_weighted=0.193812
+2026-08-04 07:24:50,149 - [E2] train 1.2273/0.4798 val 0.6964/0.5252 qwk 0.6265 lr 9.75e-05
+2026-08-04 07:24:50,321 -   new best_acc=0.5252 -> best_acc.pt
+2026-08-04 07:24:50,451 -   new best_kappa=0.6265 -> best_kappa.pt
+2026-08-04 07:24:50,728 -   epoch time 745.9s
+2026-08-04 07:25:03,068 - DA-VPT batch0 E3 | task=0.808745 patch_raw=8.633442 cls_raw=8.539334 patch_weighted=0.215836 cls_weighted=0.213483 total=1.238064 | grad task->prompt=1.239343e+00 ML->prompt=1.980692e-01 ML->adapter=7.223617e-01 route_task=True
+2026-08-04 07:36:45,973 - DA-VPT epoch components E3 | task=0.771473 ml_patch_raw=7.491474 ml_cls_raw=7.477814 ml_patch_weighted=0.187287 ml_cls_weighted=0.186945
+2026-08-04 07:37:23,490 - [E3] train 1.1457/0.5084 val 0.6330/0.5693 qwk 0.6839 lr 1.65e-04
+2026-08-04 07:37:23,647 -   new best_acc=0.5693 -> best_acc.pt
+2026-08-04 07:37:23,742 -   new best_kappa=0.6839 -> best_kappa.pt
+2026-08-04 07:37:24,000 -   epoch time 753.3s
+2026-08-04 07:37:33,250 - DA-VPT batch0 E4 | task=0.835912 patch_raw=8.995108 cls_raw=8.933006 patch_weighted=0.224878 cls_weighted=0.223325 total=1.284115 | grad task->prompt=8.654834e-01 ML->prompt=3.751203e-01 ML->adapter=5.316972e-01 route_task=True
+2026-08-04 07:49:37,697 - DA-VPT epoch components E4 | task=0.719843 ml_patch_raw=7.345782 ml_cls_raw=7.320547 ml_patch_weighted=0.183645 ml_cls_weighted=0.183014
+2026-08-04 07:50:10,371 - [E4] train 1.0865/0.5323 val 0.6531/0.5926 qwk 0.7073 lr 2.33e-04
+2026-08-04 07:50:10,533 -   new best_acc=0.5926 -> best_acc.pt
+2026-08-04 07:50:10,684 -   new best_kappa=0.7073 -> best_kappa.pt
+2026-08-04 07:50:10,943 -   epoch time 766.9s
+2026-08-04 07:50:21,451 - DA-VPT batch0 E5 | task=0.730456 patch_raw=7.336654 cls_raw=7.236578 patch_weighted=0.183416 cls_weighted=0.180914 total=1.094787 | grad task->prompt=5.981231e-01 ML->prompt=2.527618e-01 ML->adapter=3.012215e-01 route_task=True
+2026-08-04 08:02:16,163 - DA-VPT epoch components E5 | task=0.673152 ml_patch_raw=7.207579 ml_cls_raw=7.188814 ml_patch_weighted=0.180189 ml_cls_weighted=0.179720
+2026-08-04 08:02:52,026 - [E5] train 1.0331/0.5495 val 0.6907/0.5742 qwk 0.6869 lr 2.82e-04
+2026-08-04 08:02:52,247 -   epoch time 761.3s
+2026-08-04 08:02:59,377 - DA-VPT batch0 E6 | task=0.329037 patch_raw=6.227406 cls_raw=6.183819 patch_weighted=0.155685 cls_weighted=0.154595 total=0.639318 | grad task->prompt=2.518359e-01 ML->prompt=1.004997e-01 ML->adapter=3.786554e-01 route_task=True
+2026-08-04 08:14:34,088 - DA-VPT epoch components E6 | task=0.645971 ml_patch_raw=7.096740 ml_cls_raw=7.082726 ml_patch_weighted=0.177419 ml_cls_weighted=0.177068
+2026-08-04 08:15:10,968 - [E6] train 1.0005/0.5706 val 0.7290/0.5325 qwk 0.6893 lr 3.00e-04
+2026-08-04 08:15:11,461 -   epoch time 739.2s
+2026-08-04 08:15:22,883 - DA-VPT batch0 E7 | task=0.765053 patch_raw=8.590443 cls_raw=8.339869 patch_weighted=0.214761 cls_weighted=0.208497 total=1.188311 | grad task->prompt=3.487120e-01 ML->prompt=3.007443e-01 ML->adapter=9.104408e-01 route_task=True
+2026-08-04 08:27:13,079 - DA-VPT epoch components E7 | task=0.626207 ml_patch_raw=7.048604 ml_cls_raw=7.038866 ml_patch_weighted=0.176215 ml_cls_weighted=0.175972
+2026-08-04 08:27:50,430 - [E7] train 0.9784/0.5806 val 0.6354/0.6172 qwk 0.7345 lr 2.99e-04
+2026-08-04 08:27:50,623 -   new best_acc=0.6172 -> best_acc.pt
+2026-08-04 08:27:50,789 -   new best_kappa=0.7345 -> best_kappa.pt
+2026-08-04 08:27:51,241 -   epoch time 759.8s
+2026-08-04 08:27:59,093 - DA-VPT batch0 E8 | task=0.530980 patch_raw=8.609659 cls_raw=8.733276 patch_weighted=0.215241 cls_weighted=0.218332 total=0.964554 | grad task->prompt=4.320422e-01 ML->prompt=2.433836e-01 ML->adapter=1.354984e+00 route_task=True
+2026-08-04 08:39:39,201 - DA-VPT epoch components E8 | task=0.592631 ml_patch_raw=6.953904 ml_cls_raw=6.941677 ml_patch_weighted=0.173848 ml_cls_weighted=0.173542
+2026-08-04 08:40:14,589 - [E8] train 0.9400/0.5960 val 0.5469/0.6282 qwk 0.7646 lr 2.95e-04
+2026-08-04 08:40:14,980 -   new best_acc=0.6282 -> best_acc.pt
+2026-08-04 08:40:15,240 -   new best_kappa=0.7646 -> best_kappa.pt
+2026-08-04 08:40:15,566 -   epoch time 744.3s
+2026-08-04 08:40:22,601 - DA-VPT batch0 E9 | task=0.398207 patch_raw=7.166724 cls_raw=6.990052 patch_weighted=0.179168 cls_weighted=0.174751 total=0.752126 | grad task->prompt=1.004267e-01 ML->prompt=1.274571e-01 ML->adapter=5.411415e-01 route_task=True
+2026-08-04 08:52:21,101 - DA-VPT epoch components E9 | task=0.580799 ml_patch_raw=6.905783 ml_cls_raw=6.906589 ml_patch_weighted=0.172645 ml_cls_weighted=0.172665
+2026-08-04 08:52:57,154 - [E9] train 0.9261/0.6049 val 0.5599/0.6160 qwk 0.7706 lr 2.89e-04
+2026-08-04 08:52:57,262 -   new best_kappa=0.7706 -> best_kappa.pt
+2026-08-04 08:52:57,357 -   epoch time 761.8s
+2026-08-04 08:53:07,311 - DA-VPT batch0 E10 | task=0.353479 patch_raw=6.941744 cls_raw=6.655714 patch_weighted=0.173544 cls_weighted=0.166393 total=0.693415 | grad task->prompt=1.476479e-01 ML->prompt=1.994833e-01 ML->adapter=8.024652e-01 route_task=True
+2026-08-04 09:04:43,608 - DA-VPT epoch components E10 | task=0.563183 ml_patch_raw=6.796859 ml_cls_raw=6.794251 ml_patch_weighted=0.169921 ml_cls_weighted=0.169856
+2026-08-04 09:05:18,816 - [E10] train 0.9030/0.6160 val 0.4974/0.6503 qwk 0.7852 lr 2.80e-04
+2026-08-04 09:05:18,942 -   new best_acc=0.6503 -> best_acc.pt
+2026-08-04 09:05:19,034 -   new best_kappa=0.7852 -> best_kappa.pt
+2026-08-04 09:05:19,236 -   epoch time 741.9s
+2026-08-04 09:05:24,051 - DA-VPT batch0 E11 | task=0.892588 patch_raw=9.570715 cls_raw=9.352599 patch_weighted=0.239268 cls_weighted=0.233815 total=1.365671 | grad task->prompt=3.186202e-01 ML->prompt=1.969830e-01 ML->adapter=7.625601e-01 route_task=True
+2026-08-04 09:17:15,075 - DA-VPT epoch components E11 | task=0.540114 ml_patch_raw=6.797163 ml_cls_raw=6.792253 ml_patch_weighted=0.169929 ml_cls_weighted=0.169806
+2026-08-04 09:17:51,023 - [E11] train 0.8798/0.6243 val 0.5239/0.6393 qwk 0.7522 lr 2.69e-04
+2026-08-04 09:17:51,134 -   epoch time 751.9s
+2026-08-04 09:17:56,275 - DA-VPT batch0 E12 | task=0.374500 patch_raw=6.435645 cls_raw=6.548973 patch_weighted=0.160891 cls_weighted=0.163724 total=0.699115 | grad task->prompt=1.454815e-01 ML->prompt=1.078002e-01 ML->adapter=1.045870e+00 route_task=True
+2026-08-04 09:29:39,387 - DA-VPT epoch components E12 | task=0.534817 ml_patch_raw=6.676578 ml_cls_raw=6.678462 ml_patch_weighted=0.166914 ml_cls_weighted=0.166962
+2026-08-04 09:30:13,348 - [E12] train 0.8687/0.6237 val 0.5238/0.6380 qwk 0.7712 lr 2.56e-04
+2026-08-04 09:30:13,453 -   epoch time 742.3s
+2026-08-04 09:30:22,893 - DA-VPT batch0 E13 | task=0.567119 patch_raw=7.597004 cls_raw=7.517746 patch_weighted=0.189925 cls_weighted=0.187944 total=0.944988 | grad task->prompt=3.521075e-01 ML->prompt=2.126496e-01 ML->adapter=1.555364e+00 route_task=True
+2026-08-04 09:42:04,669 - DA-VPT epoch components E13 | task=0.517542 ml_patch_raw=6.650027 ml_cls_raw=6.645844 ml_patch_weighted=0.166251 ml_cls_weighted=0.166146
+2026-08-04 09:42:40,534 - [E13] train 0.8499/0.6416 val 0.5307/0.6515 qwk 0.7776 lr 2.41e-04
+2026-08-04 09:42:40,669 -   new best_acc=0.6515 -> best_acc.pt
+2026-08-04 09:42:40,903 -   epoch time 747.4s
+2026-08-04 09:42:45,271 - DA-VPT batch0 E14 | task=0.269471 patch_raw=5.657861 cls_raw=5.522029 patch_weighted=0.141447 cls_weighted=0.138051 total=0.548968 | grad task->prompt=1.454967e-01 ML->prompt=1.525367e-01 ML->adapter=5.068880e-01 route_task=True
+2026-08-04 09:54:29,475 - DA-VPT epoch components E14 | task=0.503401 ml_patch_raw=6.611156 ml_cls_raw=6.603231 ml_patch_weighted=0.165279 ml_cls_weighted=0.165081
+2026-08-04 09:55:06,258 - [E14] train 0.8338/0.6441 val 0.5673/0.6393 qwk 0.7778 lr 2.25e-04
+2026-08-04 09:55:06,786 -   epoch time 745.9s
+2026-08-04 09:55:16,070 - DA-VPT batch0 E15 | task=0.471936 patch_raw=6.662032 cls_raw=6.599390 patch_weighted=0.166551 cls_weighted=0.164985 total=0.803471 | grad task->prompt=2.343197e-01 ML->prompt=1.743649e-01 ML->adapter=1.298979e+00 route_task=True
+2026-08-04 10:06:55,069 - DA-VPT epoch components E15 | task=0.491470 ml_patch_raw=6.557551 ml_cls_raw=6.553608 ml_patch_weighted=0.163939 ml_cls_weighted=0.163840
+2026-08-04 10:07:33,213 - [E15] train 0.8192/0.6513 val 0.5035/0.6429 qwk 0.8031 lr 2.07e-04
+2026-08-04 10:07:33,489 -   new best_kappa=0.8031 -> best_kappa.pt
+2026-08-04 10:07:33,894 -   epoch time 747.1s
+2026-08-04 10:07:46,374 - DA-VPT batch0 E16 | task=0.469247 patch_raw=6.775825 cls_raw=6.681934 patch_weighted=0.169396 cls_weighted=0.167048 total=0.805691 | grad task->prompt=2.281511e-01 ML->prompt=1.396065e-01 ML->adapter=8.927439e-01 route_task=True
+2026-08-04 10:19:50,892 - DA-VPT epoch components E16 | task=0.485817 ml_patch_raw=6.499269 ml_cls_raw=6.500603 ml_patch_weighted=0.162482 ml_cls_weighted=0.162515
+2026-08-04 10:20:25,363 - [E16] train 0.8108/0.6585 val 0.5435/0.6184 qwk 0.7915 lr 1.89e-04
+2026-08-04 10:20:25,471 -   epoch time 771.6s
+2026-08-04 10:20:29,661 - DA-VPT batch0 E17 | task=0.651049 patch_raw=5.852510 cls_raw=5.898706 patch_weighted=0.146313 cls_weighted=0.147468 total=0.944829 | grad task->prompt=4.883623e-01 ML->prompt=1.507192e-01 ML->adapter=8.524281e-01 route_task=True
+2026-08-04 10:32:23,486 - DA-VPT epoch components E17 | task=0.468968 ml_patch_raw=6.433231 ml_cls_raw=6.433654 ml_patch_weighted=0.160831 ml_cls_weighted=0.160841
+2026-08-04 10:33:02,865 - [E17] train 0.7906/0.6678 val 0.5038/0.6577 qwk 0.7868 lr 1.70e-04
+2026-08-04 10:33:02,968 -   new best_acc=0.6577 -> best_acc.pt
+2026-08-04 10:33:03,175 -   epoch time 757.7s
+2026-08-04 10:33:09,992 - DA-VPT batch0 E18 | task=0.607695 patch_raw=6.427022 cls_raw=6.731977 patch_weighted=0.160676 cls_weighted=0.168299 total=0.936670 | grad task->prompt=3.459386e-01 ML->prompt=1.610900e-01 ML->adapter=1.069717e+00 route_task=True
+2026-08-04 10:44:58,651 - DA-VPT epoch components E18 | task=0.458227 ml_patch_raw=6.382438 ml_cls_raw=6.384834 ml_patch_weighted=0.159561 ml_cls_weighted=0.159621
+2026-08-04 10:45:37,117 - [E18] train 0.7774/0.6766 val 0.5758/0.6282 qwk 0.7786 lr 1.50e-04
+2026-08-04 10:45:37,236 -   epoch time 754.1s
+2026-08-04 10:45:44,850 - DA-VPT batch0 E19 | task=0.575983 patch_raw=7.405756 cls_raw=7.523489 patch_weighted=0.185144 cls_weighted=0.188087 total=0.949214 | grad task->prompt=2.366316e-01 ML->prompt=1.525344e-01 ML->adapter=6.828352e-01 route_task=True
+2026-08-04 10:57:35,373 - DA-VPT epoch components E19 | task=0.449802 ml_patch_raw=6.394319 ml_cls_raw=6.388091 ml_patch_weighted=0.159858 ml_cls_weighted=0.159702
+2026-08-04 10:58:07,978 - [E19] train 0.7694/0.6830 val 0.5232/0.6638 qwk 0.8046 lr 1.30e-04
+2026-08-04 10:58:08,105 -   new best_acc=0.6638 -> best_acc.pt
+2026-08-04 10:58:08,202 -   new best_kappa=0.8046 -> best_kappa.pt
+2026-08-04 10:58:08,404 -   epoch time 751.2s
+2026-08-04 10:58:17,569 - DA-VPT batch0 E20 | task=0.388995 patch_raw=5.009886 cls_raw=5.174287 patch_weighted=0.125247 cls_weighted=0.129357 total=0.643600 | grad task->prompt=4.122023e-01 ML->prompt=1.325558e-01 ML->adapter=1.165489e+00 route_task=True
+2026-08-04 11:10:11,990 - DA-VPT epoch components E20 | task=0.436042 ml_patch_raw=6.330706 ml_cls_raw=6.330374 ml_patch_weighted=0.158268 ml_cls_weighted=0.158259
+2026-08-04 11:10:49,977 - [E20] train 0.7526/0.6874 val 0.5364/0.6454 qwk 0.7923 lr 1.11e-04
+2026-08-04 11:10:50,183 -   epoch time 761.8s
+2026-08-04 11:10:56,972 - DA-VPT batch0 E21 | task=0.323846 patch_raw=5.592925 cls_raw=5.522661 patch_weighted=0.139823 cls_weighted=0.138067 total=0.601736 | grad task->prompt=1.783780e-01 ML->prompt=9.565662e-02 ML->adapter=7.709223e-01 route_task=True
+2026-08-04 11:23:00,581 - DA-VPT epoch components E21 | task=0.413732 ml_patch_raw=6.232988 ml_cls_raw=6.234177 ml_patch_weighted=0.155825 ml_cls_weighted=0.155854
+2026-08-04 11:23:36,768 - [E21] train 0.7254/0.7025 val 0.5344/0.6540 qwk 0.8087 lr 9.26e-05
+2026-08-04 11:23:37,007 -   new best_kappa=0.8087 -> best_kappa.pt
+2026-08-04 11:23:37,107 -   epoch time 766.9s
+2026-08-04 11:23:47,068 - DA-VPT batch0 E22 | task=0.411417 patch_raw=7.890306 cls_raw=8.060957 patch_weighted=0.197258 cls_weighted=0.201524 total=0.810199 | grad task->prompt=2.162500e-01 ML->prompt=1.956523e-01 ML->adapter=7.692570e-01 route_task=True
+2026-08-04 11:35:59,577 - DA-VPT epoch components E22 | task=0.403769 ml_patch_raw=6.163316 ml_cls_raw=6.169501 ml_patch_weighted=0.154083 ml_cls_weighted=0.154238
+2026-08-04 11:36:27,850 - [E22] train 0.7121/0.7027 val 0.5864/0.6479 qwk 0.7898 lr 7.50e-05
+2026-08-04 11:36:28,083 -   epoch time 771.0s
+2026-08-04 11:36:34,550 - DA-VPT batch0 E23 | task=0.267570 patch_raw=4.934002 cls_raw=5.129967 patch_weighted=0.123350 cls_weighted=0.128249 total=0.519169 | grad task->prompt=5.394112e-01 ML->prompt=3.217616e-01 ML->adapter=3.240038e+00 route_task=True
+2026-08-04 11:48:53,322 - DA-VPT epoch components E23 | task=0.397081 ml_patch_raw=6.136121 ml_cls_raw=6.139213 ml_patch_weighted=0.153403 ml_cls_weighted=0.153480
+2026-08-04 11:49:21,493 - [E23] train 0.7040/0.7120 val 0.5349/0.6417 qwk 0.8007 lr 5.87e-05
+2026-08-04 11:49:21,732 -   epoch time 773.6s
+2026-08-04 11:49:35,091 - DA-VPT batch0 E24 | task=0.440782 patch_raw=6.057047 cls_raw=6.266395 patch_weighted=0.151426 cls_weighted=0.156660 total=0.748868 | grad task->prompt=3.806334e-01 ML->prompt=2.415772e-01 ML->adapter=2.687902e+00 route_task=True
+2026-08-04 12:01:49,769 - DA-VPT epoch components E24 | task=0.381482 ml_patch_raw=6.114687 ml_cls_raw=6.113467 ml_patch_weighted=0.152867 ml_cls_weighted=0.152837
+2026-08-04 12:02:19,563 - [E24] train 0.6872/0.7303 val 0.5240/0.6515 qwk 0.8092 lr 4.39e-05
+2026-08-04 12:02:19,909 -   new best_kappa=0.8092 -> best_kappa.pt
+2026-08-04 12:02:20,152 -   epoch time 778.4s
+2026-08-04 12:02:27,483 - DA-VPT batch0 E25 | task=0.474088 patch_raw=6.001723 cls_raw=6.187797 patch_weighted=0.150043 cls_weighted=0.154695 total=0.778826 | grad task->prompt=3.256301e-01 ML->prompt=1.425934e-01 ML->adapter=1.279156e+00 route_task=True
+2026-08-04 12:14:39,181 - DA-VPT epoch components E25 | task=0.372200 ml_patch_raw=5.988530 ml_cls_raw=5.992657 ml_patch_weighted=0.149713 ml_cls_weighted=0.149816
+2026-08-04 12:15:10,797 - [E25] train 0.6717/0.7287 val 0.5521/0.6552 qwk 0.8122 lr 3.10e-05
+2026-08-04 12:15:11,160 -   new best_kappa=0.8122 -> best_kappa.pt
+2026-08-04 12:15:11,394 -   epoch time 771.2s
+2026-08-04 12:15:23,667 - DA-VPT batch0 E26 | task=0.194257 patch_raw=4.884596 cls_raw=4.974554 patch_weighted=0.122115 cls_weighted=0.124364 total=0.440735 | grad task->prompt=1.755157e-01 ML->prompt=1.245934e-01 ML->adapter=1.348407e+00 route_task=True
+2026-08-04 12:27:13,063 - DA-VPT epoch components E26 | task=0.367782 ml_patch_raw=5.954645 ml_cls_raw=5.964695 ml_patch_weighted=0.148866 ml_cls_weighted=0.149117
+2026-08-04 12:27:45,011 - [E26] train 0.6658/0.7318 val 0.5477/0.6528 qwk 0.8083 lr 2.01e-05
+2026-08-04 12:27:45,378 -   epoch time 754.0s
+2026-08-04 12:28:00,262 - DA-VPT batch0 E27 | task=0.193718 patch_raw=4.694536 cls_raw=4.605992 patch_weighted=0.117363 cls_weighted=0.115150 total=0.426231 | grad task->prompt=1.326007e-01 ML->prompt=1.112259e-01 ML->adapter=9.074109e-01 route_task=True
+2026-08-04 12:40:00,562 - DA-VPT epoch components E27 | task=0.356781 ml_patch_raw=5.944054 ml_cls_raw=5.950395 ml_patch_weighted=0.148601 ml_cls_weighted=0.148760
+2026-08-04 12:40:29,984 - [E27] train 0.6541/0.7418 val 0.5550/0.6479 qwk 0.8187 lr 1.14e-05
+2026-08-04 12:40:30,399 -   new best_kappa=0.8187 -> best_kappa.pt
+2026-08-04 12:40:30,683 -   epoch time 765.3s
+2026-08-04 12:40:42,858 - DA-VPT batch0 E28 | task=0.239986 patch_raw=4.108430 cls_raw=4.246182 patch_weighted=0.102711 cls_weighted=0.106155 total=0.448851 | grad task->prompt=3.495455e-01 ML->prompt=1.225397e-01 ML->adapter=1.655655e+00 route_task=True
+2026-08-04 12:52:49,282 - DA-VPT epoch components E28 | task=0.359344 ml_patch_raw=5.836761 ml_cls_raw=5.851030 ml_patch_weighted=0.145919 ml_cls_weighted=0.146276
+2026-08-04 12:53:22,481 - [E28] train 0.6515/0.7422 val 0.5464/0.6491 qwk 0.8103 lr 5.13e-06
+2026-08-04 12:53:22,806 -   epoch time 772.1s
+2026-08-04 12:53:35,657 - DA-VPT batch0 E29 | task=0.737838 patch_raw=6.379525 cls_raw=6.218288 patch_weighted=0.159488 cls_weighted=0.155457 total=1.052783 | grad task->prompt=8.778377e-01 ML->prompt=2.398887e-01 ML->adapter=2.658263e+00 route_task=True
+2026-08-04 13:05:35,083 - DA-VPT epoch components E29 | task=0.351389 ml_patch_raw=5.885569 ml_cls_raw=5.892620 ml_patch_weighted=0.147139 ml_cls_weighted=0.147316
+2026-08-04 13:06:03,182 - [E29] train 0.6458/0.7446 val 0.5511/0.6528 qwk 0.8120 lr 1.31e-06
+2026-08-04 13:06:03,333 -   early stop @E29 (best accuracy)
+2026-08-04 13:06:03,333 - DONE. best_epoch=19 acc=0.6638 kappa=0.8187
+2026-08-04 13:06:03,334 - peak VRAM: allocated 7.66 GB | reserved 8.33 GB (train_bs=8)

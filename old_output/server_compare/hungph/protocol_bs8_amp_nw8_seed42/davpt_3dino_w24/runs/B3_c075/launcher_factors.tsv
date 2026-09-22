@@ -1,0 +1,7 @@
+use_ml	on
+coeff	0.075
+task_grad	on
+head_prompt	off
+ml_last_n	1
+num_prompts	5
+guided_prompts	5

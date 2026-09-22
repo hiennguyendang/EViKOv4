@@ -24,15 +24,16 @@ def _inverse_softplus(value: float) -> float:
 
 
 class GaussianPromptGenerator(nn.Module):
-    """Generate M prompt samples from patch tokens as ``mu + sigma * eps``.
+    """Generate ``lambda`` instance prompts from one image-conditioned Gaussian.
 
-    The paper specifies a lightweight convolutional encoder but leaves the
-    exact kernels and channels unspecified.  ``conv3d`` is the project
-    default; ``conv1d`` and ``mlp`` are controlled sensitivity variants.
+    ViaPT predicts one ``(mu, sigma)`` pair in ``R^D`` and samples that same
+    distribution ``lambda`` times.  The fixed inference bank is therefore
+    shaped ``[lambda, D]`` and is broadcast to every image, as specified by
+    the paper; it must not be indexed by batch position.
     """
 
     def __init__(self, dim, prompt_len, patch_grid=(10, 10, 10), arch="conv3d",
-                 fixed_batch=64):
+                 fixed_batch=None):
         super().__init__()
         if arch not in {"conv3d", "conv1d", "mlp"}:
             raise ValueError("generator arch must be conv3d|conv1d|mlp")
@@ -40,7 +41,9 @@ class GaussianPromptGenerator(nn.Module):
         self.prompt_len = int(prompt_len)
         self.patch_grid = tuple(int(x) for x in patch_grid)
         self.arch = arch
-        self.fixed_batch = max(1, int(fixed_batch))
+        # Kept only as a backward-compatible constructor argument.  Fixed
+        # sampling no longer depends on a configured batch size.
+        self.fixed_batch = None if fixed_batch is None else max(1, int(fixed_batch))
         hidden = max(16, self.dim // 4)
 
         if arch == "conv3d":
@@ -64,17 +67,17 @@ class GaussianPromptGenerator(nn.Module):
                 nn.Linear(hidden, self.dim),
                 nn.GELU(),
             )
-        self.output = nn.Linear(self.dim, 2 * self.prompt_len * self.dim)
+        self.output = nn.Linear(self.dim, 2 * self.dim)
         nn.init.zeros_(self.output.weight)
         with torch.no_grad():
-            self.output.bias[: self.prompt_len * self.dim].zero_()
-            self.output.bias[self.prompt_len * self.dim :].fill_(_inverse_softplus(1.0))
+            self.output.bias[: self.dim].zero_()
+            self.output.bias[self.dim :].fill_(_inverse_softplus(1.0))
 
         gen = torch.Generator(device="cpu")
         gen.manual_seed(1729)
         self.register_buffer(
             "epsilon_bank",
-            torch.randn(self.fixed_batch, self.prompt_len, self.dim, generator=gen),
+            torch.randn(self.prompt_len, self.dim, generator=gen),
         )
         self.forward_calls = 0
         self.last = None
@@ -100,28 +103,45 @@ class GaussianPromptGenerator(nn.Module):
         return self.encoder(tokens.mean(dim=1))
 
     def _fixed_epsilon(self, batch, device, dtype):
-        eps = self.epsilon_bank
-        if batch > eps.shape[0]:
-            repeats = math.ceil(batch / eps.shape[0])
-            eps = eps.repeat(repeats, 1, 1)
-        return eps[:batch].to(device=device, dtype=dtype)
+        # The same lambda Gaussian draws are used for every input image.
+        return self.epsilon_bank.to(device=device, dtype=dtype).unsqueeze(0).expand(
+            batch, -1, -1
+        )
 
     def forward(self, tokens, sample_mode="fixed", epsilon=None):
         if sample_mode not in {"deterministic", "fixed", "random"}:
             raise ValueError("sample_mode must be deterministic|fixed|random")
         summary = self._summary(tokens)
-        params = self.output(summary).view(tokens.shape[0], self.prompt_len, 2 * self.dim)
+        params = self.output(summary)
         mu, raw_sigma = params.split(self.dim, dim=-1)
         sigma = F.softplus(raw_sigma) + 1e-6
-        if sample_mode == "deterministic":
-            eps = torch.zeros_like(mu)
-        elif sample_mode == "fixed":
-            eps = self._fixed_epsilon(tokens.shape[0], tokens.device, mu.dtype)
-        elif epsilon is not None:
+        if epsilon is not None:
             eps = epsilon.to(device=mu.device, dtype=mu.dtype)
+            if eps.ndim == 2:
+                eps = eps.unsqueeze(0).expand(tokens.shape[0], -1, -1)
+            if eps.shape != (tokens.shape[0], self.prompt_len, self.dim):
+                raise ValueError(
+                    "epsilon must have shape [lambda,D] or [B,lambda,D], "
+                    f"got {tuple(eps.shape)}"
+                )
+        elif sample_mode == "deterministic":
+            eps = torch.zeros(
+                tokens.shape[0], self.prompt_len, self.dim,
+                device=mu.device, dtype=mu.dtype,
+            )
+        elif sample_mode == "fixed":
+            # Training follows the paper's reparameterized random sampling;
+            # evaluation uses the paper's deterministic fixed-sampling option.
+            eps = (torch.randn(
+                tokens.shape[0], self.prompt_len, self.dim,
+                device=mu.device, dtype=mu.dtype,
+            ) if self.training else self._fixed_epsilon(tokens.shape[0], tokens.device, mu.dtype))
         else:
-            eps = torch.randn_like(mu)
-        sample = mu + sigma * eps
+            eps = torch.randn(
+                tokens.shape[0], self.prompt_len, self.dim,
+                device=mu.device, dtype=mu.dtype,
+            )
+        sample = mu.unsqueeze(1) + sigma.unsqueeze(1) * eps
         kl = 0.5 * (mu.float().square() + sigma.float().square() - 1.0
                      - sigma.float().square().log()).mean()
         self.forward_calls += 1
@@ -200,7 +220,8 @@ class ViaPTController(nn.Module):
 
     def __init__(self, depth, dim, dp, prompt_len, mode="c3", generator_arch="conv3d",
                  patch_grid=(10, 10, 10), memory="none", pca_dim=128,
-                 sample_mode="fixed", update="base", up_proj=None):
+                 sample_mode="fixed", update="base", up_proj=None,
+                 instance_prompt_len=3):
         super().__init__()
         if mode not in _MODES:
             raise ValueError(f"viapt mode must be one of {sorted(_MODES)}, got {mode}")
@@ -211,17 +232,32 @@ class ViaPTController(nn.Module):
         if sample_mode not in {"deterministic", "fixed", "random"}:
             raise ValueError("invalid ViaPT sample mode")
         self.depth, self.dim, self.dp, self.prompt_len = depth, dim, dp, prompt_len
+        self.instance_prompt_len = int(instance_prompt_len)
+        if not 1 <= self.instance_prompt_len <= self.prompt_len:
+            raise ValueError(
+                f"instance_prompt_len must be in [1,{self.prompt_len}], "
+                f"got {self.instance_prompt_len}"
+            )
+        self.domain_prompt_len = self.prompt_len - self.instance_prompt_len
         self.mode, self.memory, self.sample_mode, self.update = mode, memory, sample_mode, update
         self.pca_dim = int(pca_dim)
         needs_pca = mode in {"c2", "c3", "c4"} or (mode == "c5" and memory == "full_output")
         self.pca = PCAPropagator(dim, pca_dim) if needs_pca else None
         self.pca_tail = None
         if mode in {"c2", "c3"} and pca_dim < dim:
-            self.pca_tail = nn.Parameter(torch.zeros(depth, prompt_len, dim - pca_dim))
+            # Layer 0 has the initial prompt set; learnable tails exist only
+            # for the subsequent depth-1 PCA-propagated prompt inputs.
+            self.pca_tail = nn.Parameter(torch.empty(max(0, depth - 1), prompt_len,
+                                                     dim - pca_dim))
+            # ViaPT specifies randomly initialized learnable D-m tails.  Use
+            # the same small prompt scale as VPT and the run seed controls it.
+            nn.init.trunc_normal_(self.pca_tail, std=0.02)
 
         self.gaussian = None
         if mode in {"c1", "c3", "c6"}:
-            self.gaussian = GaussianPromptGenerator(dim, prompt_len, patch_grid, generator_arch)
+            self.gaussian = GaussianPromptGenerator(
+                dim, self.instance_prompt_len, patch_grid, generator_arch
+            )
 
         self.tail_gen = None
         if mode == "c4" and pca_dim < dim:
@@ -230,8 +266,14 @@ class ViaPTController(nn.Module):
             for layer in self.tail_gen:
                 nn.init.zeros_(layer.weight)
 
-        self.up = up_proj if up_proj is not None else nn.Linear(dp, dim)
-        self._own_up = up_proj is None
+        # Faithful ViaPT emits D-dimensional prompts directly.  A dp->D
+        # decoder is only needed by the project hybrids that generate a
+        # bottleneck delta (c5/c6).
+        needs_up = mode in {"c5", "c6"}
+        self.up = up_proj if needs_up and up_proj is not None else (
+            nn.Linear(dp, dim) if needs_up else None
+        )
+        self._own_up = needs_up and up_proj is None
         if self._own_up:
             nn.init.xavier_uniform_(self.up.weight)
             nn.init.zeros_(self.up.bias)
@@ -344,13 +386,33 @@ class ViaPTController(nn.Module):
     def _zero_delta(self, base):
         return torch.zeros_like(base)
 
-    def _sample_global(self, e0):
+    def _pca_tail(self, layer, batch, ref):
+        if self.pca_tail is None:
+            return ref.new_zeros(batch, self.prompt_len, 0)
+        if not 1 <= layer < self.depth:
+            raise ValueError(f"PCA tail requested for invalid non-initial layer {layer}")
+        return self.pca_tail[layer - 1].unsqueeze(0).expand(batch, -1, -1)
+
+    def _compose_initial(self, e0, base):
+        """Build P0 = [instance-aware prompts, dataset-level prompts]."""
+        if self.gaussian is None:
+            raise RuntimeError("this ViaPT mode has no Gaussian generator")
+        if base.ndim != 3 or base.shape[1:] != (self.prompt_len, self.dim):
+            raise ValueError(
+                f"base prompts must have shape [B,{self.prompt_len},{self.dim}], "
+                f"got {tuple(base.shape)}"
+            )
+        sample, _, _, kl = self.gaussian(e0, self.sample_mode)
+        if self.domain_prompt_len:
+            prompt = torch.cat([sample, base[:, self.instance_prompt_len:, :]], dim=1)
+        else:
+            prompt = sample
+        self._kl = kl
+        return prompt
+
+    def _sample_global(self, e0, base):
         if self._global_prompt is None:
-            if self.gaussian is None:
-                raise RuntimeError("this ViaPT mode has no Gaussian generator")
-            sample, _, _, kl = self.gaussian(e0, self.sample_mode)
-            self._global_prompt = sample
-            self._kl = kl
+            self._global_prompt = self._compose_initial(e0, base)
         return self._global_prompt
 
     def _memory(self, layer, prev_output, prev_delta, batch, device, dtype):
@@ -406,13 +468,24 @@ class ViaPTController(nn.Module):
     def forward(self, layer, e0, base, context, prev_output=None, prev_delta=None):
         if self._diag is None:
             self.begin_forward()
+        if not 0 <= layer < self.depth:
+            raise ValueError(f"layer must be in [0,{self.depth}), got {layer}")
+        if base.ndim != 3 or base.shape[1:] != (self.prompt_len, self.dim):
+            raise ValueError(
+                f"base prompts must have shape [B,{self.prompt_len},{self.dim}], "
+                f"got {tuple(base.shape)}"
+            )
+        if e0.ndim != 3 or e0.shape[0] != base.shape[0] or e0.shape[-1] != self.dim:
+            raise ValueError(
+                f"image tokens must have shape [B,N,{self.dim}], got {tuple(e0.shape)}"
+            )
         batch = base.shape[0]
         context = context if context is not None else base.new_zeros(batch, self.dp)
         zero = self._zero_delta(base)
         if not self.dynamic_active or self.mode == "static":
             prompt, delta = base, zero
         elif self.mode == "c1":
-            prompt = self._sample_global(e0) if layer == 0 else base
+            prompt = self._sample_global(e0, base) if layer == 0 else base
             delta = zero
         elif self.mode == "c2":
             if layer == 0:
@@ -420,18 +493,16 @@ class ViaPTController(nn.Module):
             else:
                 coords = self.pca.project(prev_output.float()) if prev_output is not None \
                     else base.new_zeros(batch, self.prompt_len, self.pca_dim)
-                tail = self.pca_tail[layer].unsqueeze(0).expand(batch, -1, -1) \
-                    if self.pca_tail is not None else base.new_zeros(batch, self.prompt_len, 0)
+                tail = self._pca_tail(layer, batch, base)
                 prompt = self.pca.compose(coords.to(base), tail).to(base)
             delta = prompt - base
         elif self.mode == "c3":
             if layer == 0:
-                prompt = self._sample_global(e0)
+                prompt = self._sample_global(e0, base)
             else:
                 coords = self.pca.project(prev_output.float()) if prev_output is not None \
                     else base.new_zeros(batch, self.prompt_len, self.pca_dim)
-                tail = self.pca_tail[layer].unsqueeze(0).expand(batch, -1, -1) \
-                    if self.pca_tail is not None else base.new_zeros(batch, self.prompt_len, 0)
+                tail = self._pca_tail(layer, batch, base)
                 prompt = self.pca.compose(coords.to(base), tail).to(base)
             delta = prompt - base
         elif self.mode == "c4":
@@ -445,14 +516,20 @@ class ViaPTController(nn.Module):
             delta = prompt - base
         elif self.mode == "c5":
             mem = self._memory(layer, prev_output, prev_delta, batch, base.device, base.dtype)
-            inp = torch.cat([context.unsqueeze(1).expand(-1, self.prompt_len, -1), mem], dim=-1)
+            # C5 conditions one prompt update on one pooled DenseBus context
+            # plus the flattened prompt-memory state.  The constructor above
+            # therefore expects (prompt_len + 1) * dp inputs.  Expanding the
+            # context across every prompt would silently change that contract
+            # to 2 * prompt_len * dp and makes the declared linear layer
+            # unusable for every prompt_len > 1.
+            inp = torch.cat([context, mem.reshape(batch, -1)], dim=-1)
             latent = self.c5_gen[layer](inp.reshape(batch, -1)).view(batch, self.prompt_len, self.dp)
             delta = self.up(latent)
             prompt, gate = self._apply_update(layer, base, delta)
             self._record(base, prompt, delta, mem, gate)
             return prompt, delta, {"memory": mem, "gate": gate, "phase": self.phase}
         elif self.mode == "c6":
-            global_prompt = self._sample_global(e0)
+            global_prompt = self._sample_global(e0, base)
             global_summary = global_prompt.mean(dim=1)
             latent = self.c6_gen[layer](torch.cat([global_summary, context], dim=-1))
             delta = self.up(latent.view(batch, self.prompt_len, self.dp))
@@ -466,7 +543,10 @@ class ViaPTController(nn.Module):
 
     def kl_loss(self):
         if self._kl is None:
-            return torch.zeros((), device=self.up.weight.device)
+            reference = next(self.parameters(), None)
+            if reference is None:
+                reference = next(self.buffers(), torch.empty((), device="cpu"))
+            return torch.zeros((), device=reference.device)
         return self._kl
 
     def capture_gradients(self):
@@ -511,6 +591,10 @@ class ViaPTController(nn.Module):
             "mode": self.mode,
             "memory": self.memory,
             "sample_mode": self.sample_mode,
+            "prompt_len": self.prompt_len,
+            "instance_prompt_len": self.instance_prompt_len,
+            "domain_prompt_len": self.domain_prompt_len,
+            "fixed_sampling": self.sample_mode == "fixed",
             "phase": self.phase,
             "dynamic_active": self.dynamic_active,
             "memory_active": self.memory_active,

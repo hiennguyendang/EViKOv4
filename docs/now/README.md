@@ -25,3 +25,8 @@ Tài liệu hỗ trợ còn giá trị:
 
 Không đưa tài liệu từ `../past/` trở lại source hiện hành nếu chưa kiểm lại với command, artifact và source
 đang chạy.
+
+## 20GB migration note
+
+See [`20GB_PROTOCOL_MIGRATION_DECISION_20260917.md`](20GB_PROTOCOL_MIGRATION_DECISION_20260917.md)
+for the startup gate, rerun scope and multi-seed priorities.

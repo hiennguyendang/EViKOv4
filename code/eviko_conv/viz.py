@@ -58,6 +58,7 @@ def _rebuild(meta, run_cfg):
         viapt_pca_dim=meta.get("viapt_pca_dim", 128),
         viapt_sample_mode=meta.get("viapt_sample_mode", "fixed"),
         viapt_kl_beta=meta.get("viapt_kl_beta", 0.0),
+        viapt_instance_prompts=meta.get("viapt_instance_prompts", 3),
         viapt_update=meta.get("viapt_update", "base"),
         viapt_phase_schedule=meta.get("viapt_phase_schedule", "one_phase"),
         viapt_phase1_end=meta.get("viapt_phase1_end", 10),

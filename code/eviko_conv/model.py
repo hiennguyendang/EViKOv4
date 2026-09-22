@@ -43,6 +43,7 @@ class EvikoConvModel(nn.Module):
         use_lora=False, lora_rank=4, lora_alpha=8.0, lora_targets=("q", "v"),
         viapt_mode="off", viapt_generator_arch="conv3d", viapt_memory="none",
         viapt_pca_dim=128, viapt_sample_mode="fixed", viapt_kl_beta=0.0,
+        viapt_instance_prompts=3,
         viapt_update="base", viapt_phase_schedule="one_phase",
         viapt_phase1_end=10, viapt_phase2_end=20,
         viapt_da_schedule="off", viapt_da_warmup_end=10,
@@ -148,6 +149,7 @@ class EvikoConvModel(nn.Module):
         self.vpt_pool_mode = vpt_pool
         self.viapt_mode = viapt_mode
         self.viapt_kl_beta = float(viapt_kl_beta)
+        self.viapt_instance_prompts = int(viapt_instance_prompts)
         self.viapt_controller = None
         self._viapt_epoch = 0
         self._viapt_dynamic_active = True
@@ -158,6 +160,11 @@ class EvikoConvModel(nn.Module):
         self._viapt_phase2_end = viapt_phase2_end
         self._viapt_da_schedule = viapt_da_schedule
         self._viapt_da_warmup_end = viapt_da_warmup_end
+        if viapt_mode not in {"off", "current"}:
+            if vpt_len != 5 or self.viapt_instance_prompts != 3:
+                raise ValueError(
+                    "ViaPT runs require total prompts p=5 and instance prompts lambda=3"
+                )
         if use_vpt and vpt_mode == "context" and viapt_mode in {"off", "current"}:
             assert use_adapter, "VPT context cần use_adapter=True (context lấy từ bottleneck ConvPass)"
             assert adapter_cfg.adapter_variant == "dense", \
@@ -229,6 +236,7 @@ class EvikoConvModel(nn.Module):
                 patch_grid=adapter_cfg.patch_grid, memory=viapt_memory,
                 pca_dim=viapt_pca_dim, sample_mode=viapt_sample_mode,
                 update=viapt_update, up_proj=viapt_up,
+                instance_prompt_len=viapt_instance_prompts,
             )
             self.viapt_controller.configure_schedule(
                 viapt_phase_schedule, viapt_phase1_end, viapt_phase2_end,

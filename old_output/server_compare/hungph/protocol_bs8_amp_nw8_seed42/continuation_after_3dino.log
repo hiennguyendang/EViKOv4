@@ -1,0 +1,176 @@
+[2026-07-27 06:40:08 UTC] both 3DINO controls complete; starting AUC backfill
+[COPY] convpass: AUC=0.886707 (legacy best_acc)
+[COPY] efficientnet: AUC=0.855548 (legacy best_acc)
+[COPY] lora: AUC=0.824384 (legacy best_acc)
+[COPY] mobilenetv2: AUC=0.888839 (legacy best_acc)
+[COPY] resnet18: AUC=0.884740 (legacy best_acc)
+[COPY] ssf: AUC=0.862229 (legacy best_acc)
+[COPY] vit: AUC=0.665749 (legacy best_acc)
+[COPY] bridge_b3_multiscale: AUC=0.880788 (legacy best_acc)
+[COPY] bridge_b4_patchonly: AUC=0.881676 (legacy best_acc)
+[COPY] bridge_b5_single_down: AUC=0.882839 (legacy best_acc)
+[COPY] v3_focal_ord01: AUC=0.880769 (legacy best_acc)
+[COPY] v3_focal_ord025: AUC=0.879356 (legacy best_acc)
+[COPY] v3_ordinal: AUC=0.877497 (legacy best_acc)
+[COPY] v3_prebus_noshare: AUC=0.882618 (legacy best_acc)
+[AUC] 28 checkpoint evaluations required
+[AUC 1/28] baseline densenet / best_kappa.pt
+  -> macro OvR AUC=0.899216
+[AUC 2/28] baseline densetransformer / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,245,485 (1.25M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.39%
+============================================================
+
+  !! Error(s) in loading state_dict for UnifiedVisionTransformer:
+	Missing key(s) in state_dict: "transformer.prompt_class_mask", "transformer.semantic_centers", "transformer.semantic_centers_valid". 
+[AUC 3/28] baseline eviko_v3 / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,245,485 (1.25M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.39%
+============================================================
+
+  -> macro OvR AUC=0.885181
+[AUC 4/28] baseline bridge_b1_bus_predrop / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,245,485 (1.25M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.39%
+============================================================
+
+  !! Error(s) in loading state_dict for UnifiedVisionTransformer:
+	Missing key(s) in state_dict: "transformer.prompt_class_mask", "transformer.semantic_centers", "transformer.semantic_centers_valid". 
+[AUC 5/28] baseline bridge_b2_activation_v4 / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,245,485 (1.25M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.39%
+============================================================
+
+  !! Error(s) in loading state_dict for UnifiedVisionTransformer:
+	Missing key(s) in state_dict: "transformer.prompt_class_mask", "transformer.semantic_centers", "transformer.semantic_centers_valid". 
+[AUC 6/28] baseline bridge_b6_weighted_sum / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,122,893 (1.12M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.26%
+============================================================
+
+  !! Error(s) in loading state_dict for UnifiedVisionTransformer:
+	Missing key(s) in state_dict: "transformer.prompt_class_mask", "transformer.semantic_centers", "transformer.semantic_centers_valid". 
+[AUC 7/28] baseline bridge_b7_dropout01 / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,122,893 (1.12M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.26%
+============================================================
+
+  !! Error(s) in loading state_dict for UnifiedVisionTransformer:
+	Missing key(s) in state_dict: "transformer.prompt_class_mask", "transformer.semantic_centers", "transformer.semantic_centers_valid". 
+[AUC 8/28] baseline bridge_b8_uniform_mean / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,122,893 (1.12M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.26%
+============================================================
+
+  !! Error(s) in loading state_dict for UnifiedVisionTransformer:
+	Missing key(s) in state_dict: "transformer.prompt_class_mask", "transformer.semantic_centers", "transformer.semantic_centers_valid". 
+[AUC 9/28] eviko v4x_vpt_raw_ml / best_kappa.pt
+[3dino] phát hiện block_chunks -> làm phẳng 24 block
+[inspect_3dino] {'depth': 24, 'dim': 1024, 'mlp_dim': 4096, 'heads': 16, 'has_layerscale': True, 'num_register_tokens': 0, 'pos_embed_len': 344, 'patch_weight_shape': (1024, 1, 16, 16, 16)}
+[3dino] phát hiện block_chunks -> làm phẳng 24 block
+[3dino] detected: dim=1024 depth=24 heads=16 layerscale=True registers=0 patch_w=(1024, 1, 16, 16, 16) pos_len=344
+[3dino] loaded 358 keys | missing=0 unexpected=16
+  unexpected (8 đầu): ['dino_head.mlp.0.weight', 'dino_head.mlp.0.bias', 'dino_head.mlp.2.weight', 'dino_head.mlp.2.bias', 'dino_head.mlp.4.weight', 'dino_head.mlp.4.bias', 'dino_head.last_layer.weight_g', 'dino_head.last_layer.weight_v']
+[2026-07-27 06:46:10 UTC] both 3DINO controls complete; starting AUC backfill
+[AUC] 26 checkpoint evaluations required
+[AUC 1/26] baseline densetransformer / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,245,485 (1.25M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.39%
+============================================================
+
+  -> macro OvR AUC=0.887722
+[AUC 2/26] baseline bridge_b1_bus_predrop / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,245,485 (1.25M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.39%
+============================================================
+
+  -> macro OvR AUC=0.884028
+[AUC 3/26] baseline bridge_b2_activation_v4 / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,245,485 (1.25M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.39%
+============================================================
+
+  -> macro OvR AUC=0.882525
+[AUC 4/26] baseline bridge_b6_weighted_sum / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,122,893 (1.12M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.26%
+============================================================
+
+  !! /network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/bridge_v3_to_v4/bridge_b6_weighted_sum: rebuilt test_best_kappa accuracy 0.65464548 != artifact 0.65220049
+[AUC 5/26] baseline bridge_b7_dropout01 / best_kappa.pt
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,122,893 (1.12M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.26%
+============================================================
+

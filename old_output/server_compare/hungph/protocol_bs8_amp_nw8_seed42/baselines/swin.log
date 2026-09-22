@@ -1,0 +1,53 @@
+===== swin | device=cuda | mode=ordinal num_classes=5 | kwargs={'pretrained_path': None} =====
+trainable params: 8,065,847
+START TRAIN | epochs=30 patience=10 metric=accuracy out=/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/baselines/swin
+[swin] trainable params: 8,065,847
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/network-volume/hungph-data/evk/code/baselines/swin/train.py", line 36, in <module>
+    main()
+  File "/network-volume/hungph-data/evk/code/baselines/swin/train.py", line 32, in main
+    run(build_model, cfg, "swin", measure_mem=args.measure_mem)
+  File "/network-volume/hungph-data/evk/code/baselines/common/runner.py", line 76, in run
+    state = train(model, train_loader, val_loader, criterion, optimizer, scheduler,
+  File "/network-volume/hungph-data/evk/code/baselines/common/engine.py", line 113, in train
+    tr_loss, tr_m = train_one_epoch(model, train_loader, criterion, optimizer,
+  File "/network-volume/hungph-data/evk/code/baselines/common/engine.py", line 51, in train_one_epoch
+    logits = model(batch)
+  File "/network-volume/hungph-data/mri_venv/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1532, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/network-volume/hungph-data/mri_venv/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1541, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/network-volume/hungph-data/evk/code/baselines/swin/src/model.py", line 1010, in forward
+    x = self.backbone(x)
+  File "/network-volume/hungph-data/mri_venv/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1532, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/network-volume/hungph-data/mri_venv/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1541, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/network-volume/hungph-data/evk/code/baselines/swin/src/model.py", line 989, in forward
+    x1 = self.layers1[0](x0.contiguous())
+  File "/network-volume/hungph-data/mri_venv/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1532, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/network-volume/hungph-data/mri_venv/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1541, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/network-volume/hungph-data/evk/code/baselines/swin/src/model.py", line 876, in forward
+    x = blk(x, attn_mask)
+  File "/network-volume/hungph-data/mri_venv/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1532, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/network-volume/hungph-data/mri_venv/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1541, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/network-volume/hungph-data/evk/code/baselines/swin/src/model.py", line 721, in forward
+    x = self.forward_part1(x, mask_matrix)
+  File "/network-volume/hungph-data/evk/code/baselines/swin/src/model.py", line 660, in forward_part1
+    attn_windows = self.attn(x_windows, mask=attn_mask)
+  File "/network-volume/hungph-data/mri_venv/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1532, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/network-volume/hungph-data/mri_venv/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1541, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/network-volume/hungph-data/evk/code/baselines/swin/src/model.py", line 572, in forward
+    attn = attn + relative_position_bias.unsqueeze(0)
+RuntimeError: NVML_SUCCESS == r INTERNAL ASSERT FAILED at "../c10/cuda/CUDACachingAllocator.cpp":844, please report a bug to PyTorch. 
+[2026-07-21 22:45:50] FAIL baseline swin (inspect /network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/baselines/swin.log)

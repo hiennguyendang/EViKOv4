@@ -10,22 +10,29 @@ ordinal/5 để tái lập bảng, nhưng vẫn cho đổi qua --mode.
 
 from dataclasses import dataclass, field
 import argparse
+import os
 
 # số lớp theo mode (đồng bộ với CustomDataset._process_label)
 MODE_NUM_CLASSES = {"ordinal": 5, "diagnosis": 3, "detection": 2}
 
-_DATA = "/network-volume/hieupt-data/data"
-_PRE = "/network-volume/hieupt-data/pretrained"
+_DATA = os.environ.get("EVK_DATA_DIR", "/network-volume/data")
+_PRE = os.environ.get("EVK_PRETRAINED_DIR", "/network-volume/pretrained")
+_CSV = os.environ.get("EVK_CSV", f"{_DATA}/unified_xray_mri_label.csv")
+_MRI_ROOT = os.environ.get("EVK_DATA_ROOT", f"{_DATA}/SAG_3D_DESS_v2_full/MRI_Numpy/")
+_VITB = os.environ.get("EVK_VITB", f"{_PRE}/vit_base_patch16_224_in21k.pth")
 
 
 @dataclass
 class Config:
     # ---- dữ liệu ----
-    csv_path: str = f"{_DATA}/unified_xray_mri_label.csv"
-    data_root: str = f"{_DATA}/SAG_3D_DESS_v2_full/MRI_Numpy/"
+    csv_path: str = _CSV
+    data_root: str = _MRI_ROOT
+    # The historical migration rows use the notebook TorchIO pipeline.  The
+    # supplied I-JEPA source has its own R1 input contract and opts into it.
+    data_pipeline: str = "legacy_torchio"
     out_dir: str = "./output/baseline_run"
     # pretrained (chỉ ViT/PEFT dùng; CNN 3D train from scratch -> để None)
-    pretrained_path: str = f"{_PRE}/vit_base_patch16_224_in21k.pth"
+    pretrained_path: str = _VITB
 
     # ---- task ----
     mode: str = "ordinal"
@@ -36,7 +43,7 @@ class Config:
     stop_after_epoch: int = 0      # 0=full; >0 stops early while keeping epochs=30 scheduler
     train_bs: int = 8
     eval_bs: int = 4
-    num_workers: int = 8
+    num_workers: int = 4
     lr: float = 1e-4
     max_lr: float = 3e-4
     pct_start: float = 0.2
@@ -69,6 +76,11 @@ def add_common_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     d = Config()
     parser.add_argument("--csv_path", default=d.csv_path)
     parser.add_argument("--data_root", default=d.data_root)
+    parser.add_argument(
+        "--data_pipeline", choices=["legacy_torchio", "ijepa_r1"],
+        default=d.data_pipeline,
+        help="Input preprocessing contract; ijepa_r1 matches the supplied I-JEPA source.",
+    )
     parser.add_argument("--out_dir", default=d.out_dir)
     parser.add_argument("--pretrained_path", default=d.pretrained_path)
     parser.add_argument("--mode", default=d.mode, choices=list(MODE_NUM_CLASSES))
@@ -108,6 +120,7 @@ def config_from_args(args, **model_kwargs) -> Config:
     """Dựng Config từ Namespace argparse; model_kwargs = tham số riêng của model."""
     return Config(
         csv_path=args.csv_path, data_root=args.data_root, out_dir=args.out_dir,
+        data_pipeline=args.data_pipeline,
         pretrained_path=args.pretrained_path, mode=args.mode,
         epochs=args.epochs, stop_after_epoch=args.stop_after_epoch,
         train_bs=args.train_bs, eval_bs=args.eval_bs,

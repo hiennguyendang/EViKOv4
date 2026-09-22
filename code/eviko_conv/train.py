@@ -82,6 +82,8 @@ def main():
     ap.add_argument("--viapt_pca_dim", type=int, default=128)
     ap.add_argument("--viapt_sample_mode", default="fixed", choices=["deterministic", "fixed", "random"])
     ap.add_argument("--viapt_kl_beta", type=float, default=0.0)
+    ap.add_argument("--viapt_instance_prompts", type=int, default=3,
+                    help="ViaPT lambda: image-conditioned prompts; total prompts remain --vpt_len")
     ap.add_argument("--viapt_update", default="base",
                     choices=["base", "scalar", "gru_no_replace", "gru_replace"])
     ap.add_argument("--viapt_phase_schedule", default="one_phase", choices=["one_phase", "e1", "e2"])
@@ -123,7 +125,7 @@ def main():
                     help="gradient accumulation; effective batch = train_bs * grad_accum")
     ap.add_argument("--amp", action="store_true",
                     help="mixed precision bfloat16 (H100). LƯU Ý: với 3dino AMP TỐN THÊM VRAM.")
-    ap.add_argument("--num_workers", type=int, default=16)
+    ap.add_argument("--num_workers", type=int, default=4)
     ap.add_argument("--pct_start", type=float, default=None)
     ap.add_argument("--patience", type=int, default=None)
     ap.add_argument("--grad_clip", type=float, default=None)
@@ -181,6 +183,7 @@ def main():
     run_cfg.viapt_pca_dim = args.viapt_pca_dim
     run_cfg.viapt_sample_mode = args.viapt_sample_mode
     run_cfg.viapt_kl_beta = args.viapt_kl_beta
+    run_cfg.viapt_instance_prompts = args.viapt_instance_prompts
     run_cfg.viapt_update = args.viapt_update
     run_cfg.viapt_phase_schedule = args.viapt_phase_schedule
     run_cfg.viapt_phase1_end = args.viapt_phase1_end
@@ -215,6 +218,7 @@ def main():
                                            viapt_pca_dim=args.viapt_pca_dim,
                                            viapt_sample_mode=args.viapt_sample_mode,
                                            viapt_kl_beta=args.viapt_kl_beta,
+                                           viapt_instance_prompts=args.viapt_instance_prompts,
                                            viapt_update=args.viapt_update,
                                            viapt_phase_schedule=args.viapt_phase_schedule,
                                            viapt_phase1_end=args.viapt_phase1_end,
@@ -287,6 +291,8 @@ def main():
         "viapt_mode": args.viapt_mode, "viapt_generator_arch": args.viapt_generator_arch,
         "viapt_memory": args.viapt_memory, "viapt_pca_dim": args.viapt_pca_dim,
         "viapt_sample_mode": args.viapt_sample_mode, "viapt_kl_beta": args.viapt_kl_beta,
+        "viapt_instance_prompts": args.viapt_instance_prompts,
+        "viapt_pca_tail_init": "trunc_normal_std_0.02",
         "viapt_update": args.viapt_update, "viapt_phase_schedule": args.viapt_phase_schedule,
         "viapt_phase1_end": args.viapt_phase1_end, "viapt_phase2_end": args.viapt_phase2_end,
         "viapt_da_schedule": args.viapt_da_schedule, "viapt_da_warmup_end": args.viapt_da_warmup_end,

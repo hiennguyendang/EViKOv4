@@ -13,9 +13,12 @@ import torch
 import torchio as tio
 from torch.utils.data import Dataset, DataLoader
 
-# Đường dẫn mặc định (server) — trùng v3
-DEFAULT_DATA_ROOT = "/network-volume/hieupt-data/data/SAG_3D_DESS_v2_full/MRI_Numpy/"
-DEFAULT_CSV = "/network-volume/hieupt-data/data/unified_xray_mri_label.csv"
+# Đường dẫn mặc định có thể override bằng EVK_DATA_ROOT/EVK_CSV.
+_DATA_DIR = os.environ.get("EVK_DATA_DIR", "/network-volume/data")
+DEFAULT_DATA_ROOT = os.environ.get(
+    "EVK_DATA_ROOT", f"{_DATA_DIR}/SAG_3D_DESS_v2_full/MRI_Numpy/"
+)
+DEFAULT_CSV = os.environ.get("EVK_CSV", f"{_DATA_DIR}/unified_xray_mri_label.csv")
 
 
 class CustomDataset(Dataset):
@@ -34,7 +37,10 @@ class CustomDataset(Dataset):
         mri = np.expand_dims(mri, 0)              # (1,120,160,160)
         if self.transforms is not None:
             mri = self.transforms(mri)
-        mri = torch.tensor(mri, dtype=torch.float32)
+        if isinstance(mri, torch.Tensor):
+            mri = mri.float()
+        else:
+            mri = torch.as_tensor(mri, dtype=torch.float32)
         label = self._process_label(int(self.df.loc[index]["kl_grade"]))
         return mri, label
 

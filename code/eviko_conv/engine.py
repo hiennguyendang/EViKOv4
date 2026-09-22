@@ -210,7 +210,10 @@ def fit_viapt_pca(model, loader, run_cfg, device, amp=False):
                 "source": "train_only_layer0_post_mhsa_prompt_output",
                 "samples": int(flat.shape[0]),
                 "dim": controller.dim,
+                "prompt_len": controller.prompt_len,
+                "instance_prompt_len": controller.instance_prompt_len,
                 "components": controller.pca_dim,
+                "pca_tail_init": "trunc_normal_std_0.02",
                 "explained_variance": [float(x) for x in controller.pca.explained_variance.cpu()],
             }, f, indent=2)
         print(f"[ViaPT PCA] fit train-only samples={flat.shape[0]} m={controller.pca_dim}")

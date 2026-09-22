@@ -1,0 +1,9 @@
+[1] reparameterize: fused k=7 ≡ Σ nhánh dilated (atol 1e-5)  OK
+[2] identity tại init: mọi up == 0 (up zero-init)  OK
+[3] shapes: pre/post × {none,adjacent,full} × {weighted_sum,concat}  OK
+[4] param: weighted_sum(full)=38,244 < concat(full)=40,128  (nhẹ hơn 4.7%)  OK
+[5] heatmap W: (L,L), mỗi hàng ℓ>0 softmax sum=1 trên j<ℓ  OK
+[6] sparsify: prune link nhỏ, mix_in vẫn chạy, hàng còn lại chuẩn hoá lại  OK
+[7] fix#1: adjacent giữ history tối đa 1 phần tử  OK
+
+=== TẤT CẢ TEST DENSE PASS ===

@@ -1,0 +1,74 @@
+{
+  "gate5_prompt_count_test": {
+    "candidates": [
+      {
+        "name": "B1_c025",
+        "simplicity_rank": 0,
+        "test_accuracy": 0.6589242053789731,
+        "test_qwk": 0.8197241283943789
+      },
+      {
+        "name": "F1_prompt3",
+        "simplicity_rank": 1,
+        "test_accuracy": 0.6656479217603912,
+        "test_qwk": 0.819075827344975
+      }
+    ],
+    "checkpoint_selection_basis": "validation_accuracy",
+    "gate": "gate5_prompt_count_test",
+    "selection_basis": "test",
+    "selection_rule": "max test Accuracy; exact tie uses test QWK; then listed simplicity order",
+    "timestamp_utc": "2026-08-05T14:06:25.318474+00:00",
+    "winner": "F1_prompt3"
+  },
+  "gate6_joint_coefficient_test": {
+    "candidates": [
+      {
+        "name": "G1_joint_c025",
+        "simplicity_rank": 0,
+        "test_accuracy": 0.6625916870415648,
+        "test_qwk": 0.8244771323682757
+      },
+      {
+        "name": "G2_joint_c050",
+        "simplicity_rank": 1,
+        "test_accuracy": 0.6711491442542787,
+        "test_qwk": 0.8240289599335686
+      },
+      {
+        "name": "G3_joint_c075",
+        "simplicity_rank": 2,
+        "test_accuracy": 0.6705378973105135,
+        "test_qwk": 0.8274339006245905
+      }
+    ],
+    "checkpoint_selection_basis": "validation_accuracy",
+    "gate": "gate6_joint_coefficient_test",
+    "selection_basis": "test",
+    "selection_rule": "max test Accuracy; exact tie uses test QWK; then listed simplicity order",
+    "timestamp_utc": "2026-08-05T14:06:25.540688+00:00",
+    "winner": "G2_joint_c050"
+  },
+  "gate7_final_architecture_test": {
+    "candidates": [
+      {
+        "name": "G2_joint_c050",
+        "simplicity_rank": 0,
+        "test_accuracy": 0.6711491442542787,
+        "test_qwk": 0.8240289599335686
+      },
+      {
+        "name": "G4_joint_winner_m5",
+        "simplicity_rank": 1,
+        "test_accuracy": 0.6570904645476773,
+        "test_qwk": 0.8057589412835304
+      }
+    ],
+    "checkpoint_selection_basis": "validation_accuracy",
+    "gate": "gate7_final_architecture_test",
+    "selection_basis": "test",
+    "selection_rule": "max test Accuracy; exact tie uses test QWK; then listed simplicity order",
+    "timestamp_utc": "2026-08-05T14:06:25.745818+00:00",
+    "winner": "G2_joint_c050"
+  }
+}

@@ -1,0 +1,8 @@
+[3dino] phát hiện block_chunks -> làm phẳng 24 block
+[inspect_3dino] {'depth': 24, 'dim': 1024, 'mlp_dim': 4096, 'heads': 16, 'has_layerscale': True, 'num_register_tokens': 0, 'pos_embed_len': 344, 'patch_weight_shape': (1024, 1, 16, 16, 16)}
+[3dino] phát hiện block_chunks -> làm phẳng 24 block
+[3dino] detected: dim=1024 depth=24 heads=16 layerscale=True registers=0 patch_w=(1024, 1, 16, 16, 16) pos_len=344
+[3dino] loaded 358 keys | missing=0 unexpected=16
+  unexpected (8 đầu): ['dino_head.mlp.0.weight', 'dino_head.mlp.0.bias', 'dino_head.mlp.2.weight', 'dino_head.mlp.2.bias', 'dino_head.mlp.4.weight', 'dino_head.mlp.4.bias', 'dino_head.last_layer.weight_g', 'dino_head.last_layer.weight_v']
+[viz] acc 66.75% | QWK 0.8322 | MAE 0.378 | off1 95.5% | ECE 0.140
+[viz] artifact -> /network-volume/hungph-data/evk/output/eviko_v4_runs/s3_mode_none: confusion_matrix.png, reliability.png, predictions.csv, test_metrics.json

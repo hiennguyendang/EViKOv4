@@ -1,0 +1,25 @@
+{
+  "checkpoint": "best_acc.pt",
+  "checkpoint_mtime_ns": 1784688211487137006,
+  "checkpoint_sha256": "5c9b45fe45a63dc734f56011aafeca09016304b0c903a6d23023fce5acd078d1",
+  "checkpoint_size_bytes": 355375558,
+  "command": "rebuild-from-meta {\"config\": {\"amp\": true, \"csv_path\": \"/network-volume/hungph-data/data/unified_xray_mri_label.csv\", \"data_root\": \"/network-volume/hungph-data/data/SAG_3D_DESS_v2_full/MRI_Numpy/\", \"early_stop_metric\": \"accuracy\", \"epochs\": 30, \"eval_bs\": 4, \"focal_gamma\": 1.2, \"grad_clip\": 1.0, \"lr\": 0.0001, \"max_lr\": 0.0003, \"mode\": \"ordinal\", \"num_classes\": 5, \"num_workers\": 8, \"out_dir\": \"/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/baselines/ssf\", \"patience\": 10, \"pct_start\": 0.2, \"pretrained_path\": \"/network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth\", \"resume\": false, \"seed\": 42, \"train_bs\": 8, \"weight_decay\": 0.0}, \"model_name\": \"ssf\"}",
+  "elapsed_seconds": 63.01131178095238,
+  "legacy_validation": {
+    "accuracy": {
+      "absolute_delta": 0.0,
+      "legacy": 0.6075794621026895,
+      "observed": 0.6075794621026895
+    },
+    "kappa": {
+      "absolute_delta": 0.0,
+      "legacy": 0.7606826182114741,
+      "observed": 0.7606826182114741
+    }
+  },
+  "observed_accuracy": 0.6075794621026895,
+  "observed_kappa": 0.7606826182114741,
+  "sample_count": 1636,
+  "source_sha256": "0322250121dfd447dbeec733694ee61b2fa642457ac31a63235b7feabeb5762b",
+  "timestamp_utc": "2026-08-05T15:02:11.565044+00:00"
+}

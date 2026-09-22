@@ -1,0 +1,7 @@
+[2026-07-25 15:44:25] V3 TARGETED QUEUE START runs=7 max_jobs=2
+[2026-07-25 15:44:25] SKIP v3_ordinal (already complete)
+[2026-07-25 15:44:27] SKIP v3_davpt (already complete)
+[2026-07-25 15:44:29] SKIP v3_prebus_noshare (already complete)
+[2026-07-25 15:44:32] SKIP v3_ordinal_davpt (already complete)
+[2026-07-25 15:44:34] START v3_ordinal_prebus_noshare flags=--loss ordinal_ce --prompt_mode prebus_noshare --num_prompts 5
+[2026-07-25 15:44:36] START v3_prebus_noshare_ml flags=--prompt_mode prebus_noshare --num_prompts 5 --use_prompt_ml

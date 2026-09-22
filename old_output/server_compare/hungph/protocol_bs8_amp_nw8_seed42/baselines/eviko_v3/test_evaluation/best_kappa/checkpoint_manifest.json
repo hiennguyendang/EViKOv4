@@ -1,0 +1,25 @@
+{
+  "checkpoint": "best_kappa.pt",
+  "checkpoint_mtime_ns": 1784673013555531621,
+  "checkpoint_sha256": "469c6bf5b25278568685dcfd1785f0ecba1421860fce761462a3826fcadc2ee6",
+  "checkpoint_size_bytes": 367906828,
+  "command": "rebuild-from-meta {\"config\": {\"amp\": true, \"csv_path\": \"/network-volume/hungph-data/data/unified_xray_mri_label.csv\", \"data_root\": \"/network-volume/hungph-data/data/SAG_3D_DESS_v2_full/MRI_Numpy/\", \"early_stop_metric\": \"accuracy\", \"epochs\": 30, \"eval_bs\": 4, \"focal_gamma\": 1.2, \"grad_clip\": 1.0, \"lr\": 0.0001, \"max_lr\": 0.0003, \"mode\": \"ordinal\", \"num_classes\": 5, \"num_workers\": 8, \"out_dir\": \"/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/baselines/eviko_v3\", \"patience\": 10, \"pct_start\": 0.2, \"pretrained_path\": \"/network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth\", \"resume\": false, \"seed\": 42, \"train_bs\": 8, \"weight_decay\": 0.0}, \"model_name\": \"eviko_v3\"}",
+  "elapsed_seconds": 68.24749729200266,
+  "legacy_validation": {
+    "accuracy": {
+      "absolute_delta": 0.0,
+      "legacy": 0.6454767726161369,
+      "observed": 0.6454767726161369
+    },
+    "kappa": {
+      "absolute_delta": 0.0,
+      "legacy": 0.8154083388442963,
+      "observed": 0.8154083388442963
+    }
+  },
+  "observed_accuracy": 0.6454767726161369,
+  "observed_kappa": 0.8154083388442963,
+  "sample_count": 1636,
+  "source_sha256": "0851884d373eaf64d90025d52b8002861f4d3c1c50f7aa0686db15d878b8ecb5",
+  "timestamp_utc": "2026-08-05T14:54:23.986893+00:00"
+}

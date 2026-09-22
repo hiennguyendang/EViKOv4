@@ -1,0 +1,112 @@
+===== densetransformer | device=cuda | mode=ordinal num_classes=5 | kwargs={'adapter_mode': 'conv_only', 'pre_adapter_mode': 'conv_channel', 'post_adapter_mode': 'conv_spatial', 'conv_dim': 16, 'window': 12, 'dropout_adapter': 0.1, 'dense_mix': 'weighted_sum', 'dense_token_scope': 'patch', 'down_style': 'single', 'conv_style': 'multiscale', 'activation_style': 'v4', 'bus_tap': 'pre_dropout', 'pos_embed_strategy': 'original', 'patch_embed_strategy': 'center_weighted', 'patch_rgb_reduce': 'sum', 'visual_prompt_strategy': 'none', 'freeze_vit': True} =====
+trainable params: 1,122,893
+START TRAIN | epochs=30 patience=10 metric=accuracy out=/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/bridge_v3_to_v4/bridge_b7_dropout01
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth successfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+
+============================================================
+Trainable parameters: 1,122,893 (1.12M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 1.26%
+============================================================
+
+[densetransformer] trainable params: 1,122,893
+[E1] train 1.0316/0.3922 val 0.8896/0.4724 qwk 0.4871 lr 4.81e-05
+  new best_acc=0.4724 -> best_acc.pt
+  new best_kappa=0.4871 -> best_kappa.pt
+  epoch time 682.6s
+[E1] train loss 1.0316 acc 39.22% | val loss 0.8896 acc 47.24% qwk 0.4871
+[E2] train 0.9288/0.4410 val 0.8037/0.4675 qwk 0.5024 lr 9.75e-05
+  new best_kappa=0.5024 -> best_kappa.pt
+  epoch time 656.7s
+[E2] train loss 0.9288 acc 44.10% | val loss 0.8037 acc 46.75% qwk 0.5024
+[E3] train 0.8937/0.4479 val 0.7134/0.5202 qwk 0.5990 lr 1.65e-04
+  new best_acc=0.5202 -> best_acc.pt
+  new best_kappa=0.5990 -> best_kappa.pt
+  epoch time 576.2s
+[E3] train loss 0.8937 acc 44.79% | val loss 0.7134 acc 52.02% qwk 0.5990
+[E4] train 0.8137/0.4895 val 0.7170/0.5264 qwk 0.6079 lr 2.33e-04
+  new best_acc=0.5264 -> best_acc.pt
+  new best_kappa=0.6079 -> best_kappa.pt
+  epoch time 683.2s
+[E4] train loss 0.8137 acc 48.95% | val loss 0.7170 acc 52.64% qwk 0.6079
+[E5] train 0.7677/0.5044 val 0.7801/0.5080 qwk 0.5667 lr 2.82e-04
+  epoch time 660.6s
+[E5] train loss 0.7677 acc 50.44% | val loss 0.7801 acc 50.80% qwk 0.5667
+[E6] train 0.7360/0.5211 val 0.6820/0.5509 qwk 0.7034 lr 3.00e-04
+  new best_acc=0.5509 -> best_acc.pt
+  new best_kappa=0.7034 -> best_kappa.pt
+  epoch time 654.2s
+[E6] train loss 0.7360 acc 52.11% | val loss 0.6820 acc 55.09% qwk 0.7034
+[E7] train 0.6919/0.5463 val 0.6994/0.5951 qwk 0.6905 lr 2.99e-04
+  new best_acc=0.5951 -> best_acc.pt
+  epoch time 648.0s
+[E7] train loss 0.6919 acc 54.63% | val loss 0.6994 acc 59.51% qwk 0.6905
+[E8] train 0.6411/0.5707 val 0.6288/0.5730 qwk 0.7078 lr 2.95e-04
+  new best_kappa=0.7078 -> best_kappa.pt
+  epoch time 639.8s
+[E8] train loss 0.6411 acc 57.07% | val loss 0.6288 acc 57.30% qwk 0.7078
+[E9] train 0.6205/0.5769 val 0.6544/0.5988 qwk 0.7324 lr 2.89e-04
+  new best_acc=0.5988 -> best_acc.pt
+  new best_kappa=0.7324 -> best_kappa.pt
+  epoch time 664.8s
+[E9] train loss 0.6205 acc 57.69% | val loss 0.6544 acc 59.88% qwk 0.7324
+[E10] train 0.5983/0.5756 val 0.5966/0.6037 qwk 0.7123 lr 2.80e-04
+  new best_acc=0.6037 -> best_acc.pt
+  epoch time 637.9s
+[E10] train loss 0.5983 acc 57.56% | val loss 0.5966 acc 60.37% qwk 0.7123
+[E11] train 0.5912/0.5974 val 0.5830/0.6258 qwk 0.7553 lr 2.69e-04
+  new best_acc=0.6258 -> best_acc.pt
+  new best_kappa=0.7553 -> best_kappa.pt
+  epoch time 660.8s
+[E11] train loss 0.5912 acc 59.74% | val loss 0.5830 acc 62.58% qwk 0.7553
+[E12] train 0.5654/0.6143 val 0.5558/0.6233 qwk 0.7464 lr 2.56e-04
+  epoch time 626.0s
+[E12] train loss 0.5654 acc 61.43% | val loss 0.5558 acc 62.33% qwk 0.7464
+[E13] train 0.5461/0.6160 val 0.6207/0.6123 qwk 0.7413 lr 2.41e-04
+  epoch time 628.2s
+[E13] train loss 0.5461 acc 61.60% | val loss 0.6207 acc 61.23% qwk 0.7413
+[E14] train 0.5323/0.6237 val 0.6483/0.6172 qwk 0.7486 lr 2.25e-04
+  epoch time 645.5s
+[E14] train loss 0.5323 acc 62.37% | val loss 0.6483 acc 61.72% qwk 0.7486
+[E15] train 0.5071/0.6339 val 0.6114/0.5804 qwk 0.7426 lr 2.07e-04
+  epoch time 645.5s
+[E15] train loss 0.5071 acc 63.39% | val loss 0.6114 acc 58.04% qwk 0.7426
+[E16] train 0.4931/0.6486 val 0.5676/0.5963 qwk 0.7748 lr 1.89e-04
+  new best_kappa=0.7748 -> best_kappa.pt
+  epoch time 652.7s
+[E16] train loss 0.4931 acc 64.86% | val loss 0.5676 acc 59.63% qwk 0.7748
+[E17] train 0.4797/0.6564 val 0.5595/0.6209 qwk 0.7474 lr 1.70e-04
+  epoch time 651.2s
+[E17] train loss 0.4797 acc 65.64% | val loss 0.5595 acc 62.09% qwk 0.7474
+[E18] train 0.4696/0.6687 val 0.5765/0.6049 qwk 0.7790 lr 1.50e-04
+  new best_kappa=0.7790 -> best_kappa.pt
+  epoch time 663.9s
+[E18] train loss 0.4696 acc 66.87% | val loss 0.5765 acc 60.49% qwk 0.7790
+[E19] train 0.4615/0.6723 val 0.5927/0.5951 qwk 0.7675 lr 1.30e-04
+  epoch time 649.0s
+[E19] train loss 0.4615 acc 67.23% | val loss 0.5927 acc 59.51% qwk 0.7675
+[E20] train 0.4434/0.6783 val 0.6150/0.6123 qwk 0.7649 lr 1.11e-04
+  epoch time 647.3s
+[E20] train loss 0.4434 acc 67.83% | val loss 0.6150 acc 61.23% qwk 0.7649
+[E21] train 0.4174/0.6983 val 0.6179/0.6258 qwk 0.7912 lr 9.26e-05
+  new best_kappa=0.7912 -> best_kappa.pt
+  early stop @E21 (best accuracy)
+DONE. best_epoch=11 acc=0.6258 kappa=0.7912
+peak VRAM: allocated 9.19 GB | reserved 10.62 GB (train_bs=8)
+[E21] train loss 0.4174 acc 69.83% | val loss 0.6179 acc 62.58% qwk 0.7912
+[densetransformer] peak VRAM: allocated 9.19 GB | reserved 10.62 GB (train_bs=8)
+
+======================================================================
+TEST RESULTS
+======================================================================
+  accuracy : 63.20%
+  QWK      : 0.7762
+  MAE      : 0.4694   off-by-one: 89.91%
+  F1 macro : 0.5337
+  AUC macro: 0.8691
+======================================================================
+
+[densetransformer] DONE  test acc 63.20%  QWK 0.7762  params 1,122,893
+[2026-07-24 22:25:21] DONE bridge_b7_dropout01

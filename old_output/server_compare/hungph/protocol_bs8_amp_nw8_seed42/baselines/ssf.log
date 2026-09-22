@@ -1,0 +1,138 @@
+===== ssf | device=cuda | mode=ordinal num_classes=5 | kwargs={} =====
+trainable params: 209,669
+START TRAIN | epochs=30 patience=10 metric=accuracy out=/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/baselines/ssf
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth sucessfully!
+[ssf] trainable params: 209,669
+[E1] train 1.0065/0.4084 val 0.9887/0.4466 qwk 0.2391 lr 4.81e-05
+  new best_acc=0.4466 -> best_acc.pt
+  new best_kappa=0.2391 -> best_kappa.pt
+  epoch time 713.2s
+[E1] train loss 1.0065 acc 40.84% | val loss 0.9887 acc 44.66% qwk 0.2391
+[E2] train 0.9512/0.4319 val 0.9037/0.4393 qwk 0.4517 lr 9.75e-05
+  new best_kappa=0.4517 -> best_kappa.pt
+  epoch time 686.7s
+[E2] train loss 0.9512 acc 43.19% | val loss 0.9037 acc 43.93% qwk 0.4517
+[E3] train 0.9027/0.4565 val 0.8744/0.4687 qwk 0.4086 lr 1.65e-04
+  new best_acc=0.4687 -> best_acc.pt
+  epoch time 696.9s
+[E3] train loss 0.9027 acc 45.65% | val loss 0.8744 acc 46.87% qwk 0.4086
+[E4] train 0.8592/0.4735 val 0.8348/0.4736 qwk 0.4572 lr 2.33e-04
+  new best_acc=0.4736 -> best_acc.pt
+  new best_kappa=0.4572 -> best_kappa.pt
+  epoch time 731.8s
+[E4] train loss 0.8592 acc 47.35% | val loss 0.8348 acc 47.36% qwk 0.4572
+[E5] train 0.8035/0.4918 val 0.8487/0.4552 qwk 0.4830 lr 2.82e-04
+  new best_kappa=0.4830 -> best_kappa.pt
+  epoch time 711.6s
+[E5] train loss 0.8035 acc 49.18% | val loss 0.8487 acc 45.52% qwk 0.4830
+[E6] train 0.7668/0.5098 val 0.7782/0.4785 qwk 0.5526 lr 3.00e-04
+  new best_acc=0.4785 -> best_acc.pt
+  new best_kappa=0.5526 -> best_kappa.pt
+  epoch time 686.4s
+[E6] train loss 0.7668 acc 50.98% | val loss 0.7782 acc 47.85% qwk 0.5526
+[E7] train 0.7296/0.5297 val 0.7455/0.5448 qwk 0.6383 lr 2.99e-04
+  new best_acc=0.5448 -> best_acc.pt
+  new best_kappa=0.6383 -> best_kappa.pt
+  epoch time 548.6s
+[E7] train loss 0.7296 acc 52.97% | val loss 0.7455 acc 54.48% qwk 0.6383
+[E8] train 0.6962/0.5444 val 0.7076/0.5534 qwk 0.6475 lr 2.95e-04
+  new best_acc=0.5534 -> best_acc.pt
+  new best_kappa=0.6475 -> best_kappa.pt
+  epoch time 661.5s
+[E8] train loss 0.6962 acc 54.44% | val loss 0.7076 acc 55.34% qwk 0.6475
+[E9] train 0.6758/0.5514 val 0.6923/0.5509 qwk 0.6381 lr 2.89e-04
+  epoch time 652.0s
+[E9] train loss 0.6758 acc 55.14% | val loss 0.6923 acc 55.09% qwk 0.6381
+[E10] train 0.6521/0.5590 val 0.6368/0.5779 qwk 0.7005 lr 2.80e-04
+  new best_acc=0.5779 -> best_acc.pt
+  new best_kappa=0.7005 -> best_kappa.pt
+  epoch time 686.2s
+[E10] train loss 0.6521 acc 55.90% | val loss 0.6368 acc 57.79% qwk 0.7005
+[E11] train 0.6406/0.5674 val 0.6558/0.6025 qwk 0.7127 lr 2.69e-04
+  new best_acc=0.6025 -> best_acc.pt
+  new best_kappa=0.7127 -> best_kappa.pt
+  epoch time 657.6s
+[E11] train loss 0.6406 acc 56.74% | val loss 0.6558 acc 60.25% qwk 0.7127
+[E12] train 0.6214/0.5809 val 0.6132/0.6037 qwk 0.7156 lr 2.56e-04
+  new best_acc=0.6037 -> best_acc.pt
+  new best_kappa=0.7156 -> best_kappa.pt
+  epoch time 671.8s
+[E12] train loss 0.6214 acc 58.09% | val loss 0.6132 acc 60.37% qwk 0.7156
+[E13] train 0.6112/0.5788 val 0.6078/0.5926 qwk 0.7016 lr 2.41e-04
+  epoch time 663.8s
+[E13] train loss 0.6112 acc 57.88% | val loss 0.6078 acc 59.26% qwk 0.7016
+[E14] train 0.5945/0.5971 val 0.6542/0.6000 qwk 0.7088 lr 2.25e-04
+  epoch time 656.2s
+[E14] train loss 0.5945 acc 59.71% | val loss 0.6542 acc 60.00% qwk 0.7088
+[E15] train 0.5883/0.5934 val 0.6255/0.6049 qwk 0.7190 lr 2.07e-04
+  new best_acc=0.6049 -> best_acc.pt
+  new best_kappa=0.7190 -> best_kappa.pt
+  epoch time 686.5s
+[E15] train loss 0.5883 acc 59.34% | val loss 0.6255 acc 60.49% qwk 0.7190
+[E16] train 0.5698/0.6079 val 0.6268/0.5865 qwk 0.7246 lr 1.89e-04
+  new best_kappa=0.7246 -> best_kappa.pt
+  epoch time 664.8s
+[E16] train loss 0.5698 acc 60.79% | val loss 0.6268 acc 58.65% qwk 0.7246
+[E17] train 0.5600/0.6114 val 0.5997/0.6074 qwk 0.7132 lr 1.70e-04
+  new best_acc=0.6074 -> best_acc.pt
+  epoch time 642.0s
+[E17] train loss 0.5600 acc 61.14% | val loss 0.5997 acc 60.74% qwk 0.7132
+[E18] train 0.5546/0.6202 val 0.7447/0.5423 qwk 0.6604 lr 1.50e-04
+  epoch time 633.2s
+[E18] train loss 0.5546 acc 62.02% | val loss 0.7447 acc 54.23% qwk 0.6604
+[E19] train 0.5430/0.6190 val 0.6062/0.5988 qwk 0.7341 lr 1.30e-04
+  new best_kappa=0.7341 -> best_kappa.pt
+  epoch time 660.5s
+[E19] train loss 0.5430 acc 61.90% | val loss 0.6062 acc 59.88% qwk 0.7341
+[E20] train 0.5311/0.6250 val 0.6225/0.5926 qwk 0.7094 lr 1.11e-04
+  epoch time 614.3s
+[E20] train loss 0.5311 acc 62.50% | val loss 0.6225 acc 59.26% qwk 0.7094
+[E21] train 0.5242/0.6360 val 0.6124/0.6098 qwk 0.7302 lr 9.26e-05
+  new best_acc=0.6098 -> best_acc.pt
+  epoch time 684.4s
+[E21] train loss 0.5242 acc 63.60% | val loss 0.6124 acc 60.98% qwk 0.7302
+[E22] train 0.5189/0.6355 val 0.6331/0.6025 qwk 0.7085 lr 7.50e-05
+  epoch time 668.3s
+[E22] train loss 0.5189 acc 63.55% | val loss 0.6331 acc 60.25% qwk 0.7085
+[E23] train 0.5164/0.6422 val 0.6108/0.6000 qwk 0.7326 lr 5.87e-05
+  epoch time 692.9s
+[E23] train loss 0.5164 acc 64.22% | val loss 0.6108 acc 60.00% qwk 0.7326
+[E24] train 0.5039/0.6548 val 0.6100/0.6025 qwk 0.7436 lr 4.39e-05
+  new best_kappa=0.7436 -> best_kappa.pt
+  epoch time 711.9s
+[E24] train loss 0.5039 acc 65.48% | val loss 0.6100 acc 60.25% qwk 0.7436
+[E25] train 0.4986/0.6478 val 0.6136/0.6061 qwk 0.7278 lr 3.10e-05
+  epoch time 718.7s
+[E25] train loss 0.4986 acc 64.78% | val loss 0.6136 acc 60.61% qwk 0.7278
+[E26] train 0.4994/0.6472 val 0.6207/0.5877 qwk 0.7382 lr 2.01e-05
+  epoch time 691.2s
+[E26] train loss 0.4994 acc 64.72% | val loss 0.6207 acc 58.77% qwk 0.7382
+[E27] train 0.4928/0.6537 val 0.6119/0.6012 qwk 0.7428 lr 1.14e-05
+  epoch time 706.0s
+[E27] train loss 0.4928 acc 65.37% | val loss 0.6119 acc 60.12% qwk 0.7428
+[E28] train 0.4852/0.6532 val 0.6112/0.6110 qwk 0.7384 lr 5.13e-06
+  new best_acc=0.6110 -> best_acc.pt
+  epoch time 702.3s
+[E28] train loss 0.4852 acc 65.32% | val loss 0.6112 acc 61.10% qwk 0.7384
+[E29] train 0.4783/0.6622 val 0.6126/0.6061 qwk 0.7403 lr 1.31e-06
+  epoch time 702.5s
+[E29] train loss 0.4783 acc 66.22% | val loss 0.6126 acc 60.61% qwk 0.7403
+[E30] train 0.4854/0.6592 val 0.6130/0.6049 qwk 0.7378 lr 3.00e-08
+  epoch time 689.6s
+DONE. best_epoch=28 acc=0.6110 kappa=0.7436
+peak VRAM: allocated 11.68 GB | reserved 12.90 GB (train_bs=8)
+[E30] train loss 0.4854 acc 65.92% | val loss 0.6130 acc 60.49% qwk 0.7378
+[ssf] peak VRAM: allocated 11.68 GB | reserved 12.90 GB (train_bs=8)
+
+======================================================================
+TEST RESULTS
+======================================================================
+  accuracy : 60.76%
+  QWK      : 0.7607
+  MAE      : 0.4896   off-by-one: 90.46%
+  F1 macro : 0.5377
+  AUC macro: 0.8622
+======================================================================
+
+[ssf] DONE  test acc 60.76%  QWK 0.7607  params 209,669
+[2026-07-22 03:09:05] DONE baseline ssf

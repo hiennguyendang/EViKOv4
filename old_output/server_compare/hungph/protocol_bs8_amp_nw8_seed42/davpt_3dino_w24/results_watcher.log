@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/network-volume/hungph-data/evk/code/update_hungph_results.py", line 589, in <module>
+    main()
+  File "/network-volume/hungph-data/evk/code/update_hungph_results.py", line 449, in main
+    rows = [(run, values(run, commands)) for run in planned_runs()]
+  File "/network-volume/hungph-data/evk/code/update_hungph_results.py", line 449, in <listcomp>
+    rows = [(run, values(run, commands)) for run in planned_runs()]
+TypeError: values() missing 1 required positional argument: 'checkpoint_tag'

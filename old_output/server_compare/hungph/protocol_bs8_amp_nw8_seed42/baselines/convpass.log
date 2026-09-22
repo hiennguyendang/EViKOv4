@@ -1,0 +1,271 @@
+===== convpass | device=cuda | mode=ordinal num_classes=5 | kwargs={'dim': 768, 'depth': 12, 'heads': 12, 'dropout': 0.1, 'emb_dropout': 0.1, 'conv_dim': 16} =====
+trainable params: 778,757
+START TRAIN | epochs=30 patience=10 metric=accuracy out=/network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/baselines/convpass
+Load pretrained /network-volume/hungph-data/pretrained/vit_base_patch16_224_in21k.pth sucessfully!
+Initialize head weight successfully!
+Freezing pretrained ViT components...
+Trainable: transformer.layers.0.0.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.0.0.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.0.0.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.0.0.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.0.0.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.0.0.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.0.2.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.0.2.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.0.2.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.0.2.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.0.2.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.0.2.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.1.0.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.1.0.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.1.0.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.1.0.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.1.0.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.1.0.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.1.2.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.1.2.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.1.2.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.1.2.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.1.2.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.1.2.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.2.0.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.2.0.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.2.0.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.2.0.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.2.0.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.2.0.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.2.2.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.2.2.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.2.2.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.2.2.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.2.2.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.2.2.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.3.0.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.3.0.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.3.0.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.3.0.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.3.0.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.3.0.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.3.2.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.3.2.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.3.2.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.3.2.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.3.2.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.3.2.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.4.0.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.4.0.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.4.0.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.4.0.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.4.0.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.4.0.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.4.2.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.4.2.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.4.2.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.4.2.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.4.2.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.4.2.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.5.0.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.5.0.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.5.0.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.5.0.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.5.0.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.5.0.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.5.2.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.5.2.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.5.2.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.5.2.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.5.2.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.5.2.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.6.0.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.6.0.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.6.0.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.6.0.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.6.0.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.6.0.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.6.2.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.6.2.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.6.2.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.6.2.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.6.2.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.6.2.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.7.0.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.7.0.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.7.0.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.7.0.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.7.0.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.7.0.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.7.2.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.7.2.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.7.2.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.7.2.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.7.2.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.7.2.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.8.0.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.8.0.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.8.0.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.8.0.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.8.0.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.8.0.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.8.2.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.8.2.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.8.2.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.8.2.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.8.2.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.8.2.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.9.0.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.9.0.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.9.0.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.9.0.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.9.0.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.9.0.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.9.2.adapter_conv.weight         | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.9.2.adapter_conv.bias           | Shape: [16]                
+Trainable: transformer.layers.9.2.adapter_down.weight         | Shape: [16, 768]           
+Trainable: transformer.layers.9.2.adapter_down.bias           | Shape: [16]                
+Trainable: transformer.layers.9.2.adapter_up.weight           | Shape: [768, 16]           
+Trainable: transformer.layers.9.2.adapter_up.bias             | Shape: [768]               
+Trainable: transformer.layers.10.0.adapter_conv.weight        | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.10.0.adapter_conv.bias          | Shape: [16]                
+Trainable: transformer.layers.10.0.adapter_down.weight        | Shape: [16, 768]           
+Trainable: transformer.layers.10.0.adapter_down.bias          | Shape: [16]                
+Trainable: transformer.layers.10.0.adapter_up.weight          | Shape: [768, 16]           
+Trainable: transformer.layers.10.0.adapter_up.bias            | Shape: [768]               
+Trainable: transformer.layers.10.2.adapter_conv.weight        | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.10.2.adapter_conv.bias          | Shape: [16]                
+Trainable: transformer.layers.10.2.adapter_down.weight        | Shape: [16, 768]           
+Trainable: transformer.layers.10.2.adapter_down.bias          | Shape: [16]                
+Trainable: transformer.layers.10.2.adapter_up.weight          | Shape: [768, 16]           
+Trainable: transformer.layers.10.2.adapter_up.bias            | Shape: [768]               
+Trainable: transformer.layers.11.0.adapter_conv.weight        | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.11.0.adapter_conv.bias          | Shape: [16]                
+Trainable: transformer.layers.11.0.adapter_down.weight        | Shape: [16, 768]           
+Trainable: transformer.layers.11.0.adapter_down.bias          | Shape: [16]                
+Trainable: transformer.layers.11.0.adapter_up.weight          | Shape: [768, 16]           
+Trainable: transformer.layers.11.0.adapter_up.bias            | Shape: [768]               
+Trainable: transformer.layers.11.2.adapter_conv.weight        | Shape: [16, 16, 3, 3, 3]   
+Trainable: transformer.layers.11.2.adapter_conv.bias          | Shape: [16]                
+Trainable: transformer.layers.11.2.adapter_down.weight        | Shape: [16, 768]           
+Trainable: transformer.layers.11.2.adapter_down.bias          | Shape: [16]                
+Trainable: transformer.layers.11.2.adapter_up.weight          | Shape: [768, 16]           
+Trainable: transformer.layers.11.2.adapter_up.bias            | Shape: [768]               
+Trainable: mlp_head.weight                                    | Shape: [5, 768]            
+Trainable: mlp_head.bias                                      | Shape: [5]                 
+Trainable parameters: 778,757 (0.78M)
+Frozen parameters: 88,157,952 (88.16M)
+Trainable ratio: 0.88%
+[convpass] trainable params: 778,757
+[E1] train 1.0698/0.3943 val 1.0840/0.3988 qwk 0.0902 lr 4.81e-05
+  new best_acc=0.3988 -> best_acc.pt
+  new best_kappa=0.0902 -> best_kappa.pt
+  epoch time 711.0s
+[E1] train loss 1.0698 acc 39.43% | val loss 1.0840 acc 39.88% qwk 0.0902
+[E2] train 0.9423/0.4414 val 0.8268/0.4650 qwk 0.5312 lr 9.75e-05
+  new best_acc=0.4650 -> best_acc.pt
+  new best_kappa=0.5312 -> best_kappa.pt
+  epoch time 695.4s
+[E2] train loss 0.9423 acc 44.14% | val loss 0.8268 acc 46.50% qwk 0.5312
+[E3] train 0.8359/0.4760 val 0.7104/0.5104 qwk 0.5751 lr 1.65e-04
+  new best_acc=0.5104 -> best_acc.pt
+  new best_kappa=0.5751 -> best_kappa.pt
+  epoch time 701.6s
+[E3] train loss 0.8359 acc 47.60% | val loss 0.7104 acc 51.04% qwk 0.5751
+[E4] train 0.7758/0.5063 val 0.6709/0.5534 qwk 0.6430 lr 2.33e-04
+  new best_acc=0.5534 -> best_acc.pt
+  new best_kappa=0.6430 -> best_kappa.pt
+  epoch time 698.1s
+[E4] train loss 0.7758 acc 50.63% | val loss 0.6709 acc 55.34% qwk 0.6430
+[E5] train 0.7396/0.5160 val 0.7445/0.4920 qwk 0.5466 lr 2.82e-04
+  epoch time 726.7s
+[E5] train loss 0.7396 acc 51.60% | val loss 0.7445 acc 49.20% qwk 0.5466
+[E6] train 0.6952/0.5391 val 0.6831/0.5521 qwk 0.6610 lr 3.00e-04
+  new best_kappa=0.6610 -> best_kappa.pt
+  epoch time 668.3s
+[E6] train loss 0.6952 acc 53.91% | val loss 0.6831 acc 55.21% qwk 0.6610
+[E7] train 0.6588/0.5623 val 0.6348/0.6147 qwk 0.7308 lr 2.99e-04
+  new best_acc=0.6147 -> best_acc.pt
+  new best_kappa=0.7308 -> best_kappa.pt
+  epoch time 595.6s
+[E7] train loss 0.6588 acc 56.23% | val loss 0.6348 acc 61.47% qwk 0.7308
+[E8] train 0.6097/0.5821 val 0.6255/0.5840 qwk 0.7272 lr 2.95e-04
+  epoch time 627.2s
+[E8] train loss 0.6097 acc 58.21% | val loss 0.6255 acc 58.40% qwk 0.7272
+[E9] train 0.5846/0.5981 val 0.6498/0.5890 qwk 0.7130 lr 2.89e-04
+  epoch time 679.1s
+[E9] train loss 0.5846 acc 59.81% | val loss 0.6498 acc 58.90% qwk 0.7130
+[E10] train 0.5654/0.6014 val 0.5928/0.5951 qwk 0.7695 lr 2.80e-04
+  new best_kappa=0.7695 -> best_kappa.pt
+  epoch time 665.2s
+[E10] train loss 0.5654 acc 60.14% | val loss 0.5928 acc 59.51% qwk 0.7695
+[E11] train 0.5490/0.6132 val 0.5719/0.6258 qwk 0.7694 lr 2.69e-04
+  new best_acc=0.6258 -> best_acc.pt
+  epoch time 670.3s
+[E11] train loss 0.5490 acc 61.32% | val loss 0.5719 acc 62.58% qwk 0.7694
+[E12] train 0.5153/0.6365 val 0.5699/0.6368 qwk 0.7735 lr 2.56e-04
+  new best_acc=0.6368 -> best_acc.pt
+  new best_kappa=0.7735 -> best_kappa.pt
+  epoch time 683.8s
+[E12] train loss 0.5153 acc 63.65% | val loss 0.5699 acc 63.68% qwk 0.7735
+[E13] train 0.5063/0.6427 val 0.5635/0.6331 qwk 0.7590 lr 2.41e-04
+  epoch time 676.4s
+[E13] train loss 0.5063 acc 64.27% | val loss 0.5635 acc 63.31% qwk 0.7590
+[E14] train 0.4861/0.6499 val 0.6386/0.6319 qwk 0.7531 lr 2.25e-04
+  epoch time 688.6s
+[E14] train loss 0.4861 acc 64.99% | val loss 0.6386 acc 63.19% qwk 0.7531
+[E15] train 0.4809/0.6613 val 0.5731/0.5951 qwk 0.7827 lr 2.07e-04
+  new best_kappa=0.7827 -> best_kappa.pt
+  epoch time 690.4s
+[E15] train loss 0.4809 acc 66.13% | val loss 0.5731 acc 59.51% qwk 0.7827
+[E16] train 0.4439/0.6771 val 0.6060/0.6025 qwk 0.7823 lr 1.89e-04
+  epoch time 663.3s
+[E16] train loss 0.4439 acc 67.71% | val loss 0.6060 acc 60.25% qwk 0.7823
+[E17] train 0.4310/0.6837 val 0.6007/0.6380 qwk 0.7739 lr 1.70e-04
+  new best_acc=0.6380 -> best_acc.pt
+  epoch time 673.4s
+[E17] train loss 0.4310 acc 68.37% | val loss 0.6007 acc 63.80% qwk 0.7739
+[E18] train 0.4227/0.6946 val 0.6017/0.6135 qwk 0.7963 lr 1.50e-04
+  new best_kappa=0.7963 -> best_kappa.pt
+  epoch time 672.6s
+[E18] train loss 0.4227 acc 69.46% | val loss 0.6017 acc 61.35% qwk 0.7963
+[E19] train 0.4131/0.7031 val 0.6491/0.6037 qwk 0.7918 lr 1.30e-04
+  epoch time 660.3s
+[E19] train loss 0.4131 acc 70.31% | val loss 0.6491 acc 60.37% qwk 0.7918
+[E20] train 0.3956/0.7196 val 0.6913/0.6368 qwk 0.7828 lr 1.11e-04
+  epoch time 691.3s
+[E20] train loss 0.3956 acc 71.96% | val loss 0.6913 acc 63.68% qwk 0.7828
+[E21] train 0.3647/0.7308 val 0.7422/0.6233 qwk 0.7906 lr 9.26e-05
+  epoch time 690.9s
+[E21] train loss 0.3647 acc 73.08% | val loss 0.7422 acc 62.33% qwk 0.7906
+[E22] train 0.3565/0.7422 val 0.7834/0.6209 qwk 0.7955 lr 7.50e-05
+  epoch time 696.5s
+[E22] train loss 0.3565 acc 74.22% | val loss 0.7834 acc 62.09% qwk 0.7955
+[E23] train 0.3539/0.7473 val 0.8160/0.6000 qwk 0.7934 lr 5.87e-05
+  epoch time 697.2s
+[E23] train loss 0.3539 acc 74.73% | val loss 0.8160 acc 60.00% qwk 0.7934
+[E24] train 0.3349/0.7615 val 0.8493/0.6000 qwk 0.7871 lr 4.39e-05
+  epoch time 691.1s
+[E24] train loss 0.3349 acc 76.15% | val loss 0.8493 acc 60.00% qwk 0.7871
+[E25] train 0.3259/0.7675 val 0.8789/0.6025 qwk 0.7937 lr 3.10e-05
+  epoch time 687.8s
+[E25] train loss 0.3259 acc 76.75% | val loss 0.8789 acc 60.25% qwk 0.7937
+[E26] train 0.3138/0.7794 val 0.9128/0.6123 qwk 0.7942 lr 2.01e-05
+  epoch time 679.8s
+[E26] train loss 0.3138 acc 77.94% | val loss 0.9128 acc 61.23% qwk 0.7942
+[E27] train 0.3121/0.7764 val 0.9332/0.6037 qwk 0.7905 lr 1.14e-05
+  early stop @E27 (best accuracy)
+DONE. best_epoch=17 acc=0.6380 kappa=0.7963
+peak VRAM: allocated 9.18 GB | reserved 10.26 GB (train_bs=8)
+[E27] train loss 0.3121 acc 77.64% | val loss 0.9332 acc 60.37% qwk 0.7905
+[convpass] peak VRAM: allocated 9.18 GB | reserved 10.26 GB (train_bs=8)
+
+======================================================================
+TEST RESULTS
+======================================================================
+  accuracy : 65.22%
+  QWK      : 0.7915
+  MAE      : 0.4334   off-by-one: 91.63%
+  F1 macro : 0.5764
+  AUC macro: 0.8867
+======================================================================
+
+[convpass] DONE  test acc 65.22%  QWK 0.7915  params 778,757
+[2026-07-21 21:27:25] DONE baseline convpass

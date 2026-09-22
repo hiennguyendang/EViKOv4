@@ -1,4 +1,8 @@
-"""Data pipeline DÙNG CHUNG — trích nguyên văn từ notebook (CustomDataset + transforms torchio).
+"""Data pipelines for the baseline runners.
+
+The default remains the legacy TorchIO pipeline used by the original CNN and
+3DINO migration rows.  I-JEPA can select ``ijepa_r1`` to use the preprocessing
+contract from the supplied 3d_mri_pretraining_zoo source.
 
 MRI-only: đọc .npz key 'data' (D,H,W) -> (1,D,H,W). Nhãn KL 0..4 gộp theo `mode`.
 Augment train nặng (affine/flip/noise/bias/blur/motion/gamma); val/test chỉ RescaleIntensity.
@@ -52,7 +56,12 @@ class CustomDataset(Dataset):
         mri_object = np.expand_dims(mri_object, 0)   # (1, D, H, W)
         if self.transforms is not None:
             mri_object = self.transforms(mri_object)
-        mri_tensor = torch.tensor(mri_object)
+        # Both TorchIO and the source R1 pipeline may already return a
+        # tensor. Avoid copying a full volume a second time.
+        if isinstance(mri_object, torch.Tensor):
+            mri_tensor = mri_object.float()
+        else:
+            mri_tensor = torch.as_tensor(mri_object, dtype=torch.float32)
         raw_label = int(self.df.loc[index]["kl_grade"])
         return mri_tensor, self._process_label(raw_label)
 
@@ -92,7 +101,13 @@ def build_transforms():
 
 def build_dataloaders(cfg):
     """Trả (train_loader, val_loader, test_loader) seed đúng để reproduce."""
-    train_t, eval_t = build_transforms()
+    if cfg.data_pipeline == "ijepa_r1":
+        from ijepa.data import build_transforms as build_ijepa_transforms
+        train_t, eval_t = build_ijepa_transforms()
+    elif cfg.data_pipeline == "legacy_torchio":
+        train_t, eval_t = build_transforms()
+    else:
+        raise ValueError(f"unknown data pipeline: {cfg.data_pipeline}")
     df = pd.read_csv(cfg.csv_path)
     train_df = df[df["subset"] == "train"].reset_index(drop=True)
     val_df = df[df["subset"] == "val"].reset_index(drop=True)

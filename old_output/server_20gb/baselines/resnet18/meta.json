@@ -1,0 +1,41 @@
+{
+  "model_name": "resnet18",
+  "trainable_params": 33162565,
+  "storage_mb": 126.52329444885254,
+  "num_classes": 5,
+  "mode": "ordinal",
+  "best_val_acc": 0.6331288343558282,
+  "best_val_kappa": 0.7795364152879429,
+  "test_accuracy": 0.6589242053789731,
+  "test_kappa": 0.8180983703769893,
+  "config": {
+    "csv_path": "/network-volume/hieupt-data/data/unified_xray_mri_label.csv",
+    "data_root": "/network-volume/hieupt-data/data/SAG_3D_DESS_v2_full/MRI_Numpy/",
+    "out_dir": "/network-volume/hieupt-data/evk/output/baselines/resnet18",
+    "pretrained_path": "/network-volume/hieupt-data/pretrained/vit_base_patch16_224_in21k.pth",
+    "mode": "ordinal",
+    "num_classes": 5,
+    "epochs": 30,
+    "train_bs": 8,
+    "eval_bs": 4,
+    "num_workers": 8,
+    "lr": 0.0001,
+    "max_lr": 0.0003,
+    "pct_start": 0.2,
+    "patience": 10,
+    "grad_clip": 1.0,
+    "weight_decay": 0.0,
+    "focal_gamma": 1.2,
+    "seed": 42,
+    "early_stop_metric": "accuracy",
+    "resume": false,
+    "amp": true
+  },
+  "model_kwargs": {
+    "depth": 18
+  },
+  "peak_vram": {
+    "alloc_gb": 3.677791118621826,
+    "reserved_gb": 6.44921875
+  }
+}

@@ -66,7 +66,10 @@ class DenseTransformer3DINO(nn.Module):
             num_patches=1000,
             frame_patch=12,
         )
-        self.pretrain_load_audit = dict(self.backbone.pretrain_load_audit)
+        # The native loader attaches this audit.  Keep the model usable with
+        # lightweight test doubles and third-party backbone wrappers that do
+        # not expose optional provenance metadata.
+        self.pretrain_load_audit = dict(getattr(self.backbone, "pretrain_load_audit", {}))
         self.dim = int(meta["dim"])
         self.depth = int(meta["depth"])
         self.num_classes = int(num_classes)

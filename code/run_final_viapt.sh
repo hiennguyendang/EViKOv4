@@ -3,17 +3,23 @@
 # Default action is --plan; use --execute explicitly for GPU training.
 set -euo pipefail
 
-ROOT="${EVK_ROOT:-/network-volume/hungph-data/evk}"
-PY="${EVK_PYTHON:-/network-volume/hungph-data/mri_venv/bin/python}"
+ROOT="${EVK_ROOT:-/network-volume/evk}"
+PY="${EVK_PYTHON:-/network-volume/evk/.venv/bin/python}"
 CODE="$ROOT/code"
 BASE="$CODE/baselines"
-SITE="${EVK_PROTOCOL_SITE:-/network-volume/hungph-data/evk_runtime/protocol_site}"
-CSV="${EVK_CSV:-/network-volume/hungph-data/data/unified_xray_mri_label.csv}"
-DATA="${EVK_DATA_ROOT:-/network-volume/hungph-data/data/SAG_3D_DESS_v2_full/MRI_Numpy/}"
-DINO="${EVK_DINO:-/network-volume/hungph-data/pretrained/3dino_vit_weights.pth}"
-OUT_ROOT="${EVK_VIAPT_OUT:-$ROOT/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/final_viapt_20260904}"
+SITE="${EVK_PROTOCOL_SITE:-}"
+CSV="${EVK_CSV:-/network-volume/data/unified_xray_mri_label.csv}"
+DATA="${EVK_DATA_ROOT:-/network-volume/data/SAG_3D_DESS_v2_full/MRI_Numpy/}"
+DINO="${EVK_DINO:-/network-volume/pretrained/3dino_vit_weights.pth}"
+OUT_ROOT="${EVK_VIAPT_OUT:-${EVK_OUTPUT_ROOT:-$ROOT/output/migration_20gb_20260917}}"
 ACTION="plan"
 FILTER="all"
+
+if [[ -n "$SITE" ]]; then
+  RUNTIME_PYTHONPATH="$SITE:$CODE:$BASE"
+else
+  RUNTIME_PYTHONPATH="$CODE:$BASE"
+fi
 
 usage() {
   echo "Usage: $0 [--plan|--execute] [--run ID|--wave W0|W1|W2|W3|V]"
@@ -33,13 +39,13 @@ done
 COMMON=(
   -m eviko_conv.train
   --backbone vit_3dino --pretrained_path "$DINO" --csv_path "$CSV" --data_root "$DATA"
-  --head softmax --loss focal --epochs 30 --train_bs 8 --eval_bs 4 --num_workers 8
+  --head softmax --loss focal --epochs 30 --train_bs 8 --eval_bs 4 --num_workers 4
   --lr 1e-4 --max_lr 3e-4 --pct_start .2 --patience 10 --grad_clip 1
   --weight_decay 0 --focal_gamma 1.2 --seed 42 --early_stop_metric accuracy --amp
   --dense_mode full --dense_mix weighted_sum --dp 16
   --use_vpt --vpt_len 5 --vpt_ctx densebus --vpt_pool attn
   --vpt_mode context --vpt_base_mode semantic --prompt_head_mode cls
-  --no_vpt_share_up --viapt_pca_dim 128 --viapt_sample_mode fixed
+  --no_vpt_share_up --viapt_instance_prompts 3 --viapt_pca_dim 128 --viapt_sample_mode fixed
 )
 
 RUNS=(
@@ -112,7 +118,7 @@ run_one() {
 
   if [[ "$ACTION" == "plan" ]]; then
     printf '%s -> ' "$id"
-    printf '%q ' env "PYTHONPATH=$SITE:$CODE:$BASE" \
+    printf '%q ' env "PYTHONPATH=$RUNTIME_PYTHONPATH" \
       PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python \
       PYTORCH_CUDA_ALLOC_CONF=expandable_segments:False "$PY" "${args[@]}"
     printf '\n'
@@ -123,11 +129,11 @@ run_one() {
     return 0
   fi
   mkdir -p "$dir"
-  printf '%q ' env "PYTHONPATH=$SITE:$CODE:$BASE" \
+  printf '%q ' env "PYTHONPATH=$RUNTIME_PYTHONPATH" \
     PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python \
     PYTORCH_CUDA_ALLOC_CONF=expandable_segments:False "$PY" "${args[@]}" > "$dir/command.txt"
   printf '\n' >> "$dir/command.txt"
-  env "PYTHONPATH=$SITE:$CODE:$BASE" \
+  env "PYTHONPATH=$RUNTIME_PYTHONPATH" \
     PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python \
     PYTORCH_CUDA_ALLOC_CONF=expandable_segments:False \
     "$PY" "${args[@]}" > "$dir/training.stdout.log" 2>&1

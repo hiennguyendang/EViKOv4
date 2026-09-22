@@ -4,6 +4,7 @@
 """
 
 from dataclasses import dataclass
+import os
 
 from .config import DenseAdapterCfg
 from .data import DEFAULT_CSV, DEFAULT_DATA_ROOT
@@ -14,15 +15,17 @@ class RunConfig:
     # ===== data (trùng v3) =====
     csv_path: str = DEFAULT_CSV
     data_root: str = DEFAULT_DATA_ROOT
-    pretrained_path: str = "/network-volume/hieupt-data/pretrained/vit_base_patch16_224_in21k.pth"
-    out_dir: str = "/network-volume/hieupt-data/output/eviko_conv_v4"
+    pretrained_path: str = os.environ.get(
+        "EVK_VITB", "/network-volume/pretrained/vit_base_patch16_224_in21k.pth"
+    )
+    out_dir: str = os.environ.get("EVK_OUTPUT_ROOT", "/network-volume/evk/output")
     mode: str = "ordinal"                 # ordinal | diagnosis | detection
     num_classes: int = 5
 
     # ===== loaders =====
     train_bs: int = 8                     # micro-batch THẬT nạp lên GPU
     eval_bs: int = 4
-    num_workers: int = 16                 # LƯU Ý: quota CPU thật của container (cgroup), không phải nproc
+    num_workers: int = 4                  # current server: 4 train workers; loaders derive 2 for eval
     # effective batch = train_bs * grad_accum. 3dino không vừa bs=8 trên slice 20GB
     # (đo: bs=8 OOM cả FP32 lẫn BF16) -> dùng train_bs=4 + grad_accum=2.
     grad_accum: int = 1
@@ -63,6 +66,7 @@ class RunConfig:
     viapt_pca_dim: int = 128
     viapt_sample_mode: str = "fixed"     # deterministic|fixed|random
     viapt_kl_beta: float = 0.0
+    viapt_instance_prompts: int = 3       # lambda; total ViaPT prompts remain vpt_len=5
     viapt_update: str = "base"           # base|scalar|gru_no_replace|gru_replace
     viapt_phase_schedule: str = "one_phase"  # one_phase|e1|e2
     viapt_phase1_end: int = 10
@@ -88,6 +92,7 @@ class RunConfig:
         assert self.viapt_generator_arch in {"conv3d", "conv1d", "mlp"}
         assert self.viapt_memory in {"none", "full_output", "generated_delta"}
         assert self.viapt_sample_mode in {"deterministic", "fixed", "random"}
+        assert 1 <= self.viapt_instance_prompts <= 5
         assert self.viapt_update in {"base", "scalar", "gru_no_replace", "gru_replace"}
         assert self.viapt_phase_schedule in {"one_phase", "e1", "e2"}
         assert self.viapt_da_schedule in {"off", "always", "warmup"}

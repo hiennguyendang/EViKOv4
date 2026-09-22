@@ -18,7 +18,10 @@ class CustomDataset(Dataset):
 
         mri_object = np.expand_dims(mri_object, 0) # (1 x 120 x 160 x 160)
         mri_object = self.transforms(mri_object)
-        mri_tensor = torch.tensor(mri_object)
+        if isinstance(mri_object, torch.Tensor):
+            mri_tensor = mri_object.float()
+        else:
+            mri_tensor = torch.as_tensor(mri_object, dtype=torch.float32)
 
         label = self.df.loc[index]['kl_grade']
 
@@ -40,7 +43,10 @@ class CustomDatasetPrediction(Dataset):
 
         mri_object = np.expand_dims(mri_object, 0) # (1 x 120 x 160 x 160)
         mri_object = self.transforms(mri_object)
-        mri_tensor = torch.tensor(mri_object)
+        if isinstance(mri_object, torch.Tensor):
+            mri_tensor = mri_object.float()
+        else:
+            mri_tensor = torch.as_tensor(mri_object, dtype=torch.float32)
 
 
         return mri_tensor

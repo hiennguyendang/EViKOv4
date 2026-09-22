@@ -1,0 +1,2 @@
+/tmp/claude-0/-network-volume-hungph-data-evk/0835e3fd-4440-4ea6-a2dc-1330fd59e644/scratchpad/par_stage3.sh: line 30: 594788 Killed                  python -m eviko_conv.train --backbone vit_3dino --pretrained_path "$DINO_CKPT" --csv_path "$CSV" --data_root "$DATA_ROOT" --out_dir "$out" --resume --epochs "$EPOCHS" --train_bs "$BS" --num_workers "$NW" --early_stop_metric kappa "$@"
+[15:39:08] FAIL  s3_mode_adjacent

@@ -1,0 +1,8 @@
+{
+  "command": "env PYTHONPATH=/network-volume/hungph-data/evk_runtime/protocol_site:/network-volume/hungph-data/evk/code:/network-volume/hungph-data/evk/code/baselines PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python PYTORCH_CUDA_ALLOC_CONF=expandable_segments:False /network-volume/hungph-data/mri_venv/bin/python -m densetransformer_3dino.train --csv_path /network-volume/hungph-data/data/unified_xray_mri_label.csv --data_root /network-volume/hungph-data/data/SAG_3D_DESS_v2_full/MRI_Numpy/ --out_dir /network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/davpt_3dino_w24/runs/E3_ml_last9 --pretrained_path /network-volume/hungph-data/pretrained/3dino_vit_weights.pth --mode ordinal --epochs 30 --train_bs 8 --eval_bs 4 --num_workers 8 --lr 1e-4 --max_lr 3e-4 --pct_start 0.2 --patience 10 --grad_clip 1 --weight_decay 0 --focal_gamma 1.2 --loss focal --dense_mix weighted_sum --window 0 --conv_dim 16 --dropout_adapter 0.3 --seed 42 --early_stop_metric accuracy --amp --resume --prompt_mode davpt --num_prompts 5 --guided_prompts 5 --task_grad_to_prompt on --last_prompt_to_head off --ml_pool mean --ml_last_n 9 --use_prompt_ml --ml_beta 0.025 --ml_lambda 0.025",
+  "csv_path": "/network-volume/hungph-data/data/unified_xray_mri_label.csv",
+  "csv_sha256": "b7ee25a9e3535ec407d04302427abfb8535dd2ef7e8630c7f0c6e5a8310e557a",
+  "pretrained_path": "/network-volume/hungph-data/pretrained/3dino_vit_weights.pth",
+  "pretrained_sha256": "b68dde2e435648bdf72edae70f970b07e4a903a8122c5be9e360bdb076cf695c",
+  "source_sha256": "8e8a2cd97d37415f1b6582e081644f28483e1da92cfa9da2752d0437ccc0456b"
+}
