@@ -1,14 +1,32 @@
-# Past — tài liệu lịch sử
+# Now — tài liệu hiện hành
 
-Thư mục này chứa tài liệu đã supersede hoặc chỉ còn giá trị truy vết:
+Đọc theo thứ tự:
 
-- `SERVER_COMPARISON_HUNGPH_20260721.md`: hồ sơ hungph ↔ server 20GB; hướng này đã dừng vì dự án chốt chỉ
-  chạy và so sánh trên cùng một server.
-- `PROJECT_HANDOFF_20260728.md`: snapshot handoff cũ, đã được `../now/PROJECT_STATE.md` thay thế.
-- `EVIKO_*`, `ARCHITECTURE.md`, `HISTORY.md`: thiết kế/kế hoạch v3-v4 cũ, có nhiều trạng thái và con số đã
-  supersede.
-- `log.txt`: log cũ từ đường dẫn/server trước.
-- PNG: hình/slide lịch sử.
+1. [`PROJECT_STATE.md`](PROJECT_STATE.md) — trạng thái tổng thể, protocol và process hiện tại.
+2. [`HUNGPH_LIVE_RESULTS.md`](HUNGPH_LIVE_RESULTS.md) — bảng kết quả tự động; CSV ở cùng thư mục.
+3. [`DAVPT_3DINO_W24_SWEEP_AND_CHECKPOINT_ARTIFACTS.md`](DAVPT_3DINO_W24_SWEEP_AND_CHECKPOINT_ARTIFACTS.md)
+   — kiến trúc, run plan và artifact của sweep đang chạy.
+4. [`DAVPT_3DINO_W24_SELECTION_PROVENANCE.md`](DAVPT_3DINO_W24_SELECTION_PROVENANCE.md) — provenance quyết
+   định của sweep.
+5. [`REPRODUCIBILITY_QUALIFICATION_PROTOCOL_20260820.md`](REPRODUCIBILITY_QUALIFICATION_PROTOCOL_20260820.md)
+   — gate kiểm định tái lập trước mọi quyết định chọn model.
 
-Không dùng nội dung trong thư mục này làm protocol, queue hay kết quả hiện tại. Giữ file nguyên tên để bảo
-toàn provenance và giúp các liên kết lịch sử nội bộ còn dễ truy vết.
+Tài liệu hỗ trợ còn giá trị:
+
+- [`3DINO_DECISION4_ANALYSIS.md`](3DINO_DECISION4_ANALYSIS.md): phân tích anchor native-3DINO W24.
+- [`DAVPT_GENERATOR_DIAGNOSIS_WITH_REFERENCES.md`](DAVPT_GENERATOR_DIAGNOSIS_WITH_REFERENCES.md): đối chiếu
+  DA-VPT paper với code dự án.
+- [`REPRODUCIBILITY_AND_DAVPT_BATCH.md`](REPRODUCIBILITY_AND_DAVPT_BATCH.md): repeatability trên cùng server
+  và bản chất metric loss ở batch nhỏ.
+- [`ORDINAL_LOSS_AND_BATCH_BALANCE_RESEARCH.md`](ORDINAL_LOSS_AND_BATCH_BALANCE_RESEARCH.md): research note
+  về ordinal loss và batch composition.
+- [`V3_TARGETED_ABLATION.md`](V3_TARGETED_ABLATION.md) và
+  [`V3_V4_BRIDGE_ABLATION.md`](V3_V4_BRIDGE_ABLATION.md): evidence ablation dùng để diễn giải anchor.
+
+Không đưa tài liệu từ `../past/` trở lại source hiện hành nếu chưa kiểm lại với command, artifact và source
+đang chạy.
+
+## 20GB migration note
+
+See [`20GB_PROTOCOL_MIGRATION_DECISION_20260917.md`](20GB_PROTOCOL_MIGRATION_DECISION_20260917.md)
+for the startup gate, rerun scope and multi-seed priorities.
