@@ -5,8 +5,10 @@ Lưu TOÀN BỘ state_dict (đủ để load lại độc lập). best.pt = theo
 
 import os
 import logging
+import random
 from collections import OrderedDict
 from typing import Any, Dict, Optional, Tuple
+import numpy as np
 import torch
 
 
@@ -46,9 +48,42 @@ def atomic_save(obj: Any, path: str) -> None:
     os.replace(tmp, path)
 
 
+def capture_rng_state(loader=None) -> dict[str, Any]:
+    """Capture process and DataLoader-generator RNG state for resume."""
+
+    state: dict[str, Any] = {
+        "python": random.getstate(),
+        "numpy": np.random.get_state(),
+        "torch": torch.get_rng_state(),
+        "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+    }
+    generator = getattr(loader, "generator", None)
+    if generator is not None:
+        state["loader_generator"] = generator.get_state()
+    return state
+
+
+def restore_rng_state(state: dict[str, Any] | None, loader=None) -> None:
+    """Restore captured RNG state; worker-local RNG streams remain best effort."""
+
+    if not state:
+        return
+    if state.get("python") is not None:
+        random.setstate(state["python"])
+    if state.get("numpy") is not None:
+        np.random.set_state(state["numpy"])
+    if state.get("torch") is not None:
+        torch.set_rng_state(state["torch"])
+    if state.get("cuda") is not None and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all(state["cuda"])
+    generator = getattr(loader, "generator", None)
+    if generator is not None and state.get("loader_generator") is not None:
+        generator.set_state(state["loader_generator"])
+
+
 def save_checkpoint(model, optimizer, scheduler, epoch, train_loss, val_loss,
                     train_metrics, val_metrics, save_path, state=None,
-                    additional_info=None) -> str:
+                    additional_info=None, rng_state=None) -> str:
     trainable = [n for n, p in model.named_parameters() if p.requires_grad]
     # Large frozen PEFT backbones need not be duplicated in every checkpoint:
     # they are rebuilt from pretrained_path before adapter/head weights load.
@@ -70,6 +105,7 @@ def save_checkpoint(model, optimizer, scheduler, epoch, train_loss, val_loss,
         "train_loss": train_loss, "val_loss": val_loss,
         "train_metrics": train_metrics, "val_metrics": val_metrics,
         "trainable_param_names": trainable,
+        "rng_state": rng_state,
     }
     if state is not None:
         ckpt["state"] = state.__dict__ if hasattr(state, "__dict__") else state
@@ -107,7 +143,7 @@ def load_checkpoint(model, checkpoint_path, device=torch.device("cpu"),
     return model, ckpt
 
 
-def resume_training(model, optimizer, scheduler, checkpoint_path, device):
+def resume_training(model, optimizer, scheduler, checkpoint_path, device, loader=None):
     model, ckpt = load_checkpoint(model, checkpoint_path, device, strict=True, verbose=True)
     optimizer.load_state_dict(ckpt["optimizer_state_dict"])
     for ps in optimizer.state.values():
@@ -118,5 +154,6 @@ def resume_training(model, optimizer, scheduler, checkpoint_path, device):
         scheduler.load_state_dict(ckpt["scheduler_state_dict"])
     start_epoch = ckpt["epoch"] + 1
     state = ckpt.get("state", {})
+    restore_rng_state(ckpt.get("rng_state"), loader)
     logging.info(f"Resuming training from epoch {start_epoch}")
     return model, optimizer, scheduler, start_epoch, state

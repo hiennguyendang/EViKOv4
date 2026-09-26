@@ -350,6 +350,14 @@ def run(build_model, cfg, model_name, measure_mem=False):
             "test_accuracy": results["accuracy"], "test_kappa": results["kappa"],
             "config": {k: v for k, v in vars(cfg).items() if k != "model_kwargs"},
             "model_kwargs": cfg.model_kwargs, "peak_vram": peak}
+    if hasattr(model, "ssl_checkpoint"):
+        meta["initialization_checkpoint"] = {
+            "path": model.ssl_checkpoint,
+            "sha256": getattr(model, "ssl_checkpoint_sha256", None),
+            "source_checkpoint_sha256": getattr(
+                model, "ssl_source_checkpoint_sha256", None
+            ),
+        }
     json.dump(meta, open(os.path.join(cfg.out_dir, "meta.json"), "w"), indent=2, default=str)
     print(f"[{model_name}] DONE  test acc {results['accuracy']*100:.2f}%  "
           f"QWK {results['kappa']:.4f}  params {n_tr:,}")

@@ -42,6 +42,9 @@ python -m pytest -q densenet_MoCo/tests
 bash densenet_MoCo/scripts/train.sh "$EVK_OUT/ssl_seed42"
 ```
 
+For the post-control R1 SSL run, add `--data_pipeline ijepa_r1`. The default
+remains `legacy_torchio` so historical MoCo commands keep their old behavior.
+
 The launcher uses the protocol defaults: batch 8, evaluation batch 4,
 workers 8, seed 42 and BF16 AMP. Preflight runs before training.
 
@@ -54,6 +57,16 @@ $EVK_OUT/ssl_seed42/encoder_q_only.pt
 $EVK_OUT/ssl_seed42/meta.json
 ```
 
+To resume an interrupted SSL run, keep the same output directory and horizon:
+
+```bash
+bash densenet_MoCo/scripts/train.sh "$EVK_OUT/ssl_seed42" --resume
+```
+
+The SSL checkpoint restores both encoders, projectors, queue, queue pointer,
+optimizer and saved RNG state. Worker-level augmentation state is not promised
+to be bit-exact across a restart.
+
 ## 4. Frozen downstream head
 
 ```bash
@@ -65,6 +78,19 @@ MOC_STAGE=downstream bash densenet_MoCo/scripts/train.sh \
 This loads only `encoder_q`, freezes the DenseNet encoder and BatchNorm
 statistics, and trains a new `Linear(1024,5)` head. Validation selects the
 downstream `best.pt`; SSL checkpoints are selected by the declared final epoch.
+
+For the common benchmark runner, which also supports partial/full transfer and
+the complete metric/artifact contract:
+
+```bash
+bash densenet_MoCo/scripts/transfer.sh "$EVK_OUT/transfer_full_seed42" \
+  --ssl_checkpoint "$EVK_OUT/ssl_seed42/encoder_q_only.pt" \
+  --transfer_mode full
+```
+
+Use `--transfer_mode frozen` for the linear probe or `partial` for classifier
+plus the final DenseNet block. This path writes the standard AUC, QWK,
+confusion matrix, per-class CSV, predictions and training-curve artifacts.
 
 ## 5. Local smoke
 

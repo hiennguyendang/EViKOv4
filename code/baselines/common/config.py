@@ -26,6 +26,8 @@ _VITB = os.environ.get("EVK_VITB", f"{_PRE}/vit_base_patch16_224_in21k.pth")
 class Config:
     # ---- dữ liệu ----
     csv_path: str = _CSV
+    val_csv: str = ""
+    test_csv: str = ""
     data_root: str = _MRI_ROOT
     # The historical migration rows use the notebook TorchIO pipeline.  The
     # supplied I-JEPA source has its own R1 input contract and opts into it.
@@ -33,6 +35,9 @@ class Config:
     out_dir: str = "./output/baseline_run"
     # pretrained (chỉ ViT/PEFT dùng; CNN 3D train from scratch -> để None)
     pretrained_path: str = _VITB
+    ssl_checkpoint: str = ""
+    transfer_mode: str = "full"
+    unfreeze_last_n: int = 1
 
     # ---- task ----
     mode: str = "ordinal"
@@ -75,6 +80,10 @@ def add_common_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     """Thêm mọi cờ chung. Mỗi model tự thêm cờ riêng của nó rồi build Config."""
     d = Config()
     parser.add_argument("--csv_path", default=d.csv_path)
+    parser.add_argument("--val_csv", default=d.val_csv,
+                        help="optional separate validation CSV; unified CSV remains the default")
+    parser.add_argument("--test_csv", default=d.test_csv,
+                        help="optional separate test CSV; unified CSV remains the default")
     parser.add_argument("--data_root", default=d.data_root)
     parser.add_argument(
         "--data_pipeline", choices=["legacy_torchio", "ijepa_r1"],
@@ -83,6 +92,12 @@ def add_common_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     )
     parser.add_argument("--out_dir", default=d.out_dir)
     parser.add_argument("--pretrained_path", default=d.pretrained_path)
+    parser.add_argument("--ssl_checkpoint", default=d.ssl_checkpoint,
+                        help="SSL encoder artifact for transfer baselines")
+    parser.add_argument("--transfer_mode", choices=["frozen", "partial", "full"],
+                        default=d.transfer_mode)
+    parser.add_argument("--unfreeze_last_n", type=int, default=d.unfreeze_last_n,
+                        help="partial transfer: number of final DenseNet blocks to unfreeze")
     parser.add_argument("--mode", default=d.mode, choices=list(MODE_NUM_CLASSES))
     parser.add_argument("--epochs", type=int, default=d.epochs)
     parser.add_argument("--stop_after_epoch", type=int, default=d.stop_after_epoch,
@@ -119,9 +134,13 @@ def add_common_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
 def config_from_args(args, **model_kwargs) -> Config:
     """Dựng Config từ Namespace argparse; model_kwargs = tham số riêng của model."""
     return Config(
-        csv_path=args.csv_path, data_root=args.data_root, out_dir=args.out_dir,
+        csv_path=args.csv_path, val_csv=getattr(args, "val_csv", ""),
+        test_csv=getattr(args, "test_csv", ""), data_root=args.data_root, out_dir=args.out_dir,
         data_pipeline=args.data_pipeline,
         pretrained_path=args.pretrained_path, mode=args.mode,
+        ssl_checkpoint=getattr(args, "ssl_checkpoint", ""),
+        transfer_mode=getattr(args, "transfer_mode", "full"),
+        unfreeze_last_n=getattr(args, "unfreeze_last_n", 1),
         epochs=args.epochs, stop_after_epoch=args.stop_after_epoch,
         train_bs=args.train_bs, eval_bs=args.eval_bs,
         num_workers=args.num_workers, lr=args.lr, max_lr=args.max_lr,

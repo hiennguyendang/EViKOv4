@@ -23,9 +23,8 @@ def _check_split_files(dataframe, data_root: Path, split: str) -> dict[str, Any]
     missing = []
     for relative_path in dataframe["mri_path"].astype(str):
         if not (data_root / relative_path).is_file():
-            missing.append(relative_path)
-            if len(missing) >= 10:
-                break
+            if len(missing) < 10:
+                missing.append(relative_path)
     if missing:
         raise FileNotFoundError(
             f"missing MRI files in {split} split (first {len(missing)}): {missing}"
@@ -51,12 +50,15 @@ def run_preflight(
     val_csv: str | Path | None = None,
     test_csv: str | Path | None = None,
     ssl_checkpoint: str | Path | None = None,
+    data_pipeline: str = "legacy_torchio",
     require_cuda: bool = True,
 ) -> dict[str, Any]:
     """Fail early with actionable errors before model/data-loader creation."""
 
     if stage not in {"ssl", "downstream"}:
         raise ValueError(f"unsupported stage: {stage}")
+    if data_pipeline not in {"legacy_torchio", "ijepa_r1"}:
+        raise ValueError(f"unsupported data pipeline: {data_pipeline}")
     manifest = Path(manifest_csv)
     root = Path(data_root)
     if not manifest.is_file():
@@ -68,19 +70,20 @@ def run_preflight(
         if not checkpoint.is_file():
             raise FileNotFoundError(f"SSL checkpoint not found: {checkpoint}")
 
-    torchio_version = _package_version("torchio")
     packages = {
         "torch": torch.__version__,
-        "torchio": torchio_version,
         "numpy": _package_version("numpy"),
         "pandas": _package_version("pandas"),
     }
+    if data_pipeline == "legacy_torchio":
+        packages["torchio"] = _package_version("torchio")
     if require_cuda and not torch.cuda.is_available():
         raise RuntimeError("CUDA is required for this server run but is not available")
 
     train_df = load_split_dataframe(manifest, "train", require_label=stage == "downstream")
     report = {
         "stage": stage,
+        "data_pipeline": data_pipeline,
         "manifest_csv": str(manifest),
         "data_root": str(root),
         "packages": packages,

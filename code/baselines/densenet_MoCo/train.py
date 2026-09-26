@@ -16,6 +16,7 @@ import numpy as np
 import torch
 
 from densenet_MoCo.src.checkpoint import (
+    load_checkpoint,
     load_encoder_q_only,
     save_checkpoint,
     save_encoder_q_only,
@@ -44,8 +45,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--val_csv", default=None)
     parser.add_argument("--test_csv", default=None)
     parser.add_argument("--data_root", required=True)
+    parser.add_argument("--data_pipeline", choices=("legacy_torchio", "ijepa_r1"),
+                        default="legacy_torchio")
     parser.add_argument("--out_dir", required=True)
     parser.add_argument("--ssl_checkpoint", default=None)
+    parser.add_argument("--resume", action="store_true",
+                        help="resume SSL from OUT_DIR/last.pt or --resume_checkpoint")
+    parser.add_argument("--resume_checkpoint", default=None)
     parser.add_argument("--input_size", nargs=3, type=int, default=None)
     parser.add_argument("--train_bs", type=int, default=8)
     parser.add_argument("--eval_bs", type=int, default=4)
@@ -150,6 +156,35 @@ def _memory_dict(tracker: PeakMemoryTracker | None) -> dict:
     return tracker.stop().as_dict()
 
 
+def _capture_rng_state(loader) -> dict:
+    state = {
+        "python": random.getstate(),
+        "numpy": np.random.get_state(),
+        "torch": torch.get_rng_state(),
+        "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+    }
+    generator = getattr(loader, "generator", None)
+    if generator is not None:
+        state["loader_generator"] = generator.get_state()
+    return state
+
+
+def _restore_rng_state(state: dict | None, loader) -> None:
+    if not state:
+        return
+    if state.get("python") is not None:
+        random.setstate(state["python"])
+    if state.get("numpy") is not None:
+        np.random.set_state(state["numpy"])
+    if state.get("torch") is not None:
+        torch.set_rng_state(state["torch"])
+    if state.get("cuda") is not None and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all(state["cuda"])
+    generator = getattr(loader, "generator", None)
+    if generator is not None and state.get("loader_generator") is not None:
+        generator.set_state(state["loader_generator"])
+
+
 def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> None:
     output_dir = Path(args.out_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -164,6 +199,7 @@ def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> 
         seed=args.seed,
         target_shape=tuple(args.input_size) if args.input_size else None,
         pin_memory=device.type == "cuda",
+        data_pipeline=args.data_pipeline,
     )
     model = MoCoV2(
         encoder_kwargs={"num_classes": 5},
@@ -176,6 +212,23 @@ def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> 
     optimizer = torch.optim.AdamW(
         model.query_parameters(), lr=args.lr, weight_decay=args.weight_decay
     )
+    start_epoch = 0
+    step_count = 0
+    resume_path = Path(args.resume_checkpoint) if args.resume_checkpoint else output_dir / "last.pt"
+    if args.resume:
+        if not resume_path.is_file():
+            raise FileNotFoundError(f"resume checkpoint not found: {resume_path}")
+        payload = load_checkpoint(
+            resume_path, model, optimizer=optimizer, map_location=device
+        )
+        start_epoch = int(payload["epoch"]) + 1
+        step_count = int(payload.get("global_step", 0))
+        _restore_rng_state(payload.get("rng_state"), loader)
+        if start_epoch >= args.epochs:
+            raise ValueError(
+                f"resume checkpoint is already at epoch {start_epoch}; "
+                f"requested horizon is {args.epochs}"
+            )
     amp_enabled = bool(args.amp and device.type == "cuda")
     if amp_enabled and not torch.cuda.is_bf16_supported():
         print("WARNING: BF16 is unsupported; using FP32 for this run.", flush=True)
@@ -185,11 +238,13 @@ def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> 
     if memory_tracker is not None:
         memory_tracker.start()
     log_path = output_dir / "training_log.txt"
-    step_count = 0
+    last_path = output_dir / "last.pt"
+    final_path = output_dir / "final.pt"
     losses = []
     started = time.perf_counter()
-    with log_path.open("w", encoding="utf-8") as log:
-        for epoch in range(args.epochs):
+    log_mode = "a" if args.resume and start_epoch > 0 else "w"
+    with log_path.open(log_mode, encoding="utf-8") as log:
+        for epoch in range(start_epoch, args.epochs):
             for view_q, view_k in loader:
                 step_count += 1
                 result = run_ssl_step(
@@ -210,16 +265,26 @@ def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> 
                 log.flush()
                 if args.max_steps is not None and step_count >= args.max_steps:
                     break
+            save_checkpoint(
+                last_path, model, optimizer, epoch, step_count, config={
+                    **_config_dict(args, device, amp_enabled),
+                    "data_contract": "two independent views from one MRI",
+                }, rng_state=_capture_rng_state(loader)
+            )
             if args.max_steps is not None and step_count >= args.max_steps:
                 break
 
     memory = _memory_dict(memory_tracker)
     config = _config_dict(args, device, amp_enabled)
     config["data_contract"] = "two independent views from one MRI"
-    final_path = output_dir / "final.pt"
-    last_path = output_dir / "last.pt"
-    save_checkpoint(last_path, model, optimizer, epoch, step_count, config)
-    save_checkpoint(final_path, model, optimizer, epoch, step_count, config)
+    save_checkpoint(
+        last_path, model, optimizer, epoch, step_count, config,
+        rng_state=_capture_rng_state(loader)
+    )
+    save_checkpoint(
+        final_path, model, optimizer, epoch, step_count, config,
+        rng_state=_capture_rng_state(loader)
+    )
     encoder_path = output_dir / "encoder_q_only.pt"
     save_encoder_q_only(encoder_path, model, final_path)
     meta = {
@@ -395,6 +460,7 @@ def main() -> None:
         val_csv=args.val_csv,
         test_csv=args.test_csv,
         ssl_checkpoint=args.ssl_checkpoint,
+        data_pipeline=args.data_pipeline,
         require_cuda=device.type == "cuda",
     )
     print(json.dumps(preflight, indent=2), flush=True)

@@ -311,3 +311,360 @@ thu hai neu muon pipeline don gian hon va khong muon duy tri queue.
 Day la ly do thuc nghiem va engineering, khong phai ket luan rang MoCo la SSL
 tot nhat cho MRI. Trong paper chi nen viet rang day la mot recipe SSL pho bien,
 phu hop voi CNN va small-batch setting.
+
+## 11. Audit source DenseNet SSL - 2026-09-27
+
+Da kiem tra package `code/baselines/densenet_MoCo/`. Day la code chay duoc cho
+DenseNet-3D + MoCo, khong phai chi la ten dat trong doc.
+
+### 11.1. Vi sao co the goi la MoCo v2-style
+
+Trong `src/model.py` va `src/engine.py`, pipeline co day du cac thanh phan cot loi:
+
+- `encoder_q`: DenseNet-3D bo classifier, global average pooling, feature_dim
+  cua DenseNet121 la 1024;
+- `encoder_k`: ban sao cua query encoder, khong nhan gradient, cap nhat tham so
+  bang EMA;
+- projector hai tang `Linear -> ReLU -> Linear`, sau do normalize embedding;
+- positive logit la dot product cua query va key cung mot MRI;
+- negative logits dung FIFO queue detached, voi temperature;
+- keys duoc enqueue sau optimizer step;
+- BatchNorm cua key branch van o train mode de cap nhat running statistics, trong
+  khi tham so key chi duoc cap nhat bang EMA.
+
+Vi vay, ten chinh xac nhat la **MoCo v2-style single-GPU implementation**.
+Khong nen viet rang day la reproduction nguyen ban cua MoCo v2.
+
+### 11.2. Nhung diem khac reproduction paper
+
+Gia tri mac dinh hien tai la queue `4096`, physical batch `8`, temperature
+`0.2`, momentum `0.999`, AdamW va 30 epoch khong co scheduler SSL. Data dung
+TorchIO legacy cua baseline MRI, khong phai recipe anh tu nhien cua paper. Code
+cung la single-GPU va khong co distributed shuffle-BN. Queue nho hon nhieu so
+voi cac cau hinh MoCo kinh dien, nhung hop ly hon voi may 20GB.
+
+Do do, neu chay, ten run nen ghi ro vi du:
+
+```text
+DenseNet121 + MoCo-v2-style, B8, K4096, AdamW, legacy_torchio, seed42
+```
+
+Khong duoc dung ket qua nay de noi rang da reproduce hyperparameter cua MoCo v2
+paper. Day la mot baseline SSL pho bien duoc dieu chinh cho 3D MRI va small GPU.
+
+### 11.3. Pham vi hien tai cua package
+
+`stage=ssl` tao `final.pt`, `last.pt` va `encoder_q_only.pt`. Legacy
+`stage=downstream` chi load `encoder_q_only.pt`, dong bang encoder va train
+`Linear(1024,5)`; trong source `FrozenDenseNetHead`, BatchNorm cung duoc giu
+eval. Nhanh legacy nay hien co:
+
+- MoCo pretraining;
+- frozen encoder + linear probe downstream.
+
+Legacy stage nay khong co full supervised fine-tuning tu SSL initialization va
+chi ghi loss/Accuracy. Khong dung no de tao ket qua final cho partial/full.
+
+Da them nhanh `train_transfer.py` + `transfer.py` dung runner chung cho frozen,
+partial va full transfer. Nhanh moi load `encoder_q_only.pt`, giu SSL checkpoint
+co dinh va co checkpoint/metric/artifact theo protocol benchmark.
+
+Legacy downstream chua tu tao day du AUC, QWK, confusion matrix, per-class
+report va training curves. Nhanh transfer moi dung cac ham chung de tao cac
+artifact nay; van phai chay trong moi truong server co day du PyTorch/sklearn/
+matplotlib va kiem tra output truoc khi xem la ket qua final.
+
+### 11.4. Ket luan ve code DenseNet
+
+Code cua ban toi da chon dung huong MoCo v2 ve mat co che. Diem can phan biet
+la:
+
+1. **Dung ve ho phuong phap:** EMA key encoder + queue + InfoNCE + MLP projector.
+2. **Chua phai paper-exact:** queue, optimizer, batch, epoch, augmentation va
+   single-GPU policy la cau hinh rieng cho project.
+3. **Da co duong benchmark chung cho transfer:** frozen probe legacy van giu
+   nguyen, con frozen/partial/full moi dung common runner va bo metric/artifact
+   chung; can phan biet ro hai duong chay nay trong manifest.
+
+### 11.5. Khoang cach reproducibility va protocol
+
+`CHECKPOINT_DESIGN.md` mo ta scheduler, scaler va RNG state trong checkpoint.
+Sau audit, CLI da co `--resume`, luu `last.pt` sau moi epoch va khoi phuc
+query/key/projector, queue, optimizer va Python/NumPy/Torch/CUDA/DataLoader
+generator RNG state. Worker-level augmentation state van khong duoc dam bao
+bit-exact sau restart; scheduler SSL hien tai khong ton tai vi SSL loop chua
+dung scheduler.
+
+Nhanh downstream cung khong phai ban sao nguyen ven cua downstream protocol
+chung: code dung AdamW voi weight decay mac dinh `1e-4`, cross-entropy, khong co
+OneCycleLR va khong giu best-validation-QWK song song. Batch/eval batch,
+workers, seed va BF16 chi la cac phan dang khop. Khong duoc dung ket qua cua
+package nay de noi rang DenseNet SSL da duoc chay duoi cung protocol voi cac
+baseline migration hien tai neu chua sua hoac ghi ro cac khac biet nay.
+
+Bo test hien tai co test data, model contract, preflight va memory; cac file
+checkpoint roundtrip/BatchNorm rieng duoc liet ke trong design doc nhung chua
+co day du trong thu muc tests. Can xem day la khoang trong implementation,
+khong phai la test da pass.
+
+## 12. R1 trong source code hien tai
+
+`R1` la ten cua mot revision cua pipeline **I-JEPA 3D cho MRI**, khong phai ten
+cua MoCo va khong phai mot loai DenseNet. Source chinh nam trong
+`docs/3d_mri_pretraining_zoo/`; ban downstream duoc tach ra trong
+`code/baselines/ijepa/`.
+
+### 12.1. Co che hoc cua R1
+
+R1 van la I-JEPA teacher-student, khong phai contrastive learning:
+
+- encoder online nhin cac context patch;
+- target encoder la ban sao EMA, nhin volume day du;
+- predictor nhan context representation va mask token de du doan target patch
+  representation;
+- loss hien tai la Smooth L1 giua predictor output va target embedding;
+- target encoder khong nhan gradient, chi cap nhat bang EMA sau optimizer step;
+- `var_reg_weight=0.0`, nen VICReg-style variance regularization chi la tuy chon
+  chong collapse, khong dang bat trong R1 checkpoint hien tai.
+
+R1 khong dung negative queue. Vi vay khong duoc xep `R1` vao nhom MoCo hay
+contrastive SSL.
+
+### 12.2. Cac thay doi duoc goi la R1
+
+Theo config `mri_vit_base_R1.yaml` va cac comment trong source, R1 gom cac diem
+chinh sau:
+
+- normalization theo foreground z-score, nguong percentile 20, clip [-5,5],
+  thay cho min-max cua R0;
+- RandomResizedCrop3D voi scale `0.5-1.0`, co co che tranh crop qua it
+  foreground;
+- random flip mot truc voi `flip_axis=-3` trong volume `(C,D,H,W)`; day la truc
+  depth cua input SAG theo quy uoc hien tai;
+- bo qua cac augmentation TorchIO cu nhu blur/noise/gamma/bias/motion trong
+  pipeline pretraining R1; affine cung dang tat trong config;
+- `fix_enc_clamp=true`, cho phep canh encoder mask dat toi da grid size thay vi
+  bi day xuong `grid-1` nhu R0;
+- predictor lay `grid_size` truc tiep tu encoder, khong hardcode `(10,10,10)`;
+- batch/config toi uu lai cho MRI nho: 300 epoch, lr peak `1.5e-4`, warmup 20,
+  EMA `0.999 -> 1.0`, crop day du `120x160x160` va patch `12x16x16` tao 1000
+  token.
+
+### 12.3. Cach doc ten checkpoint va ten run
+
+`mri_vit_base_R1_flip-3_ep300.pth.tar` co the doc la: ViT-B 3D, R1 pipeline,
+flip truc `-3`, checkpoint epoch 300. Downstream dung nhanh `target_encoder`
+trong checkpoint, khong dung predictor va khong dung online encoder lam nhanh
+chinh. Ban `.pth` da tach truoc day la byte-identical copy cua `.pth.tar`.
+
+Trong migration, ten nhu `3DINO + DenseBus Weighted Sum R1` co nghia la
+**3DINO downstream duoc chay voi input pipeline R1** (`ijepa_r1`); no khong co
+nghia 3DINO backbone da duoc pretrain lai bang I-JEPA R1. Day la mot data/
+preprocessing control, can tach biet voi `I-JEPA linear probe R1`.
+
+### 12.4. Diem can kiem tra truoc khi dung R1 lam ket qua moi
+
+- Xac nhan CSV, MRI root va path checkpoint tren server moi truoc khi chay;
+- xac nhan checkpoint dung nested branch `target_encoder` va architecture patch
+  `12x16x16`, 1000 token;
+- log ro `flip_axis=-3`, foreground percentile 20, crop scale `0.5-1.0` va
+  `ijepa_r1` trong run metadata;
+- khong de source I-JEPA im lang thay file MRI thieu bang volume zero: ham
+  `DESSDataset3D.__getitem__` trong source zoo hien tai dang co fallback nay.
+  Preflight phai kiem tra het cac path CSV truoc run, va neu phat hien missing
+  file thi dung run thay vi de zero volume di vao pretraining;
+- khong gop ket qua R1 voi legacy TorchIO neu khong ghi ro pipeline, vi hai
+  nhanh nay co normalization va augmentation khac nhau.
+
+## 13. Quyet dinh moi: DenseNet R1 truoc khi thu SSL - 2026-09-27
+
+Kết quả DenseNet121 train from scratch hiện tại được tạo bằng pipeline cũ
+`legacy_torchio`, trong khi các nhánh còn lại trong queue mới dùng pipeline R1
+của I-JEPA. Vì vậy, kết quả DenseNet scratch hiện tại chưa phải một control
+công bằng theo input protocol mới.
+
+### 13.1. Việc phải làm đầu tiên trên server
+
+Trước khi pretrain DenseNet bằng MoCo, phải chạy lại DenseNet121 train from
+scratch với `data_pipeline=ijepa_r1`, ít nhất ba seed `42/43/44`. Dùng output
+root mới, không ghi đè artifact scratch legacy:
+
+```bash
+for SEED in 42 43 44; do
+  bash code/baselines/densenet/scripts/train.sh \
+    /network-volume/evk/output/densenet_r1_scratch_seed${SEED} \
+    --data_pipeline ijepa_r1 --num_workers 8 --seed "$SEED" --amp
+done
+```
+
+Trước khi chạy phải kiểm tra và thay lại `EVK_ROOT`, `EVK_PYTHON`, `EVK_CSV`
+và `EVK_DATA_ROOT` theo server thực tế. Mỗi seed phải có `meta.json`,
+`best_acc.pt`, `best_kappa.pt`, `test_evaluation/test_metrics.json`, AUC,
+confusion matrix, per-class CSV, predictions và training curves. Đây là control
+DenseNet R1; không được trộn mean của nó với mean của các seed legacy.
+
+### 13.2. Thứ tự thí nghiệm sau control R1
+
+1. DenseNet121 scratch + R1, seed `42/43/44`.
+2. DenseNet121 MoCo v2-style pretraining chỉ trên split train.
+3. Từ cùng checkpoint MoCo đã khai báo trước, chạy riêng:
+   - frozen encoder + linear probe;
+   - partial fine-tuning;
+   - full supervised fine-tuning.
+
+Linear probe, partial và full là ba downstream run khác nhau. Không chọn
+checkpoint SSL bằng nhãn validation/test; SSL dùng epoch đã khai báo trước,
+downstream chọn checkpoint bằng validation Accuracy theo protocol chung rồi test
+một lần cho từng checkpoint cần báo cáo.
+
+MoCo cũng đã có cờ `--data_pipeline`. Run SSL chính sau control R1 phải dùng
+`--data_pipeline ijepa_r1`; mặc định code vẫn là `legacy_torchio` để bảo toàn
+hành vi của các run MoCo cũ nếu có.
+
+## 14. Batch size cho DenseNet MoCo trên GPU 20GB
+
+Không nên kết luận `batch càng lớn càng tốt`. MoCo có hai view và hai encoder,
+nhưng query branch mới giữ activation cho backward; key branch chạy trong
+`no_grad`, nên VRAM không tăng đúng gấp đôi như một SimCLR hai-view có gradient
+cho cả hai nhánh. Ngược lại, query/key vẫn làm peak memory cao hơn supervised
+DenseNet, và hai encoder làm tăng memory của tham số.
+
+Batch lớn hơn thường giúp BatchNorm và số key mới đưa vào queue mỗi optimizer
+step tốt hơn, nhưng:
+
+- làm tăng peak VRAM và thời gian mỗi step;
+- thay đổi số optimizer step mỗi epoch và tốc độ queue refresh;
+- có thể làm thay đổi dynamics khi giữ `K=4096`, temperature và learning rate;
+- không thể được gọi là tương đương với gradient accumulation nếu loss vẫn chỉ
+  nhìn queue ở thời điểm từng micro-batch.
+
+Với dữ liệu train 5,698 volume và queue `K=4096`, B8 đã làm queue đầy sau
+  khoảng 512 step, tức chưa tới một epoch. Vì vậy không cần ép B thật lớn chỉ
+  để có đủ negative. Khuyến nghị admission test theo thứ tự B4, B8, rồi chỉ thử
+  B12/B16 nếu còn margin VRAM:
+
+```bash
+for B in 4 8 12; do
+  bash code/baselines/densenet_MoCo/scripts/train.sh \
+    /network-volume/evk/output/moco_mem_smoke_b${B} \
+    --epochs 1 --max_steps 2 --train_bs "$B" --num_workers 0 --amp \
+    --data_pipeline ijepa_r1
+done
+```
+
+Mỗi smoke phải ghi peak allocated/reserved VRAM, loss finite, queue pointer,
+query/key shape và embedding statistics. Chọn batch lớn nhất vẫn có margin an
+toàn (không sát trần 20GB), sau đó giữ cố định batch đó cho mọi seed MoCo. Không
+được chọn B riêng theo seed hoặc sau khi nhìn downstream test.
+
+Do supervised DenseNet B8 trước đây đã khoảng 14.8GB BF16, B8 là ứng viên đầu
+tiên hợp lý nhưng **chưa được coi là đã đủ** cho MoCo cho tới khi smoke trên
+đúng server pass. Nếu B8 vượt 20GB, giảm physical batch xuống B4 trước; giữ
+queue `K=4096` và ghi rõ đây là pretraining-specific memory adjustment.
+
+### 14.1. Cách đọc batch và queue
+
+Trong run MoCo, `train_bs=B` là số volume vật lý, không phải số view. Mỗi batch
+tạo `B` query và `B` key; queue chứa các key detached từ các batch trước. Queue
+không nhận gradient và không làm encoder học với một batch gradient lớn hơn.
+
+### 14.2. Các downstream transfer đã bổ sung
+
+Đã thêm `code/baselines/densenet_MoCo/transfer.py`,
+`code/baselines/densenet_MoCo/train_transfer.py` và
+`code/baselines/densenet_MoCo/scripts/transfer.sh`. Ba chế độ dùng runner chung
+để giữ metric, checkpoint, resume và artifact cũ:
+
+```bash
+# frozen encoder + linear probe
+bash code/baselines/densenet_MoCo/scripts/transfer.sh OUT \
+  --ssl_checkpoint SSL/encoder_q_only.pt --transfer_mode frozen
+
+# partial: classifier + block cuối (mặc định 1 block)
+bash code/baselines/densenet_MoCo/scripts/transfer.sh OUT \
+  --ssl_checkpoint SSL/encoder_q_only.pt --transfer_mode partial \
+  --unfreeze_last_n 1
+
+# full supervised fine-tuning
+bash code/baselines/densenet_MoCo/scripts/transfer.sh OUT \
+  --ssl_checkpoint SSL/encoder_q_only.pt --transfer_mode full
+```
+
+## 15. Implementation audit and locked execution notes - 2026-09-27
+
+### 15.1. Batch size decision
+
+MoCo khong co quy tac `batch cang lon cang tot`. Query branch giu activation cho
+backward; key branch chay trong `no_grad`, nhung van co them encoder/projector,
+BatchNorm state va chi phi forward. Batch lon hon thay doi VRAM, BatchNorm, so
+key duoc nap vao queue moi step va so optimizer step moi epoch. Queue khong lam
+physical batch tro thanh mot batch gradient lon hon.
+
+Admission bat buoc tren dung GPU 20GB:
+
+1. Smoke B4, B8, sau do B12/B16 neu B8 con du margin.
+2. Ghi `allocated` va `reserved` peak VRAM, loss finite, queue pointer, query/key
+   shape va embedding statistics.
+3. Chon mot B lon nhat con margin an toan va giu cung B cho moi seed MoCo.
+4. Khong chon B theo seed hoac sau khi xem downstream test.
+
+B8 la ung vien dau tien vi supervised DenseNet truoc day fit khoang 14.8GB
+BF16, nhung chi duoc chap nhan sau smoke MoCo. Neu B8 OOM, dung B4 va giu
+`K=4096`; khong goi day la gradient-accumulation equivalent.
+
+### 15.2. Shared code contract for downstream
+
+| Chuc nang | Duong chay benchmark | Ghi chu |
+|---|---|---|
+| Frozen/linear probe | `train_transfer.py --transfer_mode frozen` | Encoder va BatchNorm frozen; chi train head |
+| Partial fine-tuning | `train_transfer.py --transfer_mode partial` | Head + block cuoi va `norm5` mac dinh; `--unfreeze_last_n` de doi |
+| Full fine-tuning | `train_transfer.py --transfer_mode full` | Load encoder MoCo roi mo toan bo DenseNet + head |
+| Metric/artifact | `common.runner` | Dung AUC, QWK, confusion matrix, per-class CSV, predictions va curves |
+| Resume | `last.pt` cua common runner | Khoi phuc model, optimizer, scheduler, history va process/DataLoader RNG best effort |
+
+`densenet_MoCo/train.py --stage downstream` van duoc giu nguyen cho tuong thich
+legacy frozen-head. No khong phai duong chay chinh cho ket qua benchmark vi no
+khong tao day du bo metric/artifact cua common runner. Khong tron artifact cua
+legacy downstream voi artifact cua transfer runner.
+
+Resume khong duoc goi la bit-exact: process RNG va DataLoader generator duoc
+luu, nhung RNG noi bo cua worker va mot so backend GPU van co the khac sau restart.
+Neu resume, giu nguyen output directory, command, data/model hashes, seed, batch,
+pipeline va epoch horizon; khong dung resume de doi protocol giua chung.
+
+### 15.3. R1 dependency and path preflight
+
+`data_pipeline=ijepa_r1` duoc dung cho control DenseNet scratch va MoCo SSL
+chinh sau control. R1 khong can TorchIO; code da lazy-import TorchIO chi cho
+`legacy_torchio`. Preflight van phai kiem tra CSV, split, toan bo duong dan MRI,
+Python environment va checkpoint truoc khi mo run.
+
+Thu tu khoa hoc da khoa:
+
+1. Chay DenseNet121 scratch voi `ijepa_r1`, seeds `42/43/44`, output root moi.
+2. Chon batch MoCo bang smoke tren server 20GB.
+3. Chay MoCo SSL chi tren train split voi `ijepa_r1` va epoch da khai bao truoc.
+4. Tu cung SSL checkpoint da ghi hash, chay frozen, partial va full rieng biet.
+5. Chon checkpoint downstream bang validation Accuracy, sau do test mot lan;
+   khong chon SSL epoch bang test.
+
+Lenh control scratch phai duoc sua cac path theo server moi truoc khi chay:
+
+```bash
+for SEED in 42 43 44; do
+  bash code/baselines/densenet/scripts/train.sh \
+    /network-volume/evk/output/densenet_r1_scratch_seed${SEED} \
+    --data_pipeline ijepa_r1 --num_workers 8 --seed "$SEED" --amp
+done
+```
+
+Can check lai va thay `EVK_ROOT`, `EVK_PYTHON`, `EVK_TRAIN_CSV`/`EVK_CSV`,
+`EVK_VAL_CSV`, `EVK_TEST_CSV`, `EVK_DATA_ROOT`, pretrained paths va output root
+truoc khi chay. Neu path khong khop, dung lai de hoi/xac nhan; khong tu dong
+tao du lieu thay the, khong de loader nuot file thieu.
+
+Runner chung đã có `best_acc.pt`, `best_kappa.pt`, validation early stopping,
+resume qua `last.pt`, AUC, QWK, confusion matrix, per-class CSV, predictions và
+training curves. Code transfer mới không sửa hành vi của `densenet.train` hoặc
+`densenet_MoCo.train --stage downstream` cũ. Với CSV tách riêng, transfer có
+thể nhận thêm `--val_csv` và `--test_csv`; unified CSV vẫn là mặc định.

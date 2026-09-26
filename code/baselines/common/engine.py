@@ -34,8 +34,8 @@ def _amp_ctx(amp, device):
     return torch.autocast("cuda", dtype=torch.bfloat16) if use else nullcontext()
 
 from .metrics import compute_metrics, compute_comprehensive_metrics
-from .checkpoint import (TrainingState, save_checkpoint, load_checkpoint,
-                         resume_training)
+from .checkpoint import (TrainingState, capture_rng_state, save_checkpoint,
+                         load_checkpoint, resume_training)
 
 
 def _task_loss(criterion, logits, labels):
@@ -229,7 +229,7 @@ def train(model, train_loader, val_loader, criterion, optimizer, scheduler,
 
     if getattr(cfg, "resume", False) and os.path.isfile(last_path):
         model, optimizer, scheduler, start_epoch, st = resume_training(
-            model, optimizer, scheduler, last_path, device)
+            model, optimizer, scheduler, last_path, device, loader=train_loader)
         if isinstance(st, dict):
             for k, v in st.items():
                 setattr(state, k, v)
@@ -300,7 +300,8 @@ def train(model, train_loader, val_loader, criterion, optimizer, scheduler,
 
         # last.pt luôn cập nhật (đủ để resume)
         save_checkpoint(model, optimizer, scheduler, epoch, tr_loss, va_loss,
-                        tr_m, va_m, last_path, state=state)
+                        tr_m, va_m, last_path, state=state,
+                        rng_state=capture_rng_state(train_loader))
 
         stop_after = int(getattr(cfg, "stop_after_epoch", 0) or 0)
         if stop_after > 0 and epoch + 1 >= stop_after:

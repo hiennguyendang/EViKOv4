@@ -33,7 +33,7 @@ _SPLIT_ALIASES = {
 }
 
 
-def build_two_view_transforms() -> tuple[Transform, Transform]:
+def build_two_view_transforms(data_pipeline: str = "legacy_torchio") -> tuple[Transform, Transform]:
     """Build independent query/key transforms using the baseline policy.
 
     Calling ``build_transforms`` twice gives the two branches separate
@@ -41,8 +41,14 @@ def build_two_view_transforms() -> tuple[Transform, Transform]:
     Randomized operations are sampled independently on each call.
     """
 
-    query_transform, _ = build_legacy_transforms()
-    key_transform, _ = build_legacy_transforms()
+    if data_pipeline == "legacy_torchio":
+        build = build_legacy_transforms
+    elif data_pipeline == "ijepa_r1":
+        from ijepa.data import build_transforms as build
+    else:
+        raise ValueError(f"unknown data pipeline: {data_pipeline}")
+    query_transform, _ = build()
+    key_transform, _ = build()
     return query_transform, key_transform
 
 
@@ -202,6 +208,7 @@ def build_ssl_dataloader(
     seed: int = 42,
     target_shape: Optional[Sequence[int]] = None,
     pin_memory: bool = True,
+    data_pipeline: str = "legacy_torchio",
 ) -> DataLoader:
     """Build the MoCo train loader from a separate train CSV."""
 
@@ -211,7 +218,7 @@ def build_ssl_dataloader(
         raise ValueError("num_workers cannot be negative")
 
     dataframe = load_train_dataframe(train_csv)
-    transform_q, transform_k = build_two_view_transforms()
+    transform_q, transform_k = build_two_view_transforms(data_pipeline)
     dataset = TwoViewMRIDataset(
         dataframe=dataframe,
         data_root=data_root,

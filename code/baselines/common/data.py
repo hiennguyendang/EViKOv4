@@ -15,7 +15,6 @@ import numpy as np
 import pandas as pd
 import torch
 from torch.utils.data import DataLoader, Dataset
-import torchio as tio
 import warnings
 
 warnings.filterwarnings("ignore", module="torchio")
@@ -79,6 +78,9 @@ class CustomDataset(Dataset):
 
 
 def build_transforms():
+    # Keep TorchIO lazy so R1 runs do not require the legacy dependency.
+    import torchio as tio
+
     spatial_augment = [
         tio.RandomAffine(scales=(0.9, 1.1), degrees=15, translation=5, p=0.5),
         tio.RandomFlip(axes=(0,), flip_probability=0.5),
@@ -108,10 +110,20 @@ def build_dataloaders(cfg):
         train_t, eval_t = build_transforms()
     else:
         raise ValueError(f"unknown data pipeline: {cfg.data_pipeline}")
-    df = pd.read_csv(cfg.csv_path)
-    train_df = df[df["subset"] == "train"].reset_index(drop=True)
-    val_df = df[df["subset"] == "val"].reset_index(drop=True)
-    test_df = df[df["subset"] == "test"].reset_index(drop=True)
+    def read_split(path, split, allow_all=False):
+        frame = pd.read_csv(path)
+        if "subset" in frame.columns:
+            values = frame["subset"].astype(str).str.strip().str.lower()
+            return frame[values == split].reset_index(drop=True)
+        if allow_all:
+            return frame.reset_index(drop=True)
+        raise ValueError(f"CSV {path} has no subset column for split {split}")
+
+    train_df = read_split(cfg.csv_path, "train", allow_all=True)
+    val_df = (read_split(cfg.val_csv, "val", allow_all=True)
+              if getattr(cfg, "val_csv", "") else read_split(cfg.csv_path, "val"))
+    test_df = (read_split(cfg.test_csv, "test", allow_all=True)
+               if getattr(cfg, "test_csv", "") else read_split(cfg.csv_path, "test"))
 
     train_ds = CustomDataset(train_df, cfg.data_root, train_t, cfg.mode)
     val_ds = CustomDataset(val_df, cfg.data_root, eval_t, cfg.mode)

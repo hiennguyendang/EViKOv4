@@ -93,7 +93,7 @@ one opaque MoCo wrapper state dictionary:
 
     "moco_config": {...},
     "model_config": {...},
-    "rng_state": {...},
+    "rng_state": {...},             # includes the DataLoader generator
     "config": {...},
     "provenance": {...}
 }
@@ -196,6 +196,11 @@ The existing supervised memory helper is insufficient for MoCo because it:
 3. Uses the legacy autocast path and does not explicitly enforce the official
    BF16 protocol.
 
+The SSL CLI now saves `last.pt` after every epoch and supports `--resume`.
+Resume restores the query/key/projector states, queue, queue pointer, optimizer
+and captured Python/NumPy/Torch/CUDA/DataLoader-generator RNG state. Worker
+augmentation streams are not promised to be bit-identical after restart.
+
 The MoCo engine must reset peak statistics before the measured run and read both
 values after `torch.cuda.synchronize()`:
 
@@ -219,3 +224,25 @@ Before a GPU run, tests must verify:
 6. `encoder_q_only.pt` loads without projector, key encoder or queue.
 7. Metadata contains both allocated and reserved peak memory fields.
 8. A mismatched queue size or model configuration is rejected clearly.
+
+## 8. Downstream transfer contract
+
+`train_transfer.py` is the benchmark path for the SSL-initialized encoder. It
+reuses `common.runner` so frozen linear probing, partial fine-tuning and full
+fine-tuning share the existing validation/checkpoint/metric contract:
+
+- `frozen`: only `Linear(1024, 5)` is trainable; encoder and BatchNorm stay eval.
+- `partial`: classifier plus the last `unfreeze_last_n` DenseNet blocks and
+  `norm5` are trainable; frozen BatchNorm layers stay eval.
+- `full`: the complete encoder and classifier are trainable.
+- every mode writes validation-selected `best_acc.pt` and `best_kappa.pt`,
+  standard test metrics/artifacts and `last.pt` for resume.
+
+The legacy `train.py --stage downstream` frozen-head path remains available and
+is not redirected, so old commands keep their behavior. It is not the primary
+path for final benchmark rows because it has the smaller legacy artifact set.
+
+The common runner now stores process RNG and the train DataLoader generator in
+`last.pt` and restores them on resume. Worker-local RNG state and backend GPU
+behavior remain best effort, so resume is reproducible-by-contract but not
+promised bitwise identical.
