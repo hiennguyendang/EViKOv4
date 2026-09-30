@@ -50,6 +50,7 @@ class RunConfig:
     weight_decay: float = 0.0             # 0 = Adam cũ; >0 = AdamW (chống overfit, gợi ý 0.05)
     pct_start: float = 0.2
     patience: int = 10
+    min_epochs_before_early_stop: int = 25
     seed: int = 42
     grad_clip: float = 1.0
     focal_gamma: float = 1.2

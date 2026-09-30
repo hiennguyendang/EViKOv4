@@ -53,6 +53,7 @@ class Config:
     max_lr: float = 3e-4
     pct_start: float = 0.2
     patience: int = 10
+    min_epochs_before_early_stop: int = 25
     grad_clip: float = 1.0
     weight_decay: float = 0.0
     focal_gamma: float = 1.2
@@ -109,6 +110,12 @@ def add_common_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument("--max_lr", type=float, default=d.max_lr)
     parser.add_argument("--pct_start", type=float, default=d.pct_start)
     parser.add_argument("--patience", type=int, default=d.patience)
+    parser.add_argument(
+        "--min_epochs_before_early_stop",
+        type=int,
+        default=d.min_epochs_before_early_stop,
+        help="do not early-stop before this one-based epoch, even if patience is exhausted",
+    )
     parser.add_argument("--grad_clip", type=float, default=d.grad_clip)
     parser.add_argument("--weight_decay", type=float, default=d.weight_decay)
     parser.add_argument("--focal_gamma", type=float, default=d.focal_gamma)
@@ -145,6 +152,9 @@ def config_from_args(args, **model_kwargs) -> Config:
         train_bs=args.train_bs, eval_bs=args.eval_bs,
         num_workers=args.num_workers, lr=args.lr, max_lr=args.max_lr,
         pct_start=args.pct_start, patience=args.patience, grad_clip=args.grad_clip,
+        min_epochs_before_early_stop=getattr(
+            args, "min_epochs_before_early_stop", Config().min_epochs_before_early_stop
+        ),
         weight_decay=args.weight_decay, focal_gamma=args.focal_gamma, seed=args.seed,
         loss_type=getattr(args, "loss_type", "focal"),
         ordinal_weight=getattr(args, "ordinal_weight", 1.0),

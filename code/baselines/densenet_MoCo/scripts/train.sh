@@ -30,6 +30,8 @@ exec "$PY" -m densenet_MoCo.train \
   --eval_bs 4 \
   --num_workers 8 \
   --seed 42 \
+  --patience 10 \
+  --min_epochs_before_early_stop 25 \
   --amp \
   "${EXTRA[@]}" \
   "$@"

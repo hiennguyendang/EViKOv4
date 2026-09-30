@@ -21,6 +21,7 @@ exec "$PY" -m densenet_MoCo.train_transfer \
   --csv_path "$CSV" \
   --data_root "$DATA_ROOT" \
   --epochs 30 --train_bs 8 --eval_bs 4 --num_workers 8 --seed 42 --amp \
+  --patience 10 --min_epochs_before_early_stop 25 \
   --early_stop_metric accuracy \
   "${EXTRA[@]}" \
   "$@"

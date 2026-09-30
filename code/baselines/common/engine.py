@@ -36,6 +36,7 @@ def _amp_ctx(amp, device):
 from .metrics import compute_metrics, compute_comprehensive_metrics
 from .checkpoint import (TrainingState, capture_rng_state, save_checkpoint,
                          load_checkpoint, resume_training)
+from .early_stopping import should_early_stop
 
 
 def _task_loss(criterion, logits, labels):
@@ -95,6 +96,7 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
     component_sums = {
         "task": 0.0, "ml_patch_raw": 0.0, "ml_cls_raw": 0.0,
         "ml_patch_weighted": 0.0, "ml_cls_weighted": 0.0,
+        "viapt_kl_weighted": 0.0,
     }
     pbar = tqdm(loader, desc=f"Epoch {epoch + 1} [TRAIN]", leave=False)
     for i, (batch, y) in enumerate(pbar):
@@ -117,7 +119,12 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
                     "patch_raw": ml_loss, "cls_raw": ml_loss,
                     "patch_weighted": ml_loss, "cls_weighted": ml_loss,
                 }
-            loss = task_loss + ml_loss
+            viapt_kl = (
+                model.viapt_auxiliary_loss()
+                if hasattr(model, "viapt_auxiliary_loss")
+                else task_loss.new_zeros(())
+            )
+        loss = task_loss + ml_loss + viapt_kl
         if hasattr(model, "accumulate_semantic_stats"):
             model.accumulate_semantic_stats(y)
         if not torch.isfinite(loss):
@@ -142,7 +149,7 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
                 ml_to_adapter = _source_grad_norm(ml_loss, adapter_params)
             for parameter in prompt_params:
                 parameter.grad = None
-            ml_loss.backward()
+            (ml_loss + viapt_kl).backward()
             if i == 0:
                 ml_to_prompt = _parameter_grad_norm(prompt_params)
         else:
@@ -165,14 +172,19 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
         component_sums["ml_cls_raw"] += float(ml_components["cls_raw"].detach()) * batch.size(0)
         component_sums["ml_patch_weighted"] += float(ml_components["patch_weighted"].detach()) * batch.size(0)
         component_sums["ml_cls_weighted"] += float(ml_components["cls_weighted"].detach()) * batch.size(0)
+        component_sums["viapt_kl_weighted"] += float(viapt_kl.detach()) * batch.size(0)
         if i == 0:
+            batch_prefix = (
+                "DA-VPT batch0" if getattr(model, "use_prompt_ml", False)
+                else "train batch0"
+            )
             logging.info(
-                "DA-VPT batch0 E%d | task=%.6f patch_raw=%.6f cls_raw=%.6f "
+                "%s E%d | task=%.6f patch_raw=%.6f cls_raw=%.6f viapt_kl=%.6f "
                 "patch_weighted=%.6f cls_weighted=%.6f total=%.6f | "
                 "grad task->prompt=%.6e ML->prompt=%.6e ML->adapter=%.6e route_task=%s",
-                epoch + 1, float(task_loss.detach()),
+                batch_prefix, epoch + 1, float(task_loss.detach()),
                 float(ml_components["patch_raw"].detach()),
-                float(ml_components["cls_raw"].detach()),
+                float(ml_components["cls_raw"].detach()), float(viapt_kl.detach()),
                 float(ml_components["patch_weighted"].detach()),
                 float(ml_components["cls_weighted"].detach()), float(loss.detach()),
                 task_to_prompt, ml_to_prompt, ml_to_adapter, route_task_to_prompt,
@@ -186,9 +198,14 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
     if hasattr(model, "refresh_prompt_mapping"):
         model.refresh_prompt_mapping()
     epoch_loss = running / len(loader.dataset)
+    components_prefix = (
+        "DA-VPT epoch components"
+        if getattr(model, "use_prompt_ml", False)
+        else "train epoch components"
+    )
     logging.info(
-        "DA-VPT epoch components E%d | %s",
-        epoch + 1,
+        "%s E%d | %s",
+        components_prefix, epoch + 1,
         " ".join(
             f"{key}={value / len(loader.dataset):.6f}"
             for key, value in component_sums.items()
@@ -234,12 +251,16 @@ def train(model, train_loader, val_loader, criterion, optimizer, scheduler,
             for k, v in st.items():
                 setattr(state, k, v)
 
+    min_epochs = getattr(cfg, "min_epochs_before_early_stop", 25)
     logging.info(f"START TRAIN | epochs={cfg.epochs} patience={cfg.patience} "
+                 f"min_epochs_before_early_stop={min_epochs} "
                  f"metric={key} out={cfg.out_dir}")
 
     for epoch in range(start_epoch, cfg.epochs):
         t0 = time.time()
         amp = getattr(cfg, "amp", False)
+        if hasattr(model, "set_viapt_epoch"):
+            model.set_viapt_epoch(epoch + 1)
         if hasattr(model, "set_dense_scalar_schedule"):
             schedule = model.set_dense_scalar_schedule(epoch, cfg.epochs)
             if schedule is not None:
@@ -310,8 +331,16 @@ def train(model, train_loader, val_loader, criterion, optimizer, scheduler,
             )
             break
 
-        if state.epoch_since_improvement >= cfg.patience:
-            logging.info(f"  early stop @E{epoch + 1} (best {key})")
+        if should_early_stop(
+            current_epoch=epoch + 1,
+            stale_epochs=state.epoch_since_improvement,
+            patience=cfg.patience,
+            min_epochs_before_early_stop=min_epochs,
+        ):
+            logging.info(
+                f"  early stop @E{epoch + 1} (best {key}; "
+                f"stale={state.epoch_since_improvement}, patience={cfg.patience})"
+            )
             break
         logging.info(f"  epoch time {time.time() - t0:.1f}s")
 
@@ -362,6 +391,8 @@ def measure_peak_gpu_memory_one_epoch(model, dataloader, optimizer, loss_fn,
                 loss = _task_loss(loss_fn, logits, targets)
                 if getattr(model, "use_prompt_ml", False):
                     loss = loss + model.ml_loss(targets)
+                if hasattr(model, "viapt_auxiliary_loss"):
+                    loss = loss + model.viapt_auxiliary_loss()
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
@@ -370,6 +401,8 @@ def measure_peak_gpu_memory_one_epoch(model, dataloader, optimizer, loss_fn,
             loss = _task_loss(loss_fn, logits, targets)
             if getattr(model, "use_prompt_ml", False):
                 loss = loss + model.ml_loss(targets)
+            if hasattr(model, "viapt_auxiliary_loss"):
+                loss = loss + model.viapt_auxiliary_loss()
             loss.backward()
             optimizer.step()
     mb = torch.cuda.max_memory_allocated() / (1024 ** 2)

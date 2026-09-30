@@ -11,6 +11,7 @@ import shutil
 from contextlib import nullcontext
 import numpy as np
 import torch
+from baselines.common.early_stopping import should_early_stop
 from tqdm import tqdm
 
 
@@ -353,9 +354,17 @@ def train(model, train_loader, val_loader, run_cfg, device):
             print(f"  ⏹ protocol checkpoint stop tại E{epoch+1}; "
                   f"OneCycle horizon vẫn là {run_cfg.epochs} epoch")
             break
-        if since >= run_cfg.patience:
+        if should_early_stop(
+            current_epoch=epoch + 1,
+            stale_epochs=since,
+            patience=run_cfg.patience,
+            min_epochs_before_early_stop=run_cfg.min_epochs_before_early_stop,
+        ):
             bk = best_acc if key == "accuracy" else best_kappa
-            print(f"  🛑 early stop tại epoch {epoch+1} (best {key}={bk:.4f})")
+            print(
+                f"  🛑 early stop tại epoch {epoch+1} (best {key}={bk:.4f}; "
+                f"stale={since}, patience={run_cfg.patience})"
+            )
             break
     return best_path
 

@@ -33,10 +33,10 @@ CSV="${EVK_CSV:-/network-volume/data/unified_xray_mri_label.csv}"
 DATA="${EVK_DATA_ROOT:-/network-volume/data/SAG_3D_DESS_v2_full/MRI_Numpy/}"
 DINO="${EVK_DINO:-/network-volume/pretrained/3dino_vit_weights.pth}"
 CHECK_RUN="${EVK_CHECK_RUN:-W2-C5-FULL}"
-EXPECTED_CPU_MAX="${EVK_EXPECTED_CPU_MAX:-800000 100000}"
+EXPECTED_CPU_MAX="${EVK_EXPECTED_CPU_MAX:-400000 100000}"
 EXPECTED_CSV_SHA256="${EVK_EXPECTED_CSV_SHA256:-b7ee25a9e3535ec407d04302427abfb8535dd2ef7e8630c7f0c6e5a8310e557a}"
 EXPECTED_DINO_SHA256="${EVK_EXPECTED_DINO_SHA256:-b68dde2e435648bdf72edae70f970b07e4a903a8122c5be9e360bdb076cf695c}"
-EXPECTED_SOURCE_AGGREGATE="${EVK_EXPECTED_SOURCE_AGGREGATE:-bf57048c91fe0956d57142d6103e39116b7d2204ec44414c99f5b2099b6e7c14}"
+EXPECTED_SOURCE_AGGREGATE="${EVK_EXPECTED_SOURCE_AGGREGATE:-a489e915b5399909becfd3ac2f0831faffe87c20cb41d292978c5c0ed72e4fca}"
 EXPECTED_SOURCE_FILE="${EVK_EXPECTED_SOURCE_SHA256_FILE:-}"
 ALLOW_CPU_MISMATCH="${EVK_ALLOW_CPU_QUOTA_MISMATCH:-0}"
 ALLOW_NO_PROTOCOL_SITE="${EVK_ALLOW_NO_PROTOCOL_SITE:-0}"
@@ -165,6 +165,7 @@ PROCESS_SNAPSHOT="$REPORT_DIR/processes.txt"
 ps -eo pid=,ppid=,stat=,args= > "$PROCESS_SNAPSHOT" 2>&1 || true
 STALE_PROCESSES="$(awk -v self="$$" '
   $1 == self || $0 ~ /check_20gb_startup\.sh/ || $0 ~ /(^|[[:space:]])tee([[:space:]]|$)/ { next }
+  $0 ~ /watch_migration_live_results\.sh/ { next }
   {
     has_runtime = $0 ~ /python|python3|torchrun|accelerate|run_final|run_phase|run_davpt|watch|supervise|transition|master/
     has_training = $0 ~ /train|eviko_conv|densetransformer|densenet|run_|watch|master|torchrun|accelerate/
@@ -352,7 +353,7 @@ if (( RUN_VIAPT_PREFLIGHT )); then
     --csv_path "$CSV" --data_root "$DATA" --out_dir "$VIAPT_OUT"
     --head softmax --loss focal --epochs 30 --stop_after_epoch 1
     --train_bs 8 --eval_bs 4 --grad_accum 1 --num_workers 4 --lr 1e-4 --max_lr 3e-4
-    --pct_start .2 --patience 10 --grad_clip 1 --weight_decay 0
+    --pct_start .2 --patience 10 --min_epochs_before_early_stop 25 --grad_clip 1 --weight_decay 0
     --focal_gamma 1.2 --seed 42 --early_stop_metric accuracy --amp
     --dense_mode full --dense_mix weighted_sum --dp 16
     --use_vpt --vpt_len 5 --vpt_ctx densebus --vpt_pool attn

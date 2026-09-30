@@ -4,12 +4,58 @@ from __future__ import annotations
 
 import hashlib
 import json
+import random
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import torch
 
 from .model import FrozenDenseNetHead, MoCoV2
+
+
+def capture_rng_state(loader=None) -> dict[str, Any]:
+    """Capture process and DataLoader-generator RNG state for resume."""
+
+    state: dict[str, Any] = {
+        "python": random.getstate(),
+        "numpy": np.random.get_state(),
+        "torch": torch.get_rng_state(),
+        "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+    }
+    generator = getattr(loader, "generator", None)
+    if generator is not None:
+        state["loader_generator"] = generator.get_state()
+    return state
+
+
+def restore_rng_state(state: dict[str, Any] | None, loader=None) -> None:
+    """Restore RNG streams captured by :func:`capture_rng_state`."""
+
+    if not state:
+        return
+    if state.get("python") is not None:
+        random.setstate(state["python"])
+    if state.get("numpy") is not None:
+        np.random.set_state(state["numpy"])
+    if state.get("torch") is not None:
+        torch_state = state["torch"]
+        if isinstance(torch_state, torch.Tensor):
+            torch_state = torch_state.detach().to(device="cpu", dtype=torch.uint8).contiguous()
+        torch.set_rng_state(torch_state)
+    if state.get("cuda") is not None and torch.cuda.is_available():
+        cuda_states = [
+            value.detach().to(device="cpu", dtype=torch.uint8).contiguous()
+            if isinstance(value, torch.Tensor) else value
+            for value in state["cuda"]
+        ]
+        torch.cuda.set_rng_state_all(cuda_states)
+    generator = getattr(loader, "generator", None)
+    if generator is not None and state.get("loader_generator") is not None:
+        loader_state = state["loader_generator"]
+        if isinstance(loader_state, torch.Tensor):
+            loader_state = loader_state.detach().to(device="cpu", dtype=torch.uint8).contiguous()
+        generator.set_state(loader_state)
 
 
 def sha256_file(path: str | Path, chunk_size: int = 1024 * 1024) -> str:

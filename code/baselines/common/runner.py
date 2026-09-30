@@ -195,6 +195,208 @@ def _initialize_semantic_mapping(model, loader, device, amp, cfg):
     )
 
 
+@torch.no_grad()
+def _fit_generator_train_only_pca(model, loader, device, amp, cfg):
+    """Fit the image-prompt PCA using only the model's training dataset."""
+    pca = getattr(model, "generator_pca", None)
+    collect = getattr(model, "collect_first_layer_prompt_output", None)
+    if pca is None or collect is None or bool(pca.fitted):
+        return
+
+    max_samples = int(cfg.model_kwargs.get("generator_pca_max_samples", 2048))
+    if max_samples <= int(pca.components):
+        raise ValueError("generator PCA sample cap must exceed its component count")
+    rng = {
+        "torch": torch.get_rng_state(),
+        "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+        "numpy": np.random.get_state(),
+        "random": random.getstate(),
+    }
+    was_training = model.training
+    try:
+        fit_loader = torch.utils.data.DataLoader(
+            loader.dataset,
+            batch_size=loader.batch_size,
+            shuffle=False,
+            num_workers=0,
+            pin_memory=False,
+            collate_fn=loader.collate_fn,
+            drop_last=False,
+        )
+        model.eval()
+        states = []
+        seen = 0
+        for batch, _ in fit_loader:
+            ctx = (torch.autocast("cuda", dtype=torch.bfloat16)
+                   if bool(amp) and str(device) == "cuda" else nullcontext())
+            with ctx:
+                state = collect(batch.to(device))
+            expected = (int(model.num_prompts), int(model.dim))
+            if state.ndim != 3 or tuple(state.shape[1:]) != expected:
+                raise RuntimeError(
+                    f"generator PCA collector returned {tuple(state.shape)}, "
+                    f"expected [B,{expected[0]},{expected[1]}]"
+                )
+            states.append(state.detach().float().cpu())
+            seen += state.shape[0] * state.shape[1]
+            if seen >= max_samples:
+                break
+
+        if not states:
+            raise RuntimeError("generator PCA found no samples in the training split")
+        flat = torch.cat(states, dim=0).reshape(-1, int(model.dim))[:max_samples]
+        if flat.shape[0] <= int(pca.components):
+            raise RuntimeError(
+                f"generator PCA needs >{pca.components} train prompt vectors; "
+                f"found {flat.shape[0]}"
+            )
+        pca.fit(flat)
+        if not bool(pca.fitted) or not torch.isfinite(pca.basis).all():
+            raise RuntimeError("generator PCA fit produced invalid state")
+
+        artifact = os.path.join(cfg.out_dir, "generator_pca_state.pt")
+        tmp = f"{artifact}.tmp.{os.getpid()}"
+        torch.save({k: v.detach().cpu() for k, v in pca.state_dict().items()}, tmp)
+        os.replace(tmp, artifact)
+        with open(artifact, "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        info = {
+            "source": "train_only_layer0_post_mhsa_prompt_output",
+            "split": "train",
+            "samples": int(flat.shape[0]),
+            "dim": int(model.dim),
+            "prompt_count": int(model.num_prompts),
+            "components": int(pca.components),
+            "rank": int(getattr(model, "generator_rank", 0)),
+            "paired_conditioning": "B_m_to_I_m_lite_gru_no_replace",
+            "seed_initialization": "five_trunc_normal_learnable_queries",
+            "max_samples": max_samples,
+            "artifact": os.path.basename(artifact),
+            "artifact_sha256": digest,
+            "explained_variance": [
+                float(value) for value in pca.explained_variance.detach().cpu()
+            ],
+        }
+        model.generator_pca_info = info
+        with open(os.path.join(cfg.out_dir, "generator_pca.json"), "w") as handle:
+            json.dump(info, handle, indent=2)
+            handle.write("\n")
+        logging.info(
+            "Generator train-only PCA fitted: samples=%d m=%d artifact=%s",
+            flat.shape[0], pca.components, artifact,
+        )
+        print(f"[Generator PCA] train-only samples={flat.shape[0]} m={pca.components}")
+    finally:
+        model.train(was_training)
+        torch.set_rng_state(rng["torch"])
+        if rng["cuda"] is not None:
+            torch.cuda.set_rng_state_all(rng["cuda"])
+        np.random.set_state(rng["numpy"])
+        random.setstate(rng["random"])
+
+
+@torch.no_grad()
+def _fit_viapt_train_only_pca(model, loader, device, amp, cfg):
+    """Fit ViaPT C3 PCA on a deterministic, train-only view of layer-0 prompts."""
+    controller = getattr(model, "viapt_controller", None)
+    collect = getattr(model, "collect_first_layer_prompt_output", None)
+    if controller is None or not controller.needs_pca or controller.pca_ready:
+        return
+    if collect is None:
+        raise RuntimeError("ViaPT model must provide collect_first_layer_prompt_output")
+
+    pca = controller.pca
+    max_samples = int(cfg.model_kwargs.get("viapt_pca_max_samples", 2048))
+    if max_samples <= int(pca.components):
+        raise ValueError("ViaPT PCA sample cap must exceed its component count")
+    rng = {
+        "torch": torch.get_rng_state(),
+        "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+        "numpy": np.random.get_state(),
+        "random": random.getstate(),
+    }
+    was_training = model.training
+    try:
+        fit_loader = torch.utils.data.DataLoader(
+            loader.dataset,
+            batch_size=loader.batch_size,
+            shuffle=False,
+            num_workers=0,
+            pin_memory=False,
+            collate_fn=loader.collate_fn,
+            drop_last=False,
+        )
+        model.eval()
+        states = []
+        seen = 0
+        for batch, _ in fit_loader:
+            ctx = (torch.autocast("cuda", dtype=torch.bfloat16)
+                   if bool(amp) and str(device) == "cuda" else nullcontext())
+            with ctx:
+                state = collect(batch.to(device))
+            expected = (int(model.num_prompts), int(model.dim))
+            if state.ndim != 3 or tuple(state.shape[1:]) != expected:
+                raise RuntimeError(
+                    f"ViaPT PCA collector returned {tuple(state.shape)}, "
+                    f"expected [B,{expected[0]},{expected[1]}]"
+                )
+            states.append(state.detach().float().cpu())
+            seen += state.shape[0] * state.shape[1]
+            if seen >= max_samples:
+                break
+        if not states:
+            raise RuntimeError("ViaPT PCA found no train prompt states")
+        flat = torch.cat(states, dim=0).reshape(-1, int(model.dim))[:max_samples]
+        if flat.shape[0] <= int(pca.components):
+            raise RuntimeError(
+                f"ViaPT PCA needs >{pca.components} train prompt vectors; found {flat.shape[0]}"
+            )
+        pca.fit(flat)
+        if not bool(pca.fitted) or not torch.isfinite(pca.basis).all():
+            raise RuntimeError("ViaPT PCA fit produced invalid state")
+
+        artifact = os.path.join(cfg.out_dir, "viapt_pca_state.pt")
+        tmp = f"{artifact}.tmp.{os.getpid()}"
+        torch.save({k: v.detach().cpu() for k, v in pca.state_dict().items()}, tmp)
+        os.replace(tmp, artifact)
+        with open(artifact, "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        info = {
+            "mode": "c3",
+            "source": "train_only_layer0_post_mhsa_prompt_output",
+            "split": "train",
+            "samples": int(flat.shape[0]),
+            "dim": int(model.dim),
+            "prompt_count": int(model.num_prompts),
+            "instance_prompt_count": int(controller.instance_prompt_len),
+            "static_domain_prompt_count": int(controller.domain_prompt_len),
+            "components": int(pca.components),
+            "max_samples": max_samples,
+            "sample_mode": controller.sample_mode,
+            "artifact": os.path.basename(artifact),
+            "artifact_sha256": digest,
+            "explained_variance": [
+                float(value) for value in pca.explained_variance.detach().cpu()
+            ],
+        }
+        model.viapt_pca_info = info
+        with open(os.path.join(cfg.out_dir, "viapt_pca.json"), "w") as handle:
+            json.dump(info, handle, indent=2)
+            handle.write("\n")
+        logging.info(
+            "ViaPT train-only PCA fitted: samples=%d m=%d artifact=%s",
+            flat.shape[0], pca.components, artifact,
+        )
+        print(f"[ViaPT PCA] train-only samples={flat.shape[0]} m={pca.components}")
+    finally:
+        model.train(was_training)
+        torch.set_rng_state(rng["torch"])
+        if rng["cuda"] is not None:
+            torch.cuda.set_rng_state_all(rng["cuda"])
+        np.random.set_state(rng["numpy"])
+        random.setstate(rng["random"])
+
+
 def _setup_logging(out_dir):
     os.makedirs(out_dir, exist_ok=True)
     logging.basicConfig(
@@ -275,6 +477,8 @@ def run(build_model, cfg, model_name, measure_mem=False):
         criterion = CornLoss(cfg.num_classes)
     else:
         criterion = FocalLoss(gamma=cfg.focal_gamma)
+    _fit_viapt_train_only_pca(model, train_loader, device, cfg.amp, cfg)
+    _fit_generator_train_only_pca(model, train_loader, device, cfg.amp, cfg)
     _initialize_semantic_mapping(model, train_loader, device, cfg.amp, cfg)
     optimizer, scheduler = build_optimizer_scheduler(model, cfg, len(train_loader))
 
@@ -350,6 +554,10 @@ def run(build_model, cfg, model_name, measure_mem=False):
             "test_accuracy": results["accuracy"], "test_kappa": results["kappa"],
             "config": {k: v for k, v in vars(cfg).items() if k != "model_kwargs"},
             "model_kwargs": cfg.model_kwargs, "peak_vram": peak}
+    if hasattr(model, "generator_pca_info"):
+        meta["generator_pca"] = dict(model.generator_pca_info)
+    if hasattr(model, "viapt_pca_info"):
+        meta["viapt_pca"] = dict(model.viapt_pca_info)
     if hasattr(model, "ssl_checkpoint"):
         meta["initialization_checkpoint"] = {
             "path": model.ssl_checkpoint,

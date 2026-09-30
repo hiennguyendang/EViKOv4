@@ -16,8 +16,10 @@ import numpy as np
 import torch
 
 from densenet_MoCo.src.checkpoint import (
+    capture_rng_state,
     load_checkpoint,
     load_encoder_q_only,
+    restore_rng_state,
     save_checkpoint,
     save_encoder_q_only,
     sha256_file,
@@ -33,6 +35,7 @@ from densenet_MoCo.src.engine import (
 from densenet_MoCo.src.memory import PeakMemoryTracker
 from densenet_MoCo.src.model import FrozenDenseNetHead, MoCoV2
 from densenet_MoCo.src.preflight import run_preflight
+from baselines.common.early_stopping import should_early_stop
 
 
 def parse_args() -> argparse.Namespace:
@@ -59,6 +62,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--max_steps", type=int, default=None)
     parser.add_argument("--patience", type=int, default=10)
+    parser.add_argument("--min_epochs_before_early_stop", type=int, default=25,
+                        help="do not early-stop before this one-based epoch")
     parser.add_argument("--early_stop_metric", choices=("accuracy", "val_loss"), default="accuracy")
     parser.add_argument("--queue_size", type=int, default=4096)
     parser.add_argument("--projection_dim", type=int, default=128)
@@ -156,35 +161,6 @@ def _memory_dict(tracker: PeakMemoryTracker | None) -> dict:
     return tracker.stop().as_dict()
 
 
-def _capture_rng_state(loader) -> dict:
-    state = {
-        "python": random.getstate(),
-        "numpy": np.random.get_state(),
-        "torch": torch.get_rng_state(),
-        "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
-    }
-    generator = getattr(loader, "generator", None)
-    if generator is not None:
-        state["loader_generator"] = generator.get_state()
-    return state
-
-
-def _restore_rng_state(state: dict | None, loader) -> None:
-    if not state:
-        return
-    if state.get("python") is not None:
-        random.setstate(state["python"])
-    if state.get("numpy") is not None:
-        np.random.set_state(state["numpy"])
-    if state.get("torch") is not None:
-        torch.set_rng_state(state["torch"])
-    if state.get("cuda") is not None and torch.cuda.is_available():
-        torch.cuda.set_rng_state_all(state["cuda"])
-    generator = getattr(loader, "generator", None)
-    if generator is not None and state.get("loader_generator") is not None:
-        generator.set_state(state["loader_generator"])
-
-
 def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> None:
     output_dir = Path(args.out_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -223,7 +199,7 @@ def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> 
         )
         start_epoch = int(payload["epoch"]) + 1
         step_count = int(payload.get("global_step", 0))
-        _restore_rng_state(payload.get("rng_state"), loader)
+        restore_rng_state(payload.get("rng_state"), loader)
         if start_epoch >= args.epochs:
             raise ValueError(
                 f"resume checkpoint is already at epoch {start_epoch}; "
@@ -269,7 +245,7 @@ def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> 
                 last_path, model, optimizer, epoch, step_count, config={
                     **_config_dict(args, device, amp_enabled),
                     "data_contract": "two independent views from one MRI",
-                }, rng_state=_capture_rng_state(loader)
+                }, rng_state=capture_rng_state(loader)
             )
             if args.max_steps is not None and step_count >= args.max_steps:
                 break
@@ -279,11 +255,11 @@ def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> 
     config["data_contract"] = "two independent views from one MRI"
     save_checkpoint(
         last_path, model, optimizer, epoch, step_count, config,
-        rng_state=_capture_rng_state(loader)
+        rng_state=capture_rng_state(loader)
     )
     save_checkpoint(
         final_path, model, optimizer, epoch, step_count, config,
-        rng_state=_capture_rng_state(loader)
+        rng_state=capture_rng_state(loader)
     )
     encoder_path = output_dir / "encoder_q_only.pt"
     save_encoder_q_only(encoder_path, model, final_path)
@@ -392,7 +368,13 @@ def run_downstream(args: argparse.Namespace, device: torch.device, preflight: di
                     "ssl_checkpoint": str(args.ssl_checkpoint),
                     "val_metrics": record,
                 }, best_path)
-            if epoch - best_epoch >= args.patience:
+            stale_epochs = epoch - best_epoch
+            if should_early_stop(
+                current_epoch=epoch + 1,
+                stale_epochs=stale_epochs,
+                patience=args.patience,
+                min_epochs_before_early_stop=args.min_epochs_before_early_stop,
+            ):
                 break
 
     if best_path.is_file():

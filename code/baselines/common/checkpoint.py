@@ -111,6 +111,9 @@ def save_checkpoint(model, optimizer, scheduler, epoch, train_loss, val_loss,
         ckpt["state"] = state.__dict__ if hasattr(state, "__dict__") else state
     if additional_info is not None:
         ckpt["additional_info"] = additional_info
+    extra_state = getattr(model, "checkpoint_extra_state", None)
+    if callable(extra_state):
+        ckpt["model_extra_state"] = extra_state()
     atomic_save(ckpt, save_path)
     return save_path
 
@@ -136,6 +139,13 @@ def load_checkpoint(model, checkpoint_path, device=torch.device("cpu"),
                 "Invalid trainable-only checkpoint: "
                 f"missing trainable={absent_trainable[:8]} unexpected={unexpected[:8]}"
             )
+    extra_loader = getattr(model, "load_checkpoint_extra_state", None)
+    extra = ckpt.get("model_extra_state")
+    if callable(extra_loader):
+        if extra is None and bool(getattr(model, "requires_checkpoint_extra_state", False)):
+            raise RuntimeError("checkpoint is missing model-specific extra state")
+        if extra is not None:
+            extra_loader(extra)
     if verbose:
         logging.info(f"Loaded checkpoint epoch {ckpt.get('epoch', '?')} "
                      f"({len(sd)} tensors, partial={partial_model_state}, "

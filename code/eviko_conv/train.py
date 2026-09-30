@@ -128,6 +128,10 @@ def main():
     ap.add_argument("--num_workers", type=int, default=4)
     ap.add_argument("--pct_start", type=float, default=None)
     ap.add_argument("--patience", type=int, default=None)
+    ap.add_argument(
+        "--min_epochs_before_early_stop", type=int, default=None,
+        help="do not early-stop before this one-based epoch, even if patience is exhausted",
+    )
     ap.add_argument("--grad_clip", type=float, default=None)
     ap.add_argument("--focal_gamma", type=float, default=None)
     ap.add_argument("--lr", type=float, default=None)
@@ -175,6 +179,8 @@ def main():
     run_cfg.amp = args.amp
     if args.pct_start is not None: run_cfg.pct_start = args.pct_start
     if args.patience is not None: run_cfg.patience = args.patience
+    if args.min_epochs_before_early_stop is not None:
+        run_cfg.min_epochs_before_early_stop = args.min_epochs_before_early_stop
     if args.grad_clip is not None: run_cfg.grad_clip = args.grad_clip
     if args.focal_gamma is not None: run_cfg.focal_gamma = args.focal_gamma
     run_cfg.viapt_mode = args.viapt_mode
@@ -269,6 +275,7 @@ def main():
         "train_bs": run_cfg.train_bs, "grad_accum": run_cfg.grad_accum,
         "eval_bs": run_cfg.eval_bs, "lr": run_cfg.lr, "max_lr": run_cfg.max_lr,
         "pct_start": run_cfg.pct_start, "patience": run_cfg.patience,
+        "min_epochs_before_early_stop": run_cfg.min_epochs_before_early_stop,
         "grad_clip": run_cfg.grad_clip, "focal_gamma": run_cfg.focal_gamma,
         "epochs": run_cfg.epochs, "stop_after_epoch": run_cfg.stop_after_epoch,
         "effective_bs": run_cfg.train_bs * run_cfg.grad_accum,

@@ -14,7 +14,7 @@ Các số VRAM ở §2 được đo trên slice 2g.20gb trước đây. Môi tr�
 | precision | **bfloat16 (AMP)** cho TẤT CẢ | đồng nhất baseline và v4 |
 | num_workers (train) | **8** | val/test = 4 |
 | seed | **42** | |
-| epochs / patience | 30 / 10 | |
+| epochs / patience | 30 / 10 | early stop chỉ được phép từ epoch 25 trở đi |
 | optimizer | Adam lr=1e-4 | AdamW nếu weight_decay>0 |
 | scheduler | OneCycleLR max_lr=3e-4, pct_start=0.2, div=10, final_div=1000, cos | step theo **optimizer-step** |
 | loss | Focal(gamma=1.2) | |
@@ -31,6 +31,13 @@ Các số VRAM ở §2 được đo trên slice 2g.20gb trước đây. Môi tr�
 | **EViKO v4 / 3dino (LayerNorm)** | **8** | **1** | **có** | 8.03 GB |
 
 **Không còn grad accumulation ở bất kỳ đâu.** Mọi model đều thấy batch thật 8 mẫu.
+
+Quy tắc early stop dùng số epoch bắt đầu từ 1: chỉ dừng khi đồng thời
+`completed_epoch >= 25` và `epochs_since_best >= patience` (mặc định
+`patience=10`). Mỗi best mới theo validation metric đã chọn đặt bộ đếm stale về
+0. Vì vậy best ở E9 làm patience đủ tại E19 nhưng run vẫn phải qua E25 nếu
+không có best mới; best ở E22 reset patience và với horizon 30 thì run đi hết
+E30 (10 epoch stale tiếp theo chỉ đủ ở E32).
 
 Trước đây v4 phải chạy `4 × accum 2` vì 3dino OOM ở bs=8. Sau khi đổi Attention sang
 `F.scaled_dot_product_attention` (§2) thì bs=8 chỉ tốn 8.03 GB, nên accumulation trở nên

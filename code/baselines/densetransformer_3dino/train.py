@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(_HERE)))
 from common.config import add_common_args, config_from_args
 from common.runner import run
 from densetransformer_3dino.src.model import build_model
+from densetransformer_3dino.src.generator import build_generator_model
 
 
 def main():
@@ -59,6 +60,18 @@ def main():
     )
     parser.add_argument("--prompt_head_mode", choices=["cls", "mean", "concat"], default="cls",
                         help="Phase 1/2 concat uses Linear((M+1)D,5); mean is legacy-only")
+    parser.add_argument(
+        "--model_variant", choices=["adapter", "generator_litegru", "viapt_c3"], default="adapter",
+        help="select the standard adapter, no-adapter image-token generator, or ViaPT C3 model",
+    )
+    parser.add_argument("--generator_rank", type=int, default=128)
+    parser.add_argument("--generator_pca_dim", type=int, default=128)
+    parser.add_argument("--generator_pca_max_samples", type=int, default=2048)
+    parser.add_argument("--viapt_instance_prompts", type=int, default=3)
+    parser.add_argument("--viapt_pca_dim", type=int, default=128)
+    parser.add_argument("--viapt_pca_max_samples", type=int, default=2048)
+    parser.add_argument("--viapt_sample_mode", choices=["fixed"], default="fixed")
+    parser.add_argument("--viapt_kl_beta", type=float, default=0.01)
     args = parser.parse_args()
     cfg = config_from_args(
         args,
@@ -97,12 +110,50 @@ def main():
         task_grad_to_prompt=args.task_grad_to_prompt == "on",
         last_prompt_to_head=args.last_prompt_to_head == "on",
         prompt_head_mode=args.prompt_head_mode,
+        model_variant=args.model_variant,
+        generator_prompt_count=args.num_prompts,
+        generator_rank=args.generator_rank,
+        generator_pca_dim=args.generator_pca_dim,
+        generator_pca_max_samples=args.generator_pca_max_samples,
+        viapt_mode="c3" if args.model_variant == "viapt_c3" else "off",
+        viapt_instance_prompts=args.viapt_instance_prompts,
+        viapt_pca_dim=args.viapt_pca_dim,
+        viapt_pca_max_samples=args.viapt_pca_max_samples,
+        viapt_sample_mode=args.viapt_sample_mode,
+        viapt_kl_beta=args.viapt_kl_beta,
+        viapt_ml_layer_policy=(
+            "first_block_static_domain_proxies" if args.model_variant == "viapt_c3" else "off"
+        ),
     )
     if args.task_grad_to_prompt == "off" and not args.use_prompt_ml:
         parser.error("--task_grad_to_prompt off requires --use_prompt_ml")
     if (args.last_prompt_to_head == "on" or args.prompt_head_mode != "cls") and args.prompt_mode == "none":
         parser.error("prompt head requires --prompt_mode davpt")
-    run(build_model, cfg, "densetransformer_3dino")
+    if args.model_variant == "generator_litegru":
+        if args.adapter_mode != "none" or args.prompt_mode != "none" or args.use_prompt_ml:
+            parser.error(
+                "generator_litegru requires --adapter_mode none, --prompt_mode none, "
+                "and no --use_prompt_ml"
+            )
+        model_builder = build_generator_model
+    elif args.model_variant == "viapt_c3":
+        if (args.adapter_mode != "none" or args.prompt_mode != "davpt"
+                or not args.use_prompt_ml or args.num_prompts != 5
+                or args.guided_prompts != 2 or args.task_grad_to_prompt != "on"
+                or args.last_prompt_to_head != "off" or args.prompt_head_mode != "cls"
+                or args.ml_pool != "mean" or args.viapt_instance_prompts != 3
+                or args.viapt_pca_dim != 128 or args.viapt_sample_mode != "fixed"
+                or args.viapt_kl_beta != 0.01):
+            parser.error(
+                "viapt_c3 requires no adapters, five prompts (three instance + two static), "
+                "two guided static proxies, B2-style mean ML with task gradients, "
+                "PCA=128, fixed sampling, and KL beta=.01"
+            )
+        from densetransformer_3dino.src.viapt_model import build_viapt_model
+        model_builder = build_viapt_model
+    else:
+        model_builder = build_model
+    run(model_builder, cfg, "densetransformer_3dino")
 
 
 if __name__ == "__main__":

@@ -668,3 +668,19 @@ resume qua `last.pt`, AUC, QWK, confusion matrix, per-class CSV, predictions và
 training curves. Code transfer mới không sửa hành vi của `densenet.train` hoặc
 `densenet_MoCo.train --stage downstream` cũ. Với CSV tách riêng, transfer có
 thể nhận thêm `--val_csv` và `--test_csv`; unified CSV vẫn là mặc định.
+
+## 16. Current queued DenseNet MoCo transfer - 2026-09-28
+
+The user requested one frozen-encoder linear-probe pilot after DenseNet R1
+scratch seed 46 finishes. The queued run uses MoCo seed 42's
+`encoder_q_only.pt`, validates its SHA256 lineage to `final.pt`, and trains
+only `Linear(1024, 5)` with the shared R1 runner. Its output is
+`output/migration_20gb_20260917/baselines/densenet_moco_r1_linear_probe_seed42`.
+
+It keeps the R1 comparison protocol: seed 42, physical B8, eval B4, BF16, four
+workers/four CPU threads, 30 epochs, patience 10 with the E25 minimum, validation
+Accuracy selection, focal loss, Adam, and the scratch R1 OneCycle learning-rate
+settings. A controller waits for seed46 completion, takes the common GPU lock,
+checks the four-CPU/CUDA/BF16 environment and performs an actual R1 B8 forward
+smoke before training. Partial/full fine-tuning and any later run are not
+authorized in this queue; review this pilot first.

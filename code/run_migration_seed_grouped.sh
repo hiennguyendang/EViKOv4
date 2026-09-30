@@ -82,6 +82,7 @@ DINO_MODULE=("$EVK_PYTHON" -m densetransformer_3dino.train
   --max_lr 3e-4
   --pct_start 0.2
   --patience 10
+  --min_epochs_before_early_stop 25
   --grad_clip 1
   --weight_decay 0
   --focal_gamma 1.2

@@ -27,10 +27,8 @@ RUN_ROOT = Path(
         os.environ.get("EVK_OUTPUT_ROOT", str(ROOT / "output/migration_20gb_20260917")),
     )
 )
-# The current queue writes new model runs under a separate re-audit root, while
-# the already-completed CNN baselines remain in the original migration root.
-# Keeping the two roots explicit lets one live table aggregate both without
-# copying or moving any training artifacts.
+# CNN baselines and the newer R1 queue live in different subdirectories of the
+# migration output root. Keeping this configurable also supports split roots.
 BASELINE_ROOT = Path(
     os.environ.get(
         "EVK_MIGRATION_BASELINE_ROOT",
@@ -54,60 +52,85 @@ class GroupSpec:
     seeds: tuple[int, ...]
     highlight: bool = False
     subdir: str = "baselines"
+    seed_folder_overrides: tuple[tuple[int, str], ...] = ()
 
 
-# Keep one row per model family; seed repetitions are shown in the Seeds column
-# and averaged only over completed, distinct seed runs.
+# Keep this aligned with the latest NOW queue. R1 controls, legacy controls and
+# pending experiments use distinct prefixes so similarly named folders cannot
+# be counted as interchangeable runs.
 GROUPS = (
     GroupSpec("Full Fine-tuning", "ResNet18 (2015)", "resnet18", (42,), True),
     GroupSpec(
-        "Full Fine-tuning", "DenseNet121 (2017)", "densenet121", (42, 43, 44, 45, 46), True
-    ),
-    GroupSpec("Ours", "I-JEPA linear probe", "ijepa_linear", (42,), False, "ours"),
-    GroupSpec(
-        "Ours", "I-JEPA + DenseBus Concat", "ijepa_densebus_concat", (42, 43, 44), False, "ours"
+        "Full Fine-tuning", "DenseNet121 scratch + ijepa_r1", "densenet121_r1",
+        (42, 43, 44, 45, 46), True,
     ),
     GroupSpec(
-        "Ours", "I-JEPA + DenseBus Weighted Sum", "ijepa_densebus_weighted_sum", (42, 43, 44), True, "ours"
+        "SSL transfer", "DenseNet121 MoCo v2 + linear probe R1",
+        "densenet_moco_r1_linear_probe", (42,), False,
+    ),
+    GroupSpec(
+        "SSL transfer", "DenseNet121 MoCo v2 E100 + full fine-tuning R1",
+        "densenet_moco_r1_full_finetune_e100", (42, 43), False,
+    ),
+    GroupSpec("Ours", "I-JEPA linear probe", "ijepa_linear", (42,), False, "ijepa_r1/ours"),
+    GroupSpec(
+        "Ours", "I-JEPA + DenseBus Concat", "ijepa_densebus_concat", (42, 43, 44),
+        False, "ijepa_r1/ours",
+    ),
+    GroupSpec(
+        "Ours", "I-JEPA + DenseBus Weighted Sum", "ijepa_densebus_weighted_sum",
+        (42, 43, 44), True, "ijepa_r1/ours",
     ),
     GroupSpec(
         "Ours", "I-JEPA + DenseBus Concat + DA-VPT B2_c050",
-        "ijepa_densebus_concat_davpt_b2_c050", (42,), False, "ours"
+        "ijepa_densebus_concat_davpt_b2_c050", (42,), False, "ijepa_r1/ours",
     ),
     GroupSpec(
         "Ours", "I-JEPA no-adapter + DA-VPT B2_c050",
-        "ijepa_no_adapter_davpt_b2_c050", (42,), False, "ours"
+        "ijepa_no_adapter_davpt_b2_c050", (42,), False, "ijepa_r1/ours",
     ),
     GroupSpec(
-        "Ours", "3DINO + DenseBus Weighted Sum", "3dino_densebus_weighted_sum",
-        (42, 43, 44, 45, 46), True, "ours"
+        "Ours", "3DINO + DenseBus Weighted Sum (legacy pipeline)",
+        "3dino_densebus_weighted_sum", (42, 43, 44, 45, 46), True, "ijepa_r1/ours",
     ),
     GroupSpec(
-        "Ours", "3DINO + DenseBus Weighted Sum R1", "3dino_densebus_weighted_sum_r1",
-        (42, 43, 44), False, "ours"
+        "Ours", "3DINO + DenseBus Weighted Sum + DA-VPT B2_c050 (legacy pipeline)",
+        "3dino_densebus_weighted_sum_davpt_b2_c050", (42, 43, 44), True,
+        "ijepa_r1/ours",
     ),
     GroupSpec(
-        "Ours", "3DINO + DenseBus Concat", "3dino_densebus_concat", (42,), False, "ours"
+        "Ours", "3DINO + DenseBus Weighted Sum + DA-VPT G2_joint_c050 R1",
+        "3dino_densebus_weighted_sum_davpt_g2_joint_c050_r1", (42, 43), False,
+        "ijepa_r1/ours",
     ),
     GroupSpec(
-        "Ours", "3DINO winner + DA-VPT B2_c050", "3dino_densebus_winner_davpt_b2_c050",
-        (42,), True, "ours"
+        "Ours", "3DINO + DenseBus Weighted Sum + DA-VPT B2_c050 R1",
+        "3dino_densebus_weighted_sum_davpt_b2_c050_r1", (42, 43, 44), False,
+        "ijepa_r1/ours",
+        seed_folder_overrides=((42, "3dino_densebus_winner_davpt_b2_c050_seed42"),),
     ),
     GroupSpec(
-        "Ours", "3DINO + DenseBus Weighted Sum + DA-VPT B2_c050",
-        "3dino_densebus_weighted_sum_davpt_b2_c050", (43, 44), True, "ours"
-    ),
-    GroupSpec(
-        "Ours", "3DINO + DenseBus Weighted Sum + DA-VPT E1_ml_last3_c050",
-        "3dino_densebus_weighted_sum_e1_ml_last3_c050", (42,), False, "ours"
+        "Optional control", "3DINO + DenseBus Weighted Sum R1",
+        "3dino_densebus_weighted_sum_r1", (42, 43, 44), False, "ijepa_r1/ours",
     ),
     GroupSpec("PEFT", "ConvPass (2022)", "convpass", (42,)),
     GroupSpec("PEFT", "ViT-LoRA (2023)", "lora", (42,)),
-    GroupSpec("Ours", "Old / EViKO-v3", "old_eviko_v3", (42,), True, "ours"),
+    GroupSpec("Ours", "Old / EViKO-v3", "old_eviko_v3", (42,), True, "ijepa_r1/ours"),
     GroupSpec(
-        "Ours", "New / DenseTransformer", "new_densetransformer", (42, 43, 44), True, "ours"
+        "Ours", "New / DenseTransformer", "new_densetransformer", (42, 43, 44),
+        True, "ijepa_r1/ours",
     ),
-    GroupSpec("Ours", "3DINO linear probe", "3dino_linear", (42,), False, "ours"),
+    GroupSpec("Ours", "3DINO linear probe R1", "3dino_linear_probe_r1", (42,), False, "ijepa_r1/ours"),
+    GroupSpec("Ours", "3DINO no-adapter + DA-VPT B2_c050 R1", "3dino_no_adapter_davpt_b2_c050_r1", (42,), False, "ijepa_r1/ours"),
+    GroupSpec("Ours", "3DINO no-adapter + Generator/Lite-GRU R1", "3dino_no_adapter_generator_litegru_r1", (42,), False, "ijepa_r1/ours"),
+    GroupSpec(
+        "Ours", "3DINO no-adapter + ViaPT C3 + B2-style ML R1",
+        "3dino_no_adapter_viapt_c3_ml_b2_c050_r1", (42,), False, "ijepa_r1/ours",
+    ),
+    GroupSpec(
+        "Ours", "3DINO + DenseBus Concat", "3dino_densebus_concat", (42,), False,
+        "ijepa_r1/ours",
+    ),
 )
 
 _live_scope = os.environ.get("EVK_LIVE_SCOPE", "").lower()
@@ -119,17 +142,8 @@ elif _live_scope == "ours":
         if spec.prefix.startswith("ijepa_") or spec.prefix.startswith("3dino_")
     )
 elif _live_scope == "canonical":
-    # The one canonical migration table contains the completed CNN baselines
-    # plus the current I-JEPA/3DINO queue. Historical and unrelated pending
-    # rows are intentionally not mixed into this table.
-    GROUPS = tuple(
-        spec for spec in GROUPS
-        if spec.prefix in {"resnet18", "densenet121"}
-        or spec.prefix.startswith("ijepa_")
-        or spec.prefix == "3dino_densebus_concat"
-        or spec.prefix.startswith("3dino_densebus_winner_davpt_b2_c050")
-        or spec.prefix.startswith("3dino_densebus_weighted_sum")
-    )
+    # GROUPS already is the current NOW queue plus its explicit R1 control.
+    pass
 
 CHECKPOINTS = (
     ("best_acc", "best_acc.pt", "test_best_acc", "Best validation Accuracy"),
@@ -176,7 +190,8 @@ def active_commands() -> str:
 
 def run_dir(spec: GroupSpec, seed: int) -> Path:
     root = BASELINE_ROOT if spec.subdir == "baselines" else RUN_ROOT
-    return root / spec.subdir / f"{spec.prefix}_seed{seed}"
+    folder = dict(spec.seed_folder_overrides).get(seed, f"{spec.prefix}_seed{seed}")
+    return root / spec.subdir / folder
 
 
 def metrics_path(run_dir: Path) -> Path:
@@ -240,6 +255,8 @@ def seed_record(run_dir: Path, commands: str, checkpoint_tag: str) -> dict[str, 
     metrics_file = metrics_path(run_dir)
     metrics = read_json(metrics_file)
     meta = read_json(run_dir / "meta.json")
+    provenance = read_json(run_dir / "run_provenance.json")
+    config = meta.get("config") if isinstance(meta.get("config"), dict) else {}
     log_text = read_logs(run_dir)
     active = str(run_dir) in commands
     done = metrics_file.is_file()
@@ -256,10 +273,17 @@ def seed_record(run_dir: Path, commands: str, checkpoint_tag: str) -> dict[str, 
         "trainable": meta.get("trainable_params"),
         "storage_mb": meta.get("storage_mb"),
         "peak_gb": (meta.get("peak_vram") or {}).get("alloc_gb"),
+        "pipeline": config.get("data_pipeline", meta.get("data_pipeline", "unspecified")),
+        "folder": run_dir.name,
+        "path": str(run_dir),
         "done": done,
         "active": active,
+        "user_stopped": provenance.get("status") in {
+            "user_stopped_tested", "user_stopped_unfinished",
+        },
+        "training_stop": provenance.get("training_stop", {}),
         "partial": has_artifacts and not done,
-        "failed": error and not active and not done,
+        "failed": error and not active and not done and provenance.get("status") != "user_stopped_unfinished",
         "checkpoint": (run_dir / checkpoint_file).is_file(),
         "full": is_full(run_dir, checkpoint_tag),
     }
@@ -267,6 +291,9 @@ def seed_record(run_dir: Path, commands: str, checkpoint_tag: str) -> dict[str, 
 
 def group_record(spec: GroupSpec, commands: str, checkpoint_tag: str) -> dict[str, Any]:
     records = [seed_record(run_dir(spec, seed), commands, checkpoint_tag) for seed in spec.seeds]
+    observed_pipelines = sorted({
+        record["pipeline"] for record in records if record["pipeline"] != "unspecified"
+    })
     complete = [record for record in records if record["done"]]
     active = [record for record in records if record["active"]]
     failed = [record for record in records if record["failed"]]
@@ -276,13 +303,23 @@ def group_record(spec: GroupSpec, commands: str, checkpoint_tag: str) -> dict[st
         for key in ("accuracy", "kappa", "auc_macro")
     }
     if len(complete) == len(records):
-        status = "✅ DONE"
+        stopped = [record for record in complete if record["user_stopped"]]
+        if stopped:
+            epochs = stopped[0]["training_stop"].get("epochs_completed")
+            status = f"⚠️ TESTED; TRAIN STOPPED BY USER AFTER E{epochs}"
+        else:
+            status = "✅ DONE"
     elif active:
         status = f"🔄 RUNNING ({len(complete)}/{len(records)})"
     elif failed:
         status = f"❌ FAILED ({len(failed)}/{len(records)})"
     elif complete or partial:
-        status = f"⏳ PARTIAL ({len(complete)}/{len(records)})"
+        stopped_partial = [record for record in partial if record["user_stopped"]]
+        if stopped_partial:
+            stopped_after = stopped_partial[0]["training_stop"].get("last_completed_epoch")
+            status = f"⏸️ USER STOPPED AFTER E{stopped_after}; PARTIAL ({len(complete)}/{len(records)})"
+        else:
+            status = f"⏳ PARTIAL ({len(complete)}/{len(records)})"
     else:
         status = "⏳ PENDING"
 
@@ -302,6 +339,7 @@ def group_record(spec: GroupSpec, commands: str, checkpoint_tag: str) -> dict[st
         "trainable": numeric_mean([record["trainable"] for record in complete]),
         "storage_mb": numeric_mean([record["storage_mb"] for record in complete]),
         "peak_gb": numeric_mean([record["peak_gb"] for record in complete]),
+        "pipeline": ", ".join(observed_pipelines) if observed_pipelines else "unspecified",
         "checkpoint": sum(1 for record in complete if record["checkpoint"]),
         "full": sum(1 for record in complete if record["full"]),
         "total": len(records),
@@ -347,8 +385,26 @@ def render_row(row: dict[str, Any], best: dict[str, Any]) -> str:
         f"| {row['method']} | {label} | {row['seeds']} | {row['completed']} | "
         f"{values['accuracy']} | {values['kappa']} | {values['auc_macro']} | "
         f"{values['trainable']} | {values['storage_mb']} | {values['peak_gb']} | "
-        f"{row['status']} | {row['full']}/{row['total']} FULL |"
+        f"{row['pipeline']} | {row['status']} | {row['full']}/{row['total']} FULL |"
     )
+
+
+def audit_status(record: dict[str, Any]) -> str:
+    if record["active"]:
+        return "RUNNING"
+    if record["failed"]:
+        return "FAILED"
+    if record["done"]:
+        if record["user_stopped"]:
+            epochs = record["training_stop"].get("epochs_completed")
+            return f"TEST METRICS PRESENT; TRAIN STOPPED BY USER AFTER E{epochs}"
+        return "TEST METRICS PRESENT"
+    if record["user_stopped"]:
+        completed = record["training_stop"].get("last_completed_epoch")
+        return f"USER STOPPED AFTER E{completed}; NOT TESTED"
+    if record["partial"]:
+        return "PARTIAL ARTIFACTS"
+    return "PENDING"
 
 
 def best_values(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -367,7 +423,8 @@ def write_outputs(commands: str) -> None:
         ]
 
     best_acc_rows = table_rows["best_acc"]
-    done = sum(row["status"] == "✅ DONE" for row in best_acc_rows)
+    done = sum(row["completed"] == f"{row['total']}/{row['total']}" for row in best_acc_rows)
+    user_stopped = sum(row["status"].startswith("⚠️ TESTED") for row in best_acc_rows)
     running = sum(row["status"].startswith("🔄") for row in best_acc_rows)
     failed = sum(row["status"].startswith("❌") for row in best_acc_rows)
     pending = len(best_acc_rows) - done - running - failed
@@ -380,7 +437,7 @@ def write_outputs(commands: str) -> None:
         "> Các seed khác nhau của cùng model được gộp thành một dòng; metric là mean ± SD mẫu trên các seed đã hoàn tất.",
         "> Đây là bảng canonical duy nhất cho migration 20GB; mỗi lần refresh sẽ ghi đè snapshot cũ. Artifact train/checkpoint không bị ghi đè.",
         "",
-        f"**Tổng quan:** ✅ {done} nhóm hoàn tất · 🔄 {running} đang chạy · ❌ {failed} lỗi · ⏳ {pending} chờ.",
+        f"**Tổng quan:** ✅ {done} nhóm có đủ test artifacts · ⚠️ {user_stopped} nhóm dừng train thủ công · 🔄 {running} đang chạy · ❌ {failed} lỗi · ⏳ {pending} chờ.",
     ]
 
     for index, (checkpoint_tag, checkpoint_name, _, title) in enumerate(CHECKPOINTS, 1):
@@ -390,20 +447,44 @@ def write_outputs(commands: str) -> None:
             "",
             f"## Bảng {index} — {title} (`{checkpoint_name}`)",
             "",
-            "| Method | Model | Seeds | Done | Accuracy ↑ (mean ± SD) | Kappa ↑ (mean ± SD) | Macro AUC ↑ (mean ± SD) | TrainableParams ↓ | Storage ↓ | Peak GPU ↓ | Status | Full artifacts |",
-            "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|",
+            "| Method | Model | Seeds | Done | Accuracy ↑ (mean ± SD) | Kappa ↑ (mean ± SD) | Macro AUC ↑ (mean ± SD) | TrainableParams ↓ | Storage ↓ | Peak GPU ↓ | Input pipeline in meta | Status | Full artifacts |",
+            "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|",
         ]
         lines.extend(render_row(row, best) for row in rows)
 
     lines += [
         "",
+        "## Run-folder audit",
+        "",
+        "Artifact status is read from the declared queue paths below. `TEST METRICS PRESENT` means the test metrics file exists; it does not certify command/hash or pipeline equivalence. A user-stopped run is marked separately even after its saved checkpoints are tested.",
+        "",
+        "| Model | Seed | Run folder | Input pipeline in meta | Artifact status | best_acc | best_kappa | last | FULL |",
+        "|---|---:|---|---|---|---|---|---|---|",
+    ]
+    for spec in GROUPS:
+        for seed in spec.seeds:
+            run_path = run_dir(spec, seed)
+            record = seed_record(run_path, commands, "best_acc")
+            checks = ["✓" if record[key] else "—" for key in ("checkpoint",)]
+            best_kappa_exists = (run_path / "best_kappa.pt").is_file()
+            last_exists = (run_path / "last.pt").is_file()
+            pipeline = record["pipeline"]
+            lines.append(
+                f"| {spec.label} | {seed} | `{run_path}` | `{pipeline}` | "
+                f"{audit_status(record)} | {checks[0]} | "
+                f"{'✓' if best_kappa_exists else '—'} | {'✓' if last_exists else '—'} | "
+                f"{'✓' if record['full'] else '—'} |"
+            )
+
+    lines += [
+        "",
         "## Ghi chú",
         "",
-        "- `Done` là số seed đã có `test_evaluation/test_metrics.json` trên tổng số seed khai báo.",
+        "- `Done` là số seed đã có `test_evaluation/test_metrics.json` trên tổng số seed khai báo; xem `Run-folder audit` để biết folder, pipeline và checkpoint thực tế.",
         "- `FULL` yêu cầu test metrics, confusion matrix, per-class CSV và predictions của checkpoint tương ứng.",
         "- Accuracy/Kappa/AUC là mean ± SD mẫu trên seed đã hoàn tất; một seed thì SD để `—`.",
         "- Không dùng test metric để chọn checkpoint.",
-        f"- Nguồn baseline: `{BASELINE_ROOT / 'baselines'}/`; nguồn queue hiện tại: `{RUN_ROOT / 'ours'}/`.",
+        f"- Nguồn baseline: `{BASELINE_ROOT / 'baselines'}/`; nguồn queue R1/legacy hiện tại: `{RUN_ROOT / 'ijepa_r1/ours'}/`.",
         "",
     ]
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)

@@ -147,6 +147,47 @@ Use the lock only when an exact environment reconstruction is required.
   the code does not provide a fixed disk-size requirement, so free space must
   be checked before a multi-seed queue.
 
+### Persistent run lifecycle and terminal independence (2026-09-29)
+
+Every 20GB training job, queue controller and results watcher must run as a
+server-side process that is independent of the local computer, IDE terminal,
+SSH connection and tool session. A foreground command launched through a
+temporary terminal/session does **not** satisfy this requirement, even if its
+working directory and output files are on `/network-volume`.
+
+- Launch the queue/controller detached on the server (or under a persistent
+  server supervisor such as `systemd`/a scheduler). Detach its session, send
+  stdin to `/dev/null`, and redirect stdout/stderr to log files on persistent
+  storage. The controller must write a PID file and durable state transitions.
+- The controller and trainer must remain alive if the local computer sleeps or
+  shuts down, the IDE closes, or SSH/tool connectivity ends. Confirm this after
+  launch by checking the PID, process state/session and changing log/checkpoint
+  timestamps from a new server command session.
+- Keep queue state, PID files, stdout/stderr, provenance and checkpoints under
+  the run's server output root. A waiting next-stage controller is also a
+  detached server process; it must check the preceding stage's durable
+  `COMPLETE` state and the shared `GPU_TRAIN.lock` before starting training.
+- Before any launch, verify there is no live trainer/controller for the same
+  run and no competing GPU trainer. After a disconnect, inspect process state,
+  latest log timestamp, latest immutable checkpoint, global step and OOM
+  counters; do not infer completion or failure from an IDE window disappearing.
+- If the trainer stopped between checkpoints, preserve its original stdout and
+  step log, resume only from a validated immutable checkpoint, discard the
+  incomplete epoch's log rows from the canonical history, and replay that
+  epoch. Record the interruption, checkpoint hash, resume command and archived
+  partial logs in provenance. Never overwrite the only copy of interruption
+  evidence.
+- Detachment protects against a **local** disconnect or shutdown. A reboot,
+  termination of the remote server/container, or loss of its storage is a
+  separate failure: surviving those requires a server supervisor or scheduler
+  configured to restart from the latest validated checkpoint.
+
+The 2026-09-28 MoCo continuation was mistakenly started in a tool-managed
+foreground session. It stopped after partial total E66 when that session ended;
+the valid completed E65 checkpoint and archived log are being used for recovery.
+This is an operational correction to the launcher, not a change to model,
+dataset, batch size or training horizon.
+
 ### Dataset files and schema
 
 The active dataset is expected to contain:
@@ -926,6 +967,35 @@ five single-vector instance prompts are required, use option 1. If the name
 cross-attention must be literal, use option 2 and treat each `I_m` as a small
 private context set rather than a single token.
 
+#### G.3 User-approved execution specification — 2026-09-27
+
+The user approved running the no-adapter Generator/Lite-GRU after the
+DenseNet MoCo R1 seed-42 pretraining, in a serial queue after 3DINO linear
+probe and 3DINO no-adapter DA-VPT `B2_c050`. This resolves the pending choices
+for that run:
+
+- Use five trainable base prompts at every native 3DINO block and a shallow
+  instance seed generated from patch embeddings `E0` before positional
+  embeddings. Seed five query vectors with truncated-normal initialization;
+  use learned rank-128 key/value projections and soft prompt-to-token mixing.
+- Preserve the index pairing `B_m -> I_m`; use the project Lite-GRU
+  no-replace residual update with internal rank `128`.
+- After each block's MHSA, pass the five prompt outputs to the next layer by
+  train-only PCA with `m=128`, concatenated with learned layer-specific tails.
+  Fit PCA from layer-0 post-MHSA prompt outputs on at most 2,048 train prompt
+  vectors. Never use validation or test inputs for PCA.
+- Keep the native 3DINO backbone frozen, remove both pre/post adapters, and
+  use the official task loss only. Do not include DA-VPT metric loss in this
+  Generator row.
+- Before the scientific Generator run, complete one full training epoch as
+  an admission smoke using the train split only; it must not load validation
+  or test data. If this smoke fails, do not launch the Generator run.
+
+All three queued rows use the same R1 supervised protocol: seed 42, 30-epoch
+scheduler horizon, batch sizes `8/4`, 4 workers and 4 CPU threads, BF16,
+`lr=1e-4`, `max_lr=3e-4`, `pct_start=0.2`, patience 10 with early stopping
+disabled before epoch 25, and validation-Accuracy checkpoint selection.
+
 ## Unchanged result and artifact contract
 
 The 20GB migration changes the execution capacity and concurrency condition;
@@ -1040,3 +1110,22 @@ and a meaningful relationship to novelty, confidence, calibration or errors.
   protocol historically does not guarantee bitwise equality across machines.
   The target is a complete, hash-compatible, validation-selected evidence
   bundle with the execution condition explicitly recorded.
+
+## 2026-09-29 amendment — ViaPT C3 with static B2-style metric loss
+
+The user authorized a no-adapter 3DINO ViaPT run with a DA-VPT B2-style metric
+objective as the second job in the post-FFT four-run R1 queue. Its design is
+resolved in
+[`3DINO_R1_FOUR_RUN_QUEUE_AFTER_MOCO_FT_20260929.md`](3DINO_R1_FOUR_RUN_QUEUE_AFTER_MOCO_FT_20260929.md):
+ViaPT C3 uses 5 total prompts, 3 Gaussian image-conditioned prompts, train-only
+PCA dimension 128 with at most 2,048 prompt vectors, fixed-sample inference,
+and KL beta 0.01. The two remaining static domain prompts serve as metric
+proxies with B2 weights beta=lambda=0.05 and mean pooling. Since C3 uses those
+static prompts only at block 0, the metric objective is applied at block 0;
+the run is named as a ViaPT + ML hybrid, not as pure ViaPT or exact B2.
+
+The 20GB admission includes a one-full-epoch B8 smoke over only the training
+split, including the train-only PCA fit and metric-proxy mapping prepass. It
+must leave at least 2 GiB by the reserved-memory estimate before the scientific
+run starts. The queue and current status live at
+`output/migration_20gb_20260917/controllers/3dino_r1_after_fft_four_runs/`.
