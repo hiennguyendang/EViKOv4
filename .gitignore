@@ -24,6 +24,7 @@ Thumbs.db
 .idea/
 
 thoquan/
-output/
 old_output/
+output/
+
 tmp/
