@@ -42,6 +42,7 @@ OUT_MD = Path(
 )
 _out_csv = os.environ.get("EVK_LIVE_RESULTS_CSV", "")
 OUT_CSV = Path(_out_csv) if _out_csv else None
+DISPLAY_ROOT = os.environ.get("EVK_DISPLAY_ROOT", "").rstrip("/")
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,10 @@ GROUPS = (
     GroupSpec(
         "SSL transfer", "DenseNet121 MoCo v2 + linear probe R1",
         "densenet_moco_r1_linear_probe", (42,), False,
+    ),
+    GroupSpec(
+        "SSL transfer", "DenseNet121 MoCo v2 E100 + partial fine-tuning R1",
+        "densenet_moco_r1_partial_finetune_e100", (42,), False,
     ),
     GroupSpec(
         "SSL transfer", "DenseNet121 MoCo v2 E100 + full fine-tuning R1",
@@ -192,6 +197,17 @@ def run_dir(spec: GroupSpec, seed: int) -> Path:
     root = BASELINE_ROOT if spec.subdir == "baselines" else RUN_ROOT
     folder = dict(spec.seed_folder_overrides).get(seed, f"{spec.prefix}_seed{seed}")
     return root / spec.subdir / folder
+
+
+def display_path(path: Path) -> str:
+    """Keep generated audit paths portable when refreshing outside the server."""
+    if not DISPLAY_ROOT:
+        return str(path)
+    try:
+        relative = path.relative_to(ROOT)
+    except ValueError:
+        return str(path)
+    return f"{DISPLAY_ROOT}/{relative.as_posix()}"
 
 
 def metrics_path(run_dir: Path) -> Path:
@@ -470,7 +486,7 @@ def write_outputs(commands: str) -> None:
             last_exists = (run_path / "last.pt").is_file()
             pipeline = record["pipeline"]
             lines.append(
-                f"| {spec.label} | {seed} | `{run_path}` | `{pipeline}` | "
+                f"| {spec.label} | {seed} | `{display_path(run_path)}` | `{pipeline}` | "
                 f"{audit_status(record)} | {checks[0]} | "
                 f"{'✓' if best_kappa_exists else '—'} | {'✓' if last_exists else '—'} | "
                 f"{'✓' if record['full'] else '—'} |"
@@ -482,14 +498,15 @@ def write_outputs(commands: str) -> None:
         "",
         "- `Done` là số seed đã có `test_evaluation/test_metrics.json` trên tổng số seed khai báo; xem `Run-folder audit` để biết folder, pipeline và checkpoint thực tế.",
         "- `FULL` yêu cầu test metrics, confusion matrix, per-class CSV và predictions của checkpoint tương ứng.",
+        "- Các cột `best_acc`, `best_kappa` và `last` chỉ phản ánh checkpoint đã tải về máy hiện tại; thiếu chúng không có nghĩa run chưa được chạy nếu test metrics đã có.",
         "- Accuracy/Kappa/AUC là mean ± SD mẫu trên seed đã hoàn tất; một seed thì SD để `—`.",
         "- Không dùng test metric để chọn checkpoint.",
-        f"- Nguồn baseline: `{BASELINE_ROOT / 'baselines'}/`; nguồn queue R1/legacy hiện tại: `{RUN_ROOT / 'ijepa_r1/ours'}/`.",
+        f"- Nguồn baseline: `{display_path(BASELINE_ROOT / 'baselines')}/`; nguồn queue R1/legacy hiện tại: `{display_path(RUN_ROOT / 'ijepa_r1/ours')}/`.",
         "",
     ]
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)
     temp_md = OUT_MD.with_name(f".{OUT_MD.name}.{os.getpid()}.tmp")
-    temp_md.write_text("\n".join(lines))
+    temp_md.write_text("\n".join(lines), encoding="utf-8")
     os.replace(temp_md, OUT_MD)
 
     if OUT_CSV is not None:
@@ -501,7 +518,7 @@ def write_outputs(commands: str) -> None:
         ]
         OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
         temp_csv = OUT_CSV.with_name(f".{OUT_CSV.name}.{os.getpid()}.tmp")
-        with temp_csv.open("w", newline="") as handle:
+        with temp_csv.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=fields)
             writer.writeheader()
             for checkpoint_tag, _, _, _ in CHECKPOINTS:
