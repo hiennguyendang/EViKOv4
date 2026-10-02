@@ -1,4 +1,4 @@
-# DenseNet-3D + MoCo v2 Quick Start
+# 3D CNN + MoCo v2 Quick Start
 
 Run these commands on the server from the repository checkout. The folder
 `densenet_MoCo` must remain beside `densenet` and `common` under `baselines/`.
@@ -42,6 +42,23 @@ python -m pytest -q densenet_MoCo/tests
 bash densenet_MoCo/scripts/train.sh "$EVK_OUT/ssl_seed42"
 ```
 
+The legacy default is DenseNet121. The same launcher now accepts the shared
+backbone registry:
+
+```bash
+bash densenet_MoCo/scripts/train.sh "$EVK_OUT/resnet18_ssl_seed42" \
+  --backbone resnet18
+
+bash densenet_MoCo/scripts/train.sh "$EVK_OUT/mobilenetv2_ssl_seed42" \
+  --backbone mobilenetv2
+
+bash densenet_MoCo/scripts/train.sh "$EVK_OUT/efficientnet_b0_ssl_seed42" \
+  --backbone efficientnet-b0
+```
+
+EfficientNet support is implemented for future runs; it is not part of the
+current immediate R1 queue.
+
 For the post-control R1 SSL run, add `--data_pipeline ijepa_r1`. The default
 remains `legacy_torchio` so historical MoCo commands keep their old behavior.
 
@@ -67,7 +84,7 @@ The SSL checkpoint restores both encoders, projectors, queue, queue pointer,
 optimizer and saved RNG state. Worker-level augmentation state is not promised
 to be bit-exact across a restart.
 
-## 4. Frozen downstream head
+## 4. Downstream transfer
 
 ```bash
 MOC_STAGE=downstream bash densenet_MoCo/scripts/train.sh \
@@ -76,7 +93,8 @@ MOC_STAGE=downstream bash densenet_MoCo/scripts/train.sh \
 ```
 
 This loads only `encoder_q`, freezes the DenseNet encoder and BatchNorm
-statistics, and trains a new `Linear(1024,5)` head. Validation selects the
+statistics, and trains a new feature-dimension-specific five-class head.
+Validation selects the
 downstream `best.pt`; SSL checkpoints are selected by the declared final epoch.
 
 For the common benchmark runner, which also supports partial/full transfer and
@@ -85,6 +103,15 @@ the complete metric/artifact contract:
 ```bash
 bash densenet_MoCo/scripts/transfer.sh "$EVK_OUT/transfer_full_seed42" \
   --ssl_checkpoint "$EVK_OUT/ssl_seed42/encoder_q_only.pt" \
+  --transfer_mode full
+```
+
+For the shared CNN transfer path, pass the matching backbone:
+
+```bash
+bash densenet_MoCo/scripts/transfer.sh "$EVK_OUT/resnet18_full_seed42" \
+  --backbone resnet18 \
+  --ssl_checkpoint "$EVK_OUT/resnet18_ssl_seed42/encoder_q_only.pt" \
   --transfer_mode full
 ```
 

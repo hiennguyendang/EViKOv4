@@ -1,4 +1,4 @@
-"""Train the audited DenseTransformer-v3 adapter on native 3DINO ViT-L."""
+"""Train native 3DINO controls and PEFT variants."""
 
 import argparse
 import os
@@ -12,6 +12,7 @@ from common.config import add_common_args, config_from_args
 from common.runner import run
 from densetransformer_3dino.src.model import build_model
 from densetransformer_3dino.src.generator import build_generator_model
+from densetransformer_3dino.src.native_peft import build_convpass_model, build_ssf_model
 
 
 def main():
@@ -61,8 +62,10 @@ def main():
     parser.add_argument("--prompt_head_mode", choices=["cls", "mean", "concat"], default="cls",
                         help="Phase 1/2 concat uses Linear((M+1)D,5); mean is legacy-only")
     parser.add_argument(
-        "--model_variant", choices=["adapter", "generator_litegru", "viapt_c3"], default="adapter",
-        help="select the standard adapter, no-adapter image-token generator, or ViaPT C3 model",
+        "--model_variant",
+        choices=["adapter", "generator_litegru", "viapt_c3", "ssf_3dino", "convpass_3dino"],
+        default="adapter",
+        help="select the standard adapter, generator, ViaPT C3, native SSF, or native ConvPass model",
     )
     parser.add_argument("--generator_rank", type=int, default=128)
     parser.add_argument("--generator_pca_dim", type=int, default=128)
@@ -151,9 +154,21 @@ def main():
             )
         from densetransformer_3dino.src.viapt_model import build_viapt_model
         model_builder = build_viapt_model
+    elif args.model_variant == "ssf_3dino":
+        if args.prompt_mode != "none" or args.use_prompt_ml:
+            parser.error("ssf_3dino uses the native backbone directly; do not enable prompts")
+        model_builder = build_ssf_model
+    elif args.model_variant == "convpass_3dino":
+        if args.prompt_mode != "none" or args.use_prompt_ml:
+            parser.error("convpass_3dino uses the native backbone directly; do not enable prompts")
+        model_builder = build_convpass_model
     else:
         model_builder = build_model
-    run(model_builder, cfg, "densetransformer_3dino")
+    run_name = {
+        "ssf_3dino": "3dino_ssf",
+        "convpass_3dino": "3dino_convpass",
+    }.get(args.model_variant, "densetransformer_3dino")
+    run(model_builder, cfg, run_name)
 
 
 if __name__ == "__main__":

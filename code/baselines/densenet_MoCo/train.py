@@ -33,7 +33,8 @@ from densenet_MoCo.src.engine import (
     train_downstream_epoch,
 )
 from densenet_MoCo.src.memory import PeakMemoryTracker
-from densenet_MoCo.src.model import FrozenDenseNetHead, MoCoV2
+from densenet_MoCo.src.model import FrozenFeatureHead, MoCoV2
+from densenet_MoCo.src.backbones import normalize_backbone
 from densenet_MoCo.src.preflight import run_preflight
 from baselines.common.early_stopping import should_early_stop
 
@@ -41,6 +42,17 @@ from baselines.common.early_stopping import should_early_stop
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--stage", choices=("ssl", "downstream"), default="ssl")
+    parser.add_argument(
+        "--backbone",
+        choices=("densenet121", "resnet18", "mobilenetv2", "efficientnet-b0", "efficientnet_b0"),
+        default="densenet121",
+        help="3D CNN encoder used by MoCo; densenet121 preserves the legacy default",
+    )
+    parser.add_argument("--depth", type=int, choices=(18,), default=18,
+                        help="ResNet depth; the planned transfer baseline is ResNet18")
+    parser.add_argument("--width_mult", type=float, default=1.0)
+    parser.add_argument("--sample_size", type=int, default=224)
+    parser.add_argument("--model_name", default="efficientnet-b0")
     parser.add_argument(
         "--train_csv", "--csv_path", dest="train_csv", required=True,
         help="separate train CSV or unified CSV containing a subset column",
@@ -78,6 +90,25 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def backbone_config(args: argparse.Namespace) -> tuple[str, dict]:
+    """Map CLI knobs to the feature-encoder factory and record them in metadata."""
+
+    backbone = normalize_backbone(args.backbone)
+    if backbone == "densenet121":
+        return backbone, {"num_classes": 5}
+    if backbone == "resnet18":
+        return backbone, {"depth": args.depth, "num_classes": 5}
+    if backbone == "mobilenetv2":
+        return backbone, {
+            "width_mult": args.width_mult,
+            "sample_size": args.sample_size,
+            "num_classes": 5,
+        }
+    if backbone == "efficientnet-b0":
+        return backbone, {"model_name": args.model_name, "num_classes": 5}
+    raise AssertionError(f"unhandled backbone: {backbone}")
+
+
 def seed_everything(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
@@ -106,11 +137,18 @@ def hash_manifest(csv_path: Path, data_root: Path) -> str:
 
 def source_hash(package_root: Path) -> str:
     digest = hashlib.sha256()
-    for path in sorted(package_root.rglob("*.py")):
-        if "__pycache__" in path.parts:
+    source_roots = [package_root]
+    baselines_root = package_root.parent
+    for sibling in ("densenet", "resnet18", "mobilenetv2", "efficientnet"):
+        source_roots.append(baselines_root / sibling / "src")
+    for root in source_roots:
+        if not root.is_dir():
             continue
-        digest.update(str(path.relative_to(package_root)).encode("utf-8"))
-        digest.update(path.read_bytes())
+        for path in sorted(root.rglob("*.py")):
+            if "__pycache__" in path.parts:
+                continue
+            digest.update(str(path.relative_to(baselines_root)).encode("utf-8"))
+            digest.update(path.read_bytes())
     return digest.hexdigest()
 
 
@@ -177,8 +215,10 @@ def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> 
         pin_memory=device.type == "cuda",
         data_pipeline=args.data_pipeline,
     )
+    backbone, encoder_kwargs = backbone_config(args)
     model = MoCoV2(
-        encoder_kwargs={"num_classes": 5},
+        backbone=backbone,
+        encoder_kwargs=encoder_kwargs,
         projection_dim=args.projection_dim,
         projector_hidden_dim=args.projector_hidden_dim,
         queue_size=args.queue_size,
@@ -264,9 +304,9 @@ def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> 
     encoder_path = output_dir / "encoder_q_only.pt"
     save_encoder_q_only(encoder_path, model, final_path)
     meta = {
-        "model_name": "densenet_moco",
+        "model_name": f"{backbone}_moco",
         "method": "moco_v2",
-        "model_kwargs": {"depth": 121, "num_classes": 5},
+        "model_kwargs": {"backbone": backbone, **encoder_kwargs},
         "moco_config": model.model_config(),
         "config": config,
         "seed": args.seed,
@@ -279,7 +319,11 @@ def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> 
             "train_count": len(loader.dataset),
             "data_root": str(data_root),
         },
-        "source": {"source_sha256": source_hash(package_root), "package_root": str(package_root)},
+        "source": {
+            "source_sha256": source_hash(package_root),
+            "package_root": str(package_root),
+            "included_backbone_sources": ["densenet", "resnet18", "mobilenetv2", "efficientnet"],
+        },
         "peak_vram": memory,
         "runtime": {
             "steps": step_count,
@@ -320,7 +364,12 @@ def run_downstream(args: argparse.Namespace, device: torch.device, preflight: di
         target_shape=target_shape,
         pin_memory=device.type == "cuda",
     )
-    model = FrozenDenseNetHead(num_classes=5, encoder_kwargs={"num_classes": 5}).to(device)
+    backbone, encoder_kwargs = backbone_config(args)
+    model = FrozenFeatureHead(
+        backbone=backbone,
+        num_classes=5,
+        encoder_kwargs=encoder_kwargs,
+    ).to(device)
     load_encoder_q_only(args.ssl_checkpoint, model, map_location=device)
     model.freeze_encoder()
     optimizer = torch.optim.AdamW(
@@ -391,10 +440,14 @@ def run_downstream(args: argparse.Namespace, device: torch.device, preflight: di
     }, final_path)
     memory = _memory_dict(memory_tracker)
     config = _config_dict(args, device, amp_enabled)
-    config["data_contract"] = "frozen encoder_q plus trainable Linear(1024,5) head"
+    config["data_contract"] = (
+        f"frozen {backbone} encoder_q plus trainable "
+        f"Linear({model.encoder.feature_dim},5) head"
+    )
     meta = {
-        "model_name": "densenet_moco_downstream",
+        "model_name": f"{backbone}_moco_downstream",
         "method": "moco_v2_frozen_head",
+        "model_kwargs": {"backbone": backbone, **encoder_kwargs},
         "config": config,
         "seed": args.seed,
         "environment": environment_info(device),

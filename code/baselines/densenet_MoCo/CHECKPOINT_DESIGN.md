@@ -1,7 +1,8 @@
-# DenseNet-3D + MoCo v2 Checkpoint Design
+# 3D CNN + MoCo v2 Checkpoint Design
 
-Status: implementation specification. The described SSL and frozen-head
-checkpoint paths are implemented in this package.
+Status: implementation specification. The described SSL and transfer
+checkpoint paths are implemented for DenseNet121, ResNet18, MobileNetV2, and
+EfficientNet-B0.
 
 ## 1. Package scope
 
@@ -18,7 +19,8 @@ code/baselines/densenet_MoCo/
         train.sh      # reproducible launcher
     src/
         __init__.py
-        model.py      # DenseNet feature encoder, projectors, MoCo wrapper
+        backbones.py  # shared feature contract and CNN registry
+        model.py      # projectors, frozen head, and MoCo wrapper
         data.py       # two-view MRI dataset and transforms
         engine.py     # SSL loop, EMA, queue and memory logging
         memory.py     # allocated/reserved CUDA peak tracker
@@ -91,7 +93,13 @@ one opaque MoCo wrapper state dictionary:
         "current_value": float
     },
 
-    "moco_config": {...},
+    "moco_config": {
+        "backbone": "<canonical backbone>",
+        "feature_dim": 0,
+        "encoder_kwargs": {...},
+        "projection_dim": 128,
+        "queue_size": 4096
+    },
     "model_config": {...},
     "rng_state": {...},             # includes the DataLoader generator
     "config": {...},
@@ -143,9 +151,9 @@ Every run must write a `meta.json` containing at least:
 
 ```text
 {
-    "model_name": "densenet_moco",
+    "model_name": "<backbone>_moco",
     "method": "moco_v2",
-    "model_kwargs": {...},
+    "model_kwargs": {"backbone": "<canonical backbone>", ...},
     "moco_config": {...},
     "config": {...},
     "seed": 42,
@@ -231,9 +239,10 @@ Before a GPU run, tests must verify:
 reuses `common.runner` so frozen linear probing, partial fine-tuning and full
 fine-tuning share the existing validation/checkpoint/metric contract:
 
-- `frozen`: only `Linear(1024, 5)` is trainable; encoder and BatchNorm stay eval.
-- `partial`: classifier plus the last `unfreeze_last_n` DenseNet blocks and
-  `norm5` are trainable; frozen BatchNorm layers stay eval.
+- `frozen`: only the feature-dimension-specific five-class Linear head is
+  trainable; encoder and BatchNorm stay eval.
+- `partial`: classifier plus the final feature groups for the selected CNN are
+  trainable; frozen BatchNorm layers stay eval.
 - `full`: the complete encoder and classifier are trainable.
 - every mode writes validation-selected `best_acc.pt` and `best_kappa.pt`,
   standard test metrics/artifacts and `last.pt` for resume.

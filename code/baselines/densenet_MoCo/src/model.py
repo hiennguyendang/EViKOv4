@@ -1,4 +1,4 @@
-"""DenseNet-3D feature encoder and MoCo v2 wrapper."""
+"""Shared 3D CNN feature encoders and the single-GPU MoCo v2 wrapper."""
 
 from __future__ import annotations
 
@@ -9,35 +9,26 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from densenet.src.model import DenseNet
+from .backbones import (
+    DenseNetFeatureEncoder,
+    FeatureEncoder,
+    build_feature_encoder,
+    feature_encoder_config,
+    normalize_backbone,
+)
 
 
-class DenseNetFeatureEncoder(nn.Module):
-    """Reuse the supervised DenseNet topology without its classifier."""
+class FrozenFeatureHead(nn.Module):
+    """Frozen feature encoder with a trainable classification head."""
 
-    def __init__(self, **kwargs) -> None:
+    def __init__(
+        self,
+        backbone: str = "densenet121",
+        num_classes: int = 5,
+        encoder_kwargs: dict | None = None,
+    ) -> None:
         super().__init__()
-        self.backbone = DenseNet(**kwargs)
-        self.feature_dim = self.backbone.classifier.in_features
-        # The SSL encoder must expose features only; do not optimize an unused
-        # classifier copied from the supervised implementation.
-        self.backbone.classifier = nn.Identity()
-
-    def forward_features(self, x: torch.Tensor) -> torch.Tensor:
-        features = self.backbone.features(x)
-        features = F.relu(features, inplace=False)
-        return F.adaptive_avg_pool3d(features, (1, 1, 1)).flatten(1)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.forward_features(x)
-
-
-class FrozenDenseNetHead(nn.Module):
-    """Frozen query encoder with the original five-class DenseNet head."""
-
-    def __init__(self, num_classes: int = 5, encoder_kwargs: dict | None = None) -> None:
-        super().__init__()
-        self.encoder = DenseNetFeatureEncoder(**dict(encoder_kwargs or {}))
+        self.encoder: FeatureEncoder = build_feature_encoder(backbone, encoder_kwargs)
         self.classifier = nn.Linear(self.encoder.feature_dim, num_classes)
         self.freeze_encoder()
 
@@ -62,6 +53,17 @@ class FrozenDenseNetHead(nn.Module):
         yield from self.classifier.parameters()
 
 
+class FrozenDenseNetHead(FrozenFeatureHead):
+    """Backward-compatible DenseNet-only frozen head."""
+
+    def __init__(self, num_classes: int = 5, encoder_kwargs: dict | None = None) -> None:
+        super().__init__(
+            backbone="densenet121",
+            num_classes=num_classes,
+            encoder_kwargs=encoder_kwargs,
+        )
+
+
 class MLPProjector(nn.Module):
     """MoCo v2 two-layer projection head."""
 
@@ -83,6 +85,7 @@ class MoCoV2(nn.Module):
     def __init__(
         self,
         encoder_kwargs: dict | None = None,
+        backbone: str = "densenet121",
         projection_dim: int = 128,
         projector_hidden_dim: int = 1024,
         queue_size: int = 4096,
@@ -99,8 +102,9 @@ class MoCoV2(nn.Module):
         if not 0.0 <= momentum < 1.0:
             raise ValueError("momentum must be in [0, 1)")
 
-        encoder_kwargs = dict(encoder_kwargs or {})
-        self.encoder_q = DenseNetFeatureEncoder(**encoder_kwargs)
+        self.backbone = normalize_backbone(backbone)
+        self.encoder_kwargs = dict(encoder_kwargs or {})
+        self.encoder_q = build_feature_encoder(self.backbone, self.encoder_kwargs)
         self.encoder_k = copy.deepcopy(self.encoder_q)
         feature_dim = self.encoder_q.feature_dim
         self.projector_q = MLPProjector(feature_dim, projector_hidden_dim, projection_dim)
@@ -196,6 +200,7 @@ class MoCoV2(nn.Module):
 
     def model_config(self) -> dict:
         return {
+            **feature_encoder_config(self.backbone, self.encoder_kwargs),
             "feature_dim": self.encoder_q.feature_dim,
             "projection_dim": self.projection_dim,
             "projector_hidden_dim": self.projector_q.net[0].out_features,

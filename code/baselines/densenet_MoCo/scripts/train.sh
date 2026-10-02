@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DenseNet-3D + MoCo v2 launcher. Run from any directory on the server.
+# 3D CNN + MoCo v2 launcher. DenseNet121 remains the default.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."

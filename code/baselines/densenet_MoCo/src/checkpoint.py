@@ -11,7 +11,7 @@ from typing import Any
 import numpy as np
 import torch
 
-from .model import FrozenDenseNetHead, MoCoV2
+from .model import FrozenFeatureHead, MoCoV2
 
 
 def capture_rng_state(loader=None) -> dict[str, Any]:
@@ -119,7 +119,11 @@ def load_checkpoint(
         raise ValueError("unsupported MoCo checkpoint schema")
     expected = model.model_config()
     saved = payload.get("moco_config", {})
-    for key in ("projection_dim", "projector_hidden_dim", "queue_size"):
+    for key in ("backbone", "feature_dim", "projection_dim", "projector_hidden_dim", "queue_size"):
+        if key == "backbone" and key not in saved:
+            # Checkpoints written before the multi-backbone extension were
+            # DenseNet-only artifacts.
+            saved[key] = "densenet121"
         if saved.get(key) != expected[key]:
             raise ValueError(f"checkpoint mismatch for {key}: {saved.get(key)} != {expected[key]}")
 
@@ -146,6 +150,8 @@ def save_encoder_q_only(path: str | Path, model: MoCoV2, source_checkpoint: str 
     payload = {
         "schema_version": 1,
         "method": "moco_v2_encoder_q",
+        "backbone": model.backbone,
+        "encoder_config": model.model_config(),
         "encoder_q": model.encoder_q.state_dict(),
         "feature_dim": model.encoder_q.feature_dim,
         "source_checkpoint": str(source),
@@ -158,7 +164,7 @@ def save_encoder_q_only(path: str | Path, model: MoCoV2, source_checkpoint: str 
 
 def load_encoder_q_only(
     path: str | Path,
-    model: FrozenDenseNetHead,
+    model: FrozenFeatureHead,
     map_location: str | torch.device = "cpu",
 ) -> dict[str, Any]:
     """Load only the SSL query encoder into the frozen downstream model."""
@@ -166,6 +172,13 @@ def load_encoder_q_only(
     payload = torch.load(path, map_location=map_location, weights_only=False)
     if payload.get("method") != "moco_v2_encoder_q":
         raise ValueError("not an encoder_q_only MoCo artifact")
+    saved_backbone = payload.get("backbone", "densenet121")
+    model_backbone = getattr(model.encoder, "backbone_name", None)
+    if model_backbone and saved_backbone != model_backbone:
+        raise ValueError(
+            f"encoder backbone does not match downstream model: "
+            f"{saved_backbone!r} != {model_backbone!r}"
+        )
     if int(payload.get("feature_dim", -1)) != model.encoder.feature_dim:
         raise ValueError("encoder feature dimension does not match downstream head")
     model.encoder.load_state_dict(payload["encoder_q"])
