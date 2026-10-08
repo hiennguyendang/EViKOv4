@@ -16,6 +16,15 @@ The 20 GB results remain the historical anchor. Do not overwrite their output
 directories, silently merge their metrics, or treat a native 3DINO PEFT row as
 the same method/backbone as an ImageNet ViT-B PEFT row.
 
+The following work is deliberately **not** in the 80 GB queue:
+
+- ConvPass and SSF: continue all remaining seeds on the 20 GB server because
+  seed 42 already started there;
+- DA-VPT and ViaPT/C3 hybrid: skip on the 80 GB server and continue only on the
+  20 GB server if another run is later requested;
+- the outstanding MobileNet run: close it under the 20 GB/R1 lineage or create
+  a separately labelled carryover, but do not silently move it into this queue.
+
 ## Current PEFT inventory
 
 The repository currently contains the following PEFT families:
@@ -23,18 +32,19 @@ The repository currently contains the following PEFT families:
 | Method | Paper role | Current code path | Current status relevant to this queue |
 |---|---|---|---|
 | Raw VPT / VPT-Deep | learned shallow/deep visual prompts | `code/baselines/vpt/` | ViT-B baseline pending; seed 42 pilot first |
-| ConvPass | convolutional bypass adapters | `code/baselines/convpass/` | ViT-B baseline pending; native 3DINO ConvPass has seed 42 and needs seed completion |
+| ConvPass | convolutional bypass adapters | `code/baselines/convpass/` and native 3DINO runner | assigned to the 20 GB queue; not repeated here |
 | ViT-LoRA | low-rank attention adaptation | `code/baselines/lora/` | ViT-B baseline pending; native 3DINO port is not the same existing entrypoint |
 | AdaptFormer | bottleneck adapter in transformer blocks | `code/baselines/adaptformer/` | baseline code exists; no accepted result in the 20 GB table |
 | DVPT | prompt-to-image-token/context visual prompting | `code/baselines/dvpt/` | baseline code exists; no accepted result in the 20 GB table |
-| EVP | input/frequency visual prompt adaptation | `code/baselines/evp/` | baseline code exists; no accepted result in the 20 GB table |
-| SSF | scale-and-shift feature adaptation | `code/baselines/ssf/` | ViT-B baseline pending; native 3DINO SSF has seed 42 and needs seed completion |
-| DA-VPT-inspired | project metric-guided raw VPT | native 3DINO runner, `prompt_mode=davpt` | project method, not an exact paper reproduction; B2/F1 evidence already has five seeds |
-| ViaPT/C3 hybrid | project ViaPT-style PCA/context variant | `code/baselines/densetransformer_3dino/` | project hybrid, not a pure paper reproduction; do not mix with the standard PEFT table |
+| SSF | scale-and-shift feature adaptation | `code/baselines/ssf/` and native 3DINO runner | assigned to the 20 GB queue; not repeated here |
+| EVP (FFT) | input/frequency visual prompt adaptation | `code/baselines/evp/` | mandatory five-seed queue with `input_type=fft` |
+| DA-VPT-inspired | project metric-guided raw VPT | native 3DINO runner, `prompt_mode=davpt` | assigned to the 20 GB queue; not repeated here |
+| ViaPT/C3 hybrid | project ViaPT-style PCA/context variant | `code/baselines/densetransformer_3dino/` | assigned to the 20 GB queue; not repeated here |
 | EViKO DenseTransformer adapters | project pre/post DenseBus adapters | `code/baselines/densetransformer_3dino/` and `code/eviko_conv/` | project family; report separately from generic PEFT baselines |
 
-The first seven rows are the standard PEFT comparison. The last three rows
-are project methods or hybrids and must be reported in separate sections.
+The five standard methods in this 80 GB queue are raw VPT, ViT-LoRA,
+AdaptFormer, DVPT, and EVP(FFT). ConvPass and SSF remain standard PEFT methods
+scientifically, but their runs belong to the 20 GB lineage for this project.
 
 The existing native 3DINO SSF/ConvPass implementations are distinct from the
 older ViT-B implementations. Their names must include the backbone, for
@@ -49,9 +59,8 @@ example `native_3dino_ssf` versus `vitb_imagenet_ssf`.
 2. Run the full-FT code gate described in the 80 GB protocol. The current
    frozen-backbone entrypoints are not sufficient by themselves.
 3. Finish or explicitly close the outstanding MobileNet MoCo/downstream run
-   before claiming that the 20 GB queue is complete. If it is moved to the
-   borrowed server, give it a new server-specific output root and retain its
-   R1 data/protocol metadata.
+   under the 20 GB/R1 lineage before claiming that the migration queue is
+   complete.
 
 ### P1 - full fine-tuning insight runs
 
@@ -76,20 +85,19 @@ output/server_80gb_20261008/full_ft/3dino_vitl_native_r1_seed42/
 output/server_80gb_20261008/full_ft/vitl_imagenet21k_r1_seed42/
 ```
 
-### P2 - complete native 3DINO PEFT seed sets
+### P2 - 20GB PEFT continuation (outside this queue)
 
-The 20 GB server has one accepted seed for each of native 3DINO SSF and native
-3DINO ConvPass. Run seeds 43/44/45/46 with the exact same source/configuration
-to complete each five-seed group. If the seed-42 artifact was produced by a
-different source aggregate or worker protocol, rerun all five rather than
-combining incompatible rows.
+This stage is intentionally moved out of the 80 GB queue. The 20 GB server has
+the seed-42 lineage for native 3DINO SSF and ConvPass, so all remaining seeds
+must continue there with the exact accepted source/configuration.
 
-Recommended order:
+The 80 GB coordinator must not launch these rows. The 20 GB order is:
 
 1. native 3DINO ConvPass, seeds 43/44/45/46;
 2. native 3DINO SSF, seeds 43/44/45/46.
 
-These are PEFT controls on native 3DINO, not the ViT-B ImageNet baselines.
+These are PEFT controls on native 3DINO, not the ViT-B ImageNet baselines, and
+are recorded in the 20 GB results group.
 
 ### P3 - ViT-B ImageNet-21k PEFT pilots
 
@@ -100,43 +108,44 @@ do not tune from test results.
 Recommended pilot order:
 
 1. raw VPT-Deep;
-2. ConvPass;
-3. ViT-LoRA;
-4. SSF;
-5. AdaptFormer;
-6. DVPT;
-7. EVP.
+2. ViT-LoRA;
+3. AdaptFormer;
+4. DVPT;
+5. EVP with `input_type=fft`.
 
-The first four provide the simplest static-prompt, adapter, low-rank, and
-scale/shift anchors. AdaptFormer, DVPT, and EVP then add the more specialized
-mechanisms. Use the ImageNet ViT-B/16 checkpoint, not I-JEPA and not native
-3DINO, for this table.
+Use the ImageNet ViT-B/16 checkpoint, not I-JEPA and not native 3DINO, for this
+table. ConvPass and SSF are intentionally absent because their seed lineage is
+being completed on the 20 GB server.
 
 ### P4 - multi-seed PEFT completion
 
-The target seed set for a publishable comparison is `42/43/44/45/46` for each
-standard PEFT method. Seed 42 can count from P3 only when source, data,
-pretrained hash, protocol, and checkpoint-selection rule match the P4 runs.
+The target seed set for a publishable comparison is `42/43/44/45/46` for raw
+VPT, ViT-LoRA, AdaptFormer, DVPT, and EVP(FFT). EVP(FFT) is explicitly a
+five-seed requirement; do not leave it as a seed-42 pilot. Seed 42 can count
+from P3 only when source, data, pretrained hash, protocol, and
+checkpoint-selection rule match the P4 runs.
 
 Complete the groups in this order:
 
-1. raw VPT-Deep, ConvPass, ViT-LoRA, and SSF;
-2. AdaptFormer;
-3. DVPT;
-4. EVP.
+1. EVP(FFT), seeds 43/44/45/46 after its seed-42 pilot is accepted;
+2. raw VPT-Deep and ViT-LoRA, seeds 43/44/45/46;
+3. AdaptFormer and DVPT, seeds 43/44/45/46.
 
 If compute time is limited, do not distribute one or two extra seeds across
 all methods. Complete the most central groups first and report unfinished
 groups explicitly as `1/5`, `3/5`, or `4/5`.
 
-### P5 - optional project follow-ups
+### P5 - optional follow-ups
 
-Only after the full-FT anchors and standard PEFT controls are stable, consider:
+Only after the full-FT anchors and standard ViT-B PEFT controls are stable,
+consider:
 
-- additional seeds for the project ViaPT/C3 hybrid;
 - native 3DINO LoRA/AdaptFormer/DVPT/EVP ports, if a separate implementation
   audit accepts them;
 - new EViKO generator or DenseTransformer variants.
+
+DA-VPT and ViaPT/C3 are not part of this optional 80 GB queue. If they are
+revisited, use the 20 GB server and a separate queue document.
 
 Do not call a newly ported method a reproduction until its insertion point,
 trainable parameters, initialization, loss, and checkpoint behavior have been
@@ -144,8 +153,9 @@ audited against the paper and the existing code.
 
 ## Parallel execution plan
 
-Parallel PEFT execution is allowed only in the P3 pilot lane after the 80 GB
-admission tests pass.
+Parallel PEFT execution is allowed only in the P3/P4 standard ViT-B pilot and
+multi-seed lanes after the 80 GB admission tests pass. It is not allowed for
+P1 full fine-tuning.
 
 - Start with at most two independent PEFT processes on the same GPU.
 - Never overlap a full-FT process with another trainer.
@@ -157,6 +167,25 @@ admission tests pass.
 - If two PEFT peaks plus a safety margin do not fit comfortably below 80 GB,
   fall back to serial execution without changing the scientific protocol.
 
+The coding agent must first collect `nvidia-smi`, `torch.cuda.mem_get_info`,
+`nproc`, `nproc --all`, `lscpu`, cgroup `cpu.max`, effective cpuset, RAM,
+`ulimit -u`, OMP/MKL settings, and storage information. The worker budget must
+be derived from the cgroup quota/cpuset, not from host `nproc --all`.
+
+For two sessions, start with `OMP_NUM_THREADS=1` and `MKL_NUM_THREADS=1`,
+reserve two main threads per process, and cap train/eval workers using the
+formula in `80GB_SERVER_PROTOCOL_20261008.md`. Each exact method needs a short
+solo timing/memory probe followed by a paired probe. Admit the pair only if:
+
+- summed peak reserved memory is at most 80% of GPU memory;
+- no OOM, non-finite values, worker failures, or checkpoint corruption occur;
+- CPU/RAM/I/O are not saturated enough to starve the GPU;
+- paired speedup against the two solo wall times is at least `1.40x`;
+- neither job's median epoch time exceeds `1.35x` its solo median.
+
+Otherwise the coding agent must run serially. A pair that makes each job two
+or three times slower is a failed concurrency experiment, not an optimization.
+
 Operationally, a two-process pilot can reduce wall-clock time, but it does not
 create a larger batch and it does not make two runs statistically independent
 of shared hardware contention. The reported method comparison still uses the
@@ -166,11 +195,12 @@ same per-run physical batch, workers, seed, and validation selection rule.
 
 - `VPT` is raw prompt tuning; it is not DA-VPT.
 - Current DA-VPT rows are DA-VPT-inspired project runs with project protocol
-  differences; keep them outside the generic paper-baseline table.
+  differences; keep them outside this 80 GB queue and continue them only on
+  the 20 GB server if requested.
 - `DVPT` and the project generator both use context/prompt ideas, but they are
   not interchangeable implementations.
 - `ViaPT/C3` uses the project's PCA/fixed-sampling contract and must retain its
-  PCA dimension and KL settings in metadata.
+  PCA dimension and KL settings in metadata; it is excluded from this queue.
 - Full fine-tuning of ImageNet ViT-L and native 3DINO must use separate model
   builders and separate result rows.
 - Do not infer success from a checkpoint alone. A run counts only when its

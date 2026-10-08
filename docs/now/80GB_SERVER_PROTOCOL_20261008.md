@@ -102,20 +102,78 @@ for full fine-tuning and for any run whose memory or CPU usage has not been
 measured on this server.
 
 The 80 GB device may support two PEFT processes, but this is an operational
-option, not an assumption. Enable it only after both processes pass admission:
+option, not an assumption. Enable it only for the uncompleted standard PEFT
+queue. ConvPass and SSF remain on the 20 GB server because their seed-42
+lineage already started there; DA-VPT and ViaPT/C3 also remain on the 20 GB
+server. Do not split one method's seed group across servers without creating a
+new explicitly labelled protocol group.
+
+Enable two-session execution only after both the single-session and paired
+admission tests pass:
 
 1. measure peak reserved memory for each exact method/configuration;
-2. reserve at least 15-20% of physical GPU memory for allocator variance and
+2. measure the effective CPU quota, not only the host's `nproc` value;
+3. reserve at least 15-20% of physical GPU memory for allocator variance and
    evaluation/checkpoint spikes;
-3. verify that the sum of measured peaks remains below the reservation;
-4. check CPU, RAM, disk I/O, and DataLoader worker pressure;
-5. use separate output directories, logs, PIDs, and run manifests;
-6. record the concurrency profile in each run's metadata.
+4. verify that the sum of measured peaks remains below the reservation;
+5. check CPU, RAM, disk I/O, and DataLoader worker pressure;
+6. compare paired throughput with the exact same jobs run alone;
+7. use separate output directories, logs, PIDs, and run manifests;
+8. record the concurrency profile in each run's metadata.
 
 Start with at most two PEFT processes. Do not run full-FT beside PEFT, and do
 not increase to three or more processes merely because `nvidia-smi` shows free
 memory. If concurrent runs use a different worker count, treat that as a
 declared protocol variant and do not silently pool it with the serial anchor.
+
+The coding agent must compute and save at least the following intake fields:
+
+```bash
+nvidia-smi --query-gpu=name,uuid,memory.total,memory.used,memory.free,compute_mode,mig.mode.current --format=csv
+python -c "import os, torch; print('cuda=', torch.cuda.get_device_name(0)); print('mem=', torch.cuda.mem_get_info())"
+nproc
+nproc --all
+lscpu
+cat /sys/fs/cgroup/cpu.max 2>/dev/null || true
+cat /sys/fs/cgroup/cpuset.cpus.effective 2>/dev/null || true
+grep -E 'MemTotal|MemAvailable' /proc/meminfo
+ulimit -u
+```
+
+`effective_cpu_count` must come from the cpuset/quota when present. For a
+quota `q/p`, use approximately `floor(q/p)` CPUs; for a cpuset, count the
+allowed CPUs. Save both the raw values and the derived count. Do not use the
+host `nproc --all` as the worker budget when the job is inside a cgroup.
+
+With two training jobs and single-threaded BLAS, the initial worker rule is:
+
+```text
+reserved_main_threads = 2 * number_of_processes
+train_workers_per_process = min(8,
+    max(1, floor((effective_cpu_count - reserved_main_threads) /
+                 number_of_processes)))
+eval_workers_per_process = min(4, train_workers_per_process)
+OMP_NUM_THREADS = MKL_NUM_THREADS = 1
+```
+
+The agent may choose fewer workers when storage or RAM is the bottleneck, but
+must record the choice. The official serial protocol remains train NW8/eval
+NW4; a lower-worker paired profile is a declared concurrency variant.
+
+Two-session execution is accepted only when all of these hold:
+
+- no OOM, non-finite loss, worker crash, or checkpoint corruption;
+- `peak_reserved_A + peak_reserved_B <= 0.80 * gpu_memory_total`;
+- RAM remains available and the cgroup is not throttled;
+- CPU utilization is not pinned by DataLoader workers for the whole pilot;
+- storage read/write latency does not increase enough to starve the GPU;
+- paired throughput speedup is at least `1.40x` against the sum of the two
+  corresponding solo wall times;
+- each job's median epoch time in the pair is no more than `1.35x` its solo
+  median epoch time.
+
+If either throughput condition fails, use serial execution. "Two processes
+were alive" is not evidence that parallel execution was faster.
 
 Parallelism must never share a checkpoint directory or allow two controllers
 to write the same aggregate table. A single coordinator should own the queue;
@@ -153,4 +211,7 @@ sha256sum <csv> <vitl_checkpoint> <3dino_checkpoint>
 Then run the repository's relevant source/preflight and one-epoch admission
 checks. The exact CSV, MRI root, pretrained paths, virtual environment, and
 launcher arguments must be checked or supplied by the server operator before
-any queue is started.
+any queue is started. For a proposed pair, run a short solo benchmark for
+each job and then a paired benchmark with the same batch, workers, transforms,
+and seed. Save GPU telemetry, CPU/RAM telemetry, epoch timings, and the
+pass/fail decision before allowing the queue to launch paired jobs.
