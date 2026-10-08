@@ -16,6 +16,10 @@ The 20 GB results remain the historical anchor. Do not overwrite their output
 directories, silently merge their metrics, or treat a native 3DINO PEFT row as
 the same method/backbone as an ImageNet ViT-B PEFT row.
 
+All runs in this queue use the `ijepa_r1` data pipeline. The R1 name here
+refers to the input normalization/augmentation contract; it does not mean that
+the ImageNet ViT-L or native 3DINO backbone was pretrained with I-JEPA.
+
 The following work is deliberately **not** in the 80 GB queue:
 
 - ConvPass and SSF: continue all remaining seeds on the 20 GB server because
@@ -157,39 +161,48 @@ Parallel PEFT execution is allowed only in the P3/P4 standard ViT-B pilot and
 multi-seed lanes after the 80 GB admission tests pass. It is not allowed for
 P1 full fine-tuning.
 
-- Start with at most two independent PEFT processes on the same GPU.
+- Start with two independent PEFT processes on the same GPU; increase to
+  three or four only when the N-way admission test passes.
 - Never overlap a full-FT process with another trainer.
 - Never run two processes that write the same output directory, PID file,
   checkpoint, or live-table row.
 - Assign unique run IDs and capture the exact concurrency profile in metadata.
-- Keep final multi-seed confirmation runs serial if concurrency changes worker
-  scheduling, CPU contention, or observed memory behavior.
-- If two PEFT peaks plus a safety margin do not fit comfortably below 80 GB,
-  fall back to serial execution without changing the scientific protocol.
+- All runs in one aggregate must use the same R1 data pipeline and the same
+  train/eval worker profile. The current R1 augmentation consumes worker-local
+  RNG, so changing workers can change the training samples and trajectory.
+- Keep final multi-seed confirmation runs serial if the paired profile changes
+  the worker count or if concurrency changes CPU/I/O behavior materially.
+- If the N PEFT peaks plus a safety margin do not fit comfortably below 80 GB,
+  use the largest smaller N that passes, or fall back to serial execution
+  without changing the scientific protocol.
 
 The coding agent must first collect `nvidia-smi`, `torch.cuda.mem_get_info`,
 `nproc`, `nproc --all`, `lscpu`, cgroup `cpu.max`, effective cpuset, RAM,
 `ulimit -u`, OMP/MKL settings, and storage information. The worker budget must
 be derived from the cgroup quota/cpuset, not from host `nproc --all`.
 
-For two sessions, start with `OMP_NUM_THREADS=1` and `MKL_NUM_THREADS=1`,
+For N sessions, start with `OMP_NUM_THREADS=1` and `MKL_NUM_THREADS=1`,
 reserve two main threads per process, and cap train/eval workers using the
 formula in `80GB_SERVER_PROTOCOL_20261008.md`. Each exact method needs a short
-solo timing/memory probe followed by a paired probe. Admit the pair only if:
+solo timing/memory probe followed by an N-way probe. Admit N only if:
 
 - summed peak reserved memory is at most 80% of GPU memory;
 - no OOM, non-finite values, worker failures, or checkpoint corruption occur;
 - CPU/RAM/I/O are not saturated enough to starve the GPU;
-- paired speedup against the two solo wall times is at least `1.40x`;
-- neither job's median epoch time exceeds `1.35x` its solo median.
+- aggregate speedup against the sum of solo wall times is at least
+  `max(1.5, 0.75 * N)`;
+- no job's median epoch time exceeds `1.50x` its solo median;
+- no sustained disk `iowait` or read-latency increase indicates input thrash.
 
-Otherwise the coding agent must run serially. A pair that makes each job two
-or three times slower is a failed concurrency experiment, not an optimization.
+For EVP-FFT, default to serial because it is I/O-heavy; N>1 needs a dedicated
+I/O benchmark. Otherwise the coding agent may use the largest N in `{1,2,3,4}`
+that passes all gates. A pack that makes each job two or three times slower is
+a failed concurrency experiment, not an optimization.
 
-Operationally, a two-process pilot can reduce wall-clock time, but it does not
-create a larger batch and it does not make two runs statistically independent
-of shared hardware contention. The reported method comparison still uses the
-same per-run physical batch, workers, seed, and validation selection rule.
+Operationally, an N-process pilot can reduce wall-clock time, but it does not
+create a larger batch and it does not make runs statistically independent of
+shared hardware contention. The reported method comparison still uses the same
+per-run physical batch, worker profile, seed, and validation selection rule.
 
 ## Method-specific cautions
 

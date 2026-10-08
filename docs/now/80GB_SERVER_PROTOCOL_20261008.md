@@ -41,6 +41,7 @@ Unless a run is explicitly labelled as an admission or diagnostic probe, use:
 | loss | focal loss, gamma `1.2` |
 | checkpoint selection | validation Accuracy; retain the best-validation-QWK checkpoint separately |
 | test usage | evaluate the selected checkpoint once; never select by test metrics |
+| data pipeline | `ijepa_r1` for every scientific run in this queue |
 
 `--mode ordinal` means the five KL labels in this repository. It does not by
 itself mean CORAL, CORN, or an ordinal loss.
@@ -49,6 +50,43 @@ The final report for every run must retain Accuracy, QWK/Kappa, MAE, RMSE,
 within-one Accuracy, macro OvR AUC, per-class AUC, macro/per-class F1,
 confusion matrix, ECE/reliability data when supported, and training/validation
 curves. The same checkpoint must produce the reported test metrics.
+
+## R1 augmentation and worker reproducibility
+
+The current source does **not** support the claim that changing
+`num_workers` is result-neutral for R1 training.
+
+The relevant path is:
+
+- `code/baselines/common/data.py` selects `ijepa_r1` and installs
+  `seed_worker` plus a seeded DataLoader generator;
+- `code/baselines/ijepa/data.py` implements R1 `RandomResizedCrop3D` and
+  `RandomFlip3D` using the worker-local PyTorch RNG;
+- `code/baselines/densenet_MoCo/src/data.py` uses the same worker seeding for
+  MoCo two-view transforms and downstream loaders;
+- `code/baselines/common/checkpoint.py` restores process and loader-generator
+  state, but explicitly does not restore worker-local RNG state.
+
+Therefore, changing the worker count can change which worker consumes which
+random stream, which changes the crop/flip (and two-view MoCo augmentations)
+assigned to samples. It can also change resume trajectories. This is a
+training reproducibility issue, not merely a throughput issue. Evaluation R1
+uses deterministic foreground normalization, so worker count should not change
+prediction values except through ordering or an implementation bug.
+
+Until the transforms are refactored to use a per-sample stateless RNG keyed by
+`(global_seed, epoch, sample_index, view_id)`, use one fixed worker profile for
+all runs that will be pooled into the same result group. The server may tune
+that profile for throughput before the queue starts, but it must then freeze
+the selected train/eval worker counts in every run manifest. A run with a
+different worker profile is a declared protocol variant, not an interchangeable
+replicate.
+
+The coding agent may qualify a future worker-invariance refactor only after
+comparing, for identical seed/source/data, sample-index order, augmented-tensor
+hashes, first-epoch losses/gradients, and resumed trajectories across worker
+counts. The current code should be treated as **worker-sensitive** without
+that refactor.
 
 ## Backbone and pretrained-weight contract
 
@@ -101,15 +139,15 @@ The scientific default is one training process at a time. This is mandatory
 for full fine-tuning and for any run whose memory or CPU usage has not been
 measured on this server.
 
-The 80 GB device may support two PEFT processes, but this is an operational
-option, not an assumption. Enable it only for the uncompleted standard PEFT
+The 80 GB device may support two, three, or four PEFT processes, but this is an
+operational option, not an assumption. Enable it only for the uncompleted standard PEFT
 queue. ConvPass and SSF remain on the 20 GB server because their seed-42
 lineage already started there; DA-VPT and ViaPT/C3 also remain on the 20 GB
 server. Do not split one method's seed group across servers without creating a
 new explicitly labelled protocol group.
 
-Enable two-session execution only after both the single-session and paired
-admission tests pass:
+Enable N-session execution only after both the single-session and N-session
+admission tests pass. N may be 2, 3, or 4; it is not fixed in advance:
 
 1. measure peak reserved memory for each exact method/configuration;
 2. measure the effective CPU quota, not only the host's `nproc` value;
@@ -121,10 +159,10 @@ admission tests pass:
 7. use separate output directories, logs, PIDs, and run manifests;
 8. record the concurrency profile in each run's metadata.
 
-Start with at most two PEFT processes. Do not run full-FT beside PEFT, and do
-not increase to three or more processes merely because `nvidia-smi` shows free
-memory. If concurrent runs use a different worker count, treat that as a
-declared protocol variant and do not silently pool it with the serial anchor.
+Start with N=2. Increase to N=3 or N=4 only when the exact admission criteria
+below pass. Do not run full-FT beside PEFT. If concurrent runs use a different
+worker count, treat that as a declared protocol variant and do not silently
+pool it with the serial anchor.
 
 The coding agent must compute and save at least the following intake fields:
 
@@ -138,6 +176,8 @@ cat /sys/fs/cgroup/cpu.max 2>/dev/null || true
 cat /sys/fs/cgroup/cpuset.cpus.effective 2>/dev/null || true
 grep -E 'MemTotal|MemAvailable' /proc/meminfo
 ulimit -u
+iostat -xz 1 10 2>/dev/null || true
+vmstat 1 10
 ```
 
 `effective_cpu_count` must come from the cpuset/quota when present. For a
@@ -145,35 +185,40 @@ quota `q/p`, use approximately `floor(q/p)` CPUs; for a cpuset, count the
 allowed CPUs. Save both the raw values and the derived count. Do not use the
 host `nproc --all` as the worker budget when the job is inside a cgroup.
 
-With two training jobs and single-threaded BLAS, the initial worker rule is:
+With N training jobs and single-threaded BLAS, the initial worker rule is:
 
 ```text
-reserved_main_threads = 2 * number_of_processes
+reserved_main_threads = 2 * N
 train_workers_per_process = min(8,
     max(1, floor((effective_cpu_count - reserved_main_threads) /
-                 number_of_processes)))
+                 N)))
 eval_workers_per_process = min(4, train_workers_per_process)
 OMP_NUM_THREADS = MKL_NUM_THREADS = 1
 ```
 
 The agent may choose fewer workers when storage or RAM is the bottleneck, but
-must record the choice. The official serial protocol remains train NW8/eval
-NW4; a lower-worker paired profile is a declared concurrency variant.
+must record the choice. Because R1 augmentation is worker-sensitive, the
+selected worker count must be identical across all runs in the result group.
+The official serial anchor remains train NW8/eval NW4; a lower-worker N-session
+profile is a declared concurrency variant.
 
-Two-session execution is accepted only when all of these hold:
+N-session execution is accepted only when all of these hold:
 
 - no OOM, non-finite loss, worker crash, or checkpoint corruption;
-- `peak_reserved_A + peak_reserved_B <= 0.80 * gpu_memory_total`;
+- `sum(peak_reserved_i) <= 0.80 * gpu_memory_total`;
 - RAM remains available and the cgroup is not throttled;
 - CPU utilization is not pinned by DataLoader workers for the whole pilot;
 - storage read/write latency does not increase enough to starve the GPU;
-- paired throughput speedup is at least `1.40x` against the sum of the two
-  corresponding solo wall times;
-- each job's median epoch time in the pair is no more than `1.35x` its solo
-  median epoch time.
+- aggregate throughput speedup is at least `max(1.5, 0.75 * N)` against the
+  sum of the corresponding solo wall times;
+- every job's median epoch time is no more than `1.50x` its solo median;
+- no sustained disk `iowait` or read-latency increase indicates input thrash.
 
-If either throughput condition fails, use serial execution. "Two processes
-were alive" is not evidence that parallel execution was faster.
+For EVP-FFT, default to serial execution because the transform is I/O-heavy;
+N>1 requires a separate paired I/O benchmark. For ordinary PEFT, N=3 or N=4
+is acceptable only if the same worker profile and throughput gates pass. If any
+condition fails, use the largest smaller N that passes. "N processes were
+alive" is not evidence that parallel execution was faster.
 
 Parallelism must never share a checkpoint directory or allow two controllers
 to write the same aggregate table. A single coordinator should own the queue;
@@ -211,7 +256,11 @@ sha256sum <csv> <vitl_checkpoint> <3dino_checkpoint>
 Then run the repository's relevant source/preflight and one-epoch admission
 checks. The exact CSV, MRI root, pretrained paths, virtual environment, and
 launcher arguments must be checked or supplied by the server operator before
-any queue is started. For a proposed pair, run a short solo benchmark for
-each job and then a paired benchmark with the same batch, workers, transforms,
-and seed. Save GPU telemetry, CPU/RAM telemetry, epoch timings, and the
-pass/fail decision before allowing the queue to launch paired jobs.
+any queue is started. For a proposed N-session pack, run a short solo
+benchmark for each job and then an N-way benchmark with the same batch,
+workers, transforms, and seed. Save GPU telemetry, CPU/RAM/I/O telemetry,
+epoch timings, worker profile, and the pass/fail decision before allowing the
+queue to launch the pack. During the benchmark, also record
+`nvidia-smi dmon -s pucm`, `iostat -xz`, and `pidstat -dur` when available;
+the agent must identify the trainer PIDs rather than relying only on aggregate
+host utilization.
