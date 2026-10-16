@@ -35,6 +35,40 @@ def count_trainable_params(model):
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
+def validate_full_finetune_model(model):
+    """Fail closed unless every model parameter will be trained and checkpointed."""
+    if not bool(getattr(model, "full_finetune", False)):
+        raise RuntimeError("full fine-tuning was requested but the model did not enable it")
+    parameters = list(model.parameters())
+    frozen = [name for name, parameter in model.named_parameters() if not parameter.requires_grad]
+    if frozen:
+        raise RuntimeError(f"full fine-tuning model has frozen parameters: {frozen[:8]}")
+    if not parameters:
+        raise RuntimeError("full fine-tuning model has no parameters")
+    if bool(getattr(model, "checkpoint_trainable_only", False)):
+        raise RuntimeError("full fine-tuning cannot use trainable-only model checkpoints")
+    return sum(parameter.numel() for parameter in parameters)
+
+
+def validate_optimizer_covers_model(model, optimizer):
+    """Check that optimizer parameter groups contain every trainable tensor once."""
+    required = {id(parameter) for parameter in model.parameters() if parameter.requires_grad}
+    actual_list = [
+        parameter
+        for group in optimizer.param_groups
+        for parameter in group["params"]
+    ]
+    actual = {id(parameter) for parameter in actual_list}
+    if len(actual_list) != len(actual):
+        raise RuntimeError("optimizer contains duplicate parameter entries")
+    missing = required - actual
+    extra = actual - required
+    if missing or extra:
+        raise RuntimeError(
+            f"optimizer/model parameter mismatch: missing={len(missing)} extra={len(extra)}"
+        )
+
+
 def save_trainable_parameters(model, save_path):
     names = {n for n, p in model.named_parameters() if p.requires_grad}
     sd = {k: v.cpu() for k, v in model.state_dict().items() if k in names}
@@ -83,7 +117,8 @@ def restore_rng_state(state: dict[str, Any] | None, loader=None) -> None:
 
 def save_checkpoint(model, optimizer, scheduler, epoch, train_loss, val_loss,
                     train_metrics, val_metrics, save_path, state=None,
-                    additional_info=None, rng_state=None) -> str:
+                    additional_info=None, rng_state=None,
+                    include_optimizer_state=True) -> str:
     trainable = [n for n, p in model.named_parameters() if p.requires_grad]
     # Large frozen PEFT backbones need not be duplicated in every checkpoint:
     # they are rebuilt from pretrained_path before adapter/head weights load.
@@ -100,8 +135,10 @@ def save_checkpoint(model, optimizer, scheduler, epoch, train_loss, val_loss,
     ckpt = {
         "epoch": epoch, "model_state_dict": sd,
         "partial_model_state": partial_model_state,
-        "optimizer_state_dict": optimizer.state_dict(),
-        "scheduler_state_dict": scheduler.state_dict() if scheduler else None,
+        "optimizer_state_dict": optimizer.state_dict() if include_optimizer_state else None,
+        "scheduler_state_dict": (
+            scheduler.state_dict() if scheduler and include_optimizer_state else None
+        ),
         "train_loss": train_loss, "val_loss": val_loss,
         "train_metrics": train_metrics, "val_metrics": val_metrics,
         "trainable_param_names": trainable,

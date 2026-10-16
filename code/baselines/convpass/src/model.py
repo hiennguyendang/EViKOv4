@@ -88,7 +88,7 @@ class Convpass(nn.Module):
     """Adapter bypass tích chập 3D. grid_size=(gd,gh,gw) là lưới patch của ViT (không kể
     cls token). Notebook gốc hard-code 10x10x10; ở đây truyền động để dựng ViT nhỏ."""
 
-    def __init__(self, conv_dim=8, xavier_init=False, grid_size=(10, 10, 10)):
+    def __init__(self, conv_dim=8, xavier_init=False, grid_size=(10, 10, 10), dim=768):
         super().__init__()
 
         self.adapter_conv = nn.Conv3d(conv_dim, conv_dim, 3, 1, 1)
@@ -99,8 +99,8 @@ class Convpass(nn.Module):
             self.adapter_conv.weight.data[:, :, 1, 1, 1] += torch.eye(conv_dim, dtype=torch.float)
         nn.init.zeros_(self.adapter_conv.bias)
 
-        self.adapter_down = nn.Linear(768, conv_dim)  # equivalent to 1 * 1 Conv
-        self.adapter_up = nn.Linear(conv_dim, 768)  # equivalent to 1 * 1 Conv
+        self.adapter_down = nn.Linear(dim, conv_dim)  # equivalent to 1 * 1 Conv
+        self.adapter_up = nn.Linear(conv_dim, dim)  # equivalent to 1 * 1 Conv
         nn.init.xavier_uniform_(self.adapter_down.weight)
         nn.init.zeros_(self.adapter_down.bias)
         nn.init.zeros_(self.adapter_up.weight)
@@ -142,8 +142,8 @@ class Transformer(nn.Module):
         self.layers = nn.ModuleList([])
 
         for _ in range(depth):
-            pre_adapter = Convpass(conv_dim, xavier_init=True, grid_size=grid_size)
-            post_adapter = Convpass(conv_dim, xavier_init=True, grid_size=grid_size)
+            pre_adapter = Convpass(conv_dim, xavier_init=True, grid_size=grid_size, dim=dim)
+            post_adapter = Convpass(conv_dim, xavier_init=True, grid_size=grid_size, dim=dim)
             attn = Attention(dim, heads=heads, dim_head=dim_head, dropout=dropout)
             ff = FeedForward(dim, mlp_dim, dropout=dropout)
             self.layers.append(nn.ModuleList([

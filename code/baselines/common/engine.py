@@ -232,11 +232,14 @@ def validate(model, loader, criterion, device, epoch, num_classes, amp=False):
 
 
 def train(model, train_loader, val_loader, criterion, optimizer, scheduler,
-          device, cfg, state=None):
+          device, cfg, state=None, start_epoch_override=None):
     os.makedirs(cfg.out_dir, exist_ok=True)
     if state is None:
         state = TrainingState()
     key = cfg.early_stop_metric
+    full_finetune = bool((cfg.model_kwargs or {}).get("full_finetune", False))
+    if full_finetune and key != "accuracy":
+        raise RuntimeError("full fine-tuning queue requires validation-Accuracy checkpoint selection")
     nc = cfg.num_classes
     last_path = os.path.join(cfg.out_dir, "last.pt")
     best_path = os.path.join(cfg.out_dir, "best.pt")            # theo early_stop_metric
@@ -250,6 +253,10 @@ def train(model, train_loader, val_loader, criterion, optimizer, scheduler,
         if isinstance(st, dict):
             for k, v in st.items():
                 setattr(state, k, v)
+    if start_epoch_override is not None:
+        if not 0 <= int(start_epoch_override) <= int(cfg.epochs):
+            raise ValueError(f"invalid start_epoch_override={start_epoch_override}")
+        start_epoch = int(start_epoch_override)
 
     min_epochs = getattr(cfg, "min_epochs_before_early_stop", 25)
     logging.info(f"START TRAIN | epochs={cfg.epochs} patience={cfg.patience} "
@@ -289,13 +296,17 @@ def train(model, train_loader, val_loader, criterion, optimizer, scheduler,
         if acc_improved:
             state.val_acc_max = acc
             save_checkpoint(model, optimizer, scheduler, epoch, tr_loss, va_loss,
-                            tr_m, va_m, best_acc_path, state=state)
+                            tr_m, va_m, best_acc_path, state=state,
+                            include_optimizer_state=not full_finetune)
             logging.info(f"  new best_acc={acc:.4f} -> best_acc.pt")
         if kap_improved:
             state.val_kappa_max = kap
-            save_checkpoint(model, optimizer, scheduler, epoch, tr_loss, va_loss,
-                            tr_m, va_m, best_kappa_path, state=state)
-            logging.info(f"  new best_kappa={kap:.4f} -> best_kappa.pt")
+            if not full_finetune:
+                save_checkpoint(model, optimizer, scheduler, epoch, tr_loss, va_loss,
+                                tr_m, va_m, best_kappa_path, state=state)
+                logging.info(f"  new best_kappa={kap:.4f} -> best_kappa.pt")
+            else:
+                logging.info(f"  new best validation kappa={kap:.4f} (metric retained; no second checkpoint)")
 
         # best.pt = bản theo early_stop_metric (giữ tương thích downstream) + điều khiển early stop
         if key == "accuracy":
@@ -310,12 +321,17 @@ def train(model, train_loader, val_loader, criterion, optimizer, scheduler,
         if key_improved:
             state.best_epoch = epoch
             state.epoch_since_improvement = 0
-            if src and os.path.isfile(src):
+            if full_finetune:
+                # best_acc.pt is the declared validation-selected checkpoint;
+                # do not duplicate its multi-GB state in best.pt.
+                state.best_model_path = best_acc_path
+            elif src and os.path.isfile(src):
                 shutil.copyfile(src, best_path)      # copy thay vì serialize lại
+                state.best_model_path = best_path
             else:
                 save_checkpoint(model, optimizer, scheduler, epoch, tr_loss, va_loss,
                                 tr_m, va_m, best_path, state=state)
-            state.best_model_path = best_path
+                state.best_model_path = best_path
         else:
             state.epoch_since_improvement += 1
 

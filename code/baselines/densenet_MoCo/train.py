@@ -310,6 +310,9 @@ def run_ssl(args: argparse.Namespace, device: torch.device, preflight: dict) -> 
         "moco_config": model.model_config(),
         "config": config,
         "seed": args.seed,
+        "trainable_parameters": sum(p.numel() for p in model.query_parameters()),
+        "total_parameters": sum(p.numel() for p in model.parameters()),
+        "parameter_count_scope": "trainable=query encoder+projector; total=query+EMA key branches; buffers excluded",
         "environment": environment_info(device),
         "preflight": preflight,
         "data": {

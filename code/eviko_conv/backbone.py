@@ -328,7 +328,10 @@ def build_3dino_backbone(path, in_ch=1, patch=(12, 16, 16), num_patches=1000, fr
     new = {}
     omitted_source = {}
     for k, v in sd.items():
-        if k.startswith(("register_tokens", "mask_token", "head", "pre_logits", "fc_norm")):
+        if k.startswith((
+            "register_tokens", "mask_token", "head", "dino_head", "ibot_head",
+            "pre_logits", "fc_norm"
+        )):
             omitted_source[k] = "source-only register/mask/classifier tensor"
             continue                                   # bỏ token/head không dùng
         if k == "patch_embed.proj.weight":

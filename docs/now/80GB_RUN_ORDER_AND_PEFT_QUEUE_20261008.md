@@ -1,4 +1,4 @@
-# 80GB server run order and PEFT queue - 2026-10-08
+# 80GB server run order and PEFT queue - updated 2026-10-10
 
 ## Scope
 
@@ -8,8 +8,9 @@ views that are not available from the 20 GB migration:
 1. full fine-tuning of native 3DINO ViT-L/24;
 2. full fine-tuning of ImageNet-21k ViT-L/16 inflated to 3D.
 
-It also completes the PEFT comparison, including methods that were not run or
-currently have fewer than five seeds. The canonical protocol is in
+It also runs all seven standard PEFT methods on native 3DINO ViT-L/24. The
+2026-10-10 user instruction supersedes the earlier method/backbone assignment
+below: no ConvPass or SSF exception. The canonical protocol is in
 `80GB_SERVER_PROTOCOL_20261008.md`.
 
 The 20 GB results remain the historical anchor. Do not overwrite their output
@@ -20,10 +21,8 @@ All runs in this queue use the `ijepa_r1` data pipeline. The R1 name here
 refers to the input normalization/augmentation contract; it does not mean that
 the ImageNet ViT-L or native 3DINO backbone was pretrained with I-JEPA.
 
-The following work is deliberately **not** in the 80 GB queue:
+The following project-specific work remains outside this standard-PEFT queue:
 
-- ConvPass and SSF: continue all remaining seeds on the 20 GB server because
-  seed 42 already started there;
 - DA-VPT and ViaPT/C3 hybrid: skip on the 80 GB server and continue only on the
   20 GB server if another run is later requested;
 - the outstanding MobileNet run: close it under the 20 GB/R1 lineage or create
@@ -46,9 +45,10 @@ The repository currently contains the following PEFT families:
 | ViaPT/C3 hybrid | project ViaPT-style PCA/context variant | `code/baselines/densetransformer_3dino/` | assigned to the 20 GB queue; not repeated here |
 | EViKO DenseTransformer adapters | project pre/post DenseBus adapters | `code/baselines/densetransformer_3dino/` and `code/eviko_conv/` | project family; report separately from generic PEFT baselines |
 
-The five standard methods in this 80 GB queue are raw VPT, ViT-LoRA,
-AdaptFormer, DVPT, and EVP(FFT). ConvPass and SSF remain standard PEFT methods
-scientifically, but their runs belong to the 20 GB lineage for this project.
+The seven standard methods in the current 80 GB queue are raw VPT, ViT-LoRA,
+AdaptFormer, DVPT, EVP(FFT), SSF, and ConvPass. All use the native 3DINO
+checkpoint, `ijepa_r1`, and seeds 42–46. This is a new run lineage and does not
+reuse seed-42 metrics from the separate 20 GB server.
 
 The existing native 3DINO SSF/ConvPass implementations are distinct from the
 older ViT-B implementations. Their names must include the backbone, for
@@ -56,17 +56,18 @@ example `native_3dino_ssf` versus `vitb_imagenet_ssf`.
 
 ## Queue and priority
 
-### P0 - server intake and carryover
+### P0 - server intake and carryover (intake resolved)
 
-1. Resolve and hash the CSV, MRI root/sample, ImageNet ViT-L checkpoint, and
-   native 3DINO checkpoint.
-2. Run the full-FT code gate described in the 80 GB protocol. The current
-   frozen-backbone entrypoints are not sufficient by themselves.
+1. The current paths are `/network-volume/hungph/data/unified_xray_mri_label.csv`,
+   `/network-volume/hungph/data/SAG_3D_DESS_v2_full/MRI_Numpy`, and this
+   workspace's `pretrained/` directory. Per-run manifests record hashes.
+2. The native 3DINO and ImageNet ViT-L B8/BF16 full-FT admissions passed; see
+   the seed-42 `admission_status.json` artifacts under `output/server_80gb_20261008/full_ft/`.
 3. Finish or explicitly close the outstanding MobileNet MoCo/downstream run
    under the 20 GB/R1 lineage before claiming that the migration queue is
    complete.
 
-### P1 - full fine-tuning insight runs
+### P1 - full fine-tuning insight runs (completed)
 
 Run these serially because they train the large backbone and are the most
 important capacity/adaptation controls.
@@ -76,10 +77,9 @@ important capacity/adaptation controls.
 | 1 | Native 3DINO ViT-L/24 full fine-tuning | 42, then 43/44/45/46 | seed 42 is the admission/final pilot; continue to five seeds only with the same accepted full-FT implementation |
 | 2 | ImageNet-21k ViT-L/16 inflated to 3D full fine-tuning | 42, then 43/44/45/46 | keep separate from native 3DINO; no random fallback and no ViT-B-shaped loader |
 
-The target is five seeds for both families. If the available borrowing window
-does not allow that, complete seed 42 and then 43/44 before starting secondary
-PEFT work; label a three-seed result as exploratory rather than pretending it
-is a five-seed comparison.
+Both families have seed 42–46 artifacts under `output/server_80gb_20261008/full_ft/`.
+The current live-results table is the status source; the next queue stage is
+the seven-method native 3DINO PEFT matrix below.
 
 Required output names should encode backbone, training mode, protocol, and
 seed, for example:
@@ -89,92 +89,71 @@ output/server_80gb_20261008/full_ft/3dino_vitl_native_r1_seed42/
 output/server_80gb_20261008/full_ft/vitl_imagenet21k_r1_seed42/
 ```
 
-### P2 - 20GB PEFT continuation (outside this queue)
+The current workspace exposes these entrypoints:
 
-This stage is intentionally moved out of the 80 GB queue. The 20 GB server has
-the seed-42 lineage for native 3DINO SSF and ConvPass, so all remaining seeds
-must continue there with the exact accepted source/configuration.
+- ImageNet ViT-L/16: `python code/baselines/densetransformer/train.py --full_finetune --dim 1024 --depth 24 --heads 16 --mlp_dim 4096 --dim_head 64 ...`
+- Native 3DINO ViT-L/24: `python code/baselines/densetransformer_3dino/train.py --full_finetune ...`
 
-The 80 GB coordinator must not launch these rows. The 20 GB order is:
+Use the protocol's exact data/pretrained paths, R1 pipeline, B8/eval-B4,
+BF16, NW8/NW4, 30 epochs, seed, and validation-Accuracy selection. Seed 42
+uses `--admission_then_continue --stop_after_epoch 1`: it verifies the first
+epoch and checkpoint resume before continuing the same run. Keep the worker
+profile fixed across the five seeds within each backbone group. The 80GB
+results updater writes these two groups into the marked section of
+`docs/now/HUNGPH_LIVE_RESULTS_20GB.md`, keeping the separate 20GB comparison
+tables intact.
 
-1. native 3DINO ConvPass, seeds 43/44/45/46;
-2. native 3DINO SSF, seeds 43/44/45/46.
+### P2 - native 3DINO PEFT, five seeds per method
 
-These are PEFT controls on native 3DINO, not the ViT-B ImageNet baselines, and
-are recorded in the 20 GB results group.
+Run the complete matrix below. Method code lives in
+`code/baselines/densetransformer_3dino/src/native_peft.py`, invoked through
+`code/baselines/densetransformer_3dino/train.py`.
 
-### P3 - ViT-B ImageNet-21k PEFT pilots
+| Method | Native implementation | Seeds | Run prefix |
+|---|---|---|---|
+| Raw VPT-Deep | prompts at all 24 blocks; 8 prompts, prompt dim 64 | 42–46 | `3dino_vpt_r1` |
+| LoRA | rank 4, alpha 4 on Q/V in all blocks | 42–46 | `3dino_lora_r1` |
+| AdaptFormer | bottleneck 64 at all blocks | 42–46 | `3dino_adaptformer_r1` |
+| DVPT | 50 prompts, latent dim 20, per-block shared MLP | 42–46 | `3dino_dvpt_r1` |
+| EVP (FFT) | scale factor 4, frequency parameter 0.25 | 42–46 | `3dino_evp_fft_r1` |
+| ConvPass | conv bottleneck 16, pre/post bypasses | 42–46 | `3dino_convpass_r1` |
+| SSF | scale/shift across patch, block and final features | 42–46 | `3dino_ssf_r1` |
 
-Run one seed-42 pilot for every standard baseline that is still missing. Keep
-the method defaults already encoded in its source and record all method knobs;
-do not tune from test results.
+Use `/network-volume/hungph/data/unified_xray_mri_label.csv`, MRI root
+`/network-volume/hungph/data/SAG_3D_DESS_v2_full/MRI_Numpy`, pretrained
+`pretrained/3dino_vit_weights.pth`, and output root
+`output/server_80gb_20261008/native_3dino_peft/`. Keep these rows separate
+from previous 20 GB seed-42 runs because their manifests, source/pretrained
+hashes and worker profile define a new lineage.
 
-Recommended pilot order:
+Before full runs, the queue performs one-epoch BF16/R1 admission for each
+method, validates pretrained loading and trainable-only checkpoint resume,
+then tests proposed pairs. It writes all 35 runs with the official B8/eval-B4,
+focal gamma 1.2, Adam/OneCycle, 30-epoch horizon and validation-Accuracy
+selection. Only the selected `best_acc.pt` is evaluated on test.
 
-1. raw VPT-Deep;
-2. ViT-LoRA;
-3. AdaptFormer;
-4. DVPT;
-5. EVP with `input_type=fft`.
-
-Use the ImageNet ViT-B/16 checkpoint, not I-JEPA and not native 3DINO, for this
-table. ConvPass and SSF are intentionally absent because their seed lineage is
-being completed on the 20 GB server.
-
-### P4 - multi-seed PEFT completion
-
-The target seed set for a publishable comparison is `42/43/44/45/46` for raw
-VPT, ViT-LoRA, AdaptFormer, DVPT, and EVP(FFT). EVP(FFT) is explicitly a
-five-seed requirement; do not leave it as a seed-42 pilot. Seed 42 can count
-from P3 only when source, data, pretrained hash, protocol, and
-checkpoint-selection rule match the P4 runs.
-
-Complete the groups in this order:
-
-1. EVP(FFT), seeds 43/44/45/46 after its seed-42 pilot is accepted;
-2. raw VPT-Deep and ViT-LoRA, seeds 43/44/45/46;
-3. AdaptFormer and DVPT, seeds 43/44/45/46.
-
-If compute time is limited, do not distribute one or two extra seeds across
-all methods. Complete the most central groups first and report unfinished
-groups explicitly as `1/5`, `3/5`, or `4/5`.
-
-### P5 - optional follow-ups
-
-Only after the full-FT anchors and standard ViT-B PEFT controls are stable,
-consider:
-
-- native 3DINO LoRA/AdaptFormer/DVPT/EVP ports, if a separate implementation
-  audit accepts them;
-- new EViKO generator or DenseTransformer variants.
-
-DA-VPT and ViaPT/C3 are not part of this optional 80 GB queue. If they are
-revisited, use the 20 GB server and a separate queue document.
-
-Do not call a newly ported method a reproduction until its insertion point,
-trainable parameters, initialization, loss, and checkpoint behavior have been
-audited against the paper and the existing code.
+Results are refreshed in the managed 80 GB section of
+`docs/now/HUNGPH_LIVE_RESULTS_20GB.md` after each completed run pair.
 
 ## Parallel execution plan
 
-Parallel PEFT execution is allowed only in the P3/P4 standard ViT-B pilot and
-multi-seed lanes after the 80 GB admission tests pass. It is not allowed for
-P1 full fine-tuning.
+Parallel PEFT execution is allowed only after the method-specific solo and
+pair admission tests pass. It is not allowed for full fine-tuning.
 
-- Start with two independent PEFT processes on the same GPU; increase to
-  three or four only when the N-way admission test passes.
+- The current queue admits at most two PEFT processes; no N=3/4 attempt is
+  planned in this run batch.
 - Never overlap a full-FT process with another trainer.
 - Never run two processes that write the same output directory, PID file,
   checkpoint, or live-table row.
 - Assign unique run IDs and capture the exact concurrency profile in metadata.
-- All runs in one aggregate must use the same R1 data pipeline and the same
-  train/eval worker profile. The current R1 augmentation consumes worker-local
-  RNG, so changing workers can change the training samples and trajectory.
-- Keep final multi-seed confirmation runs serial if the paired profile changes
-  the worker count or if concurrency changes CPU/I/O behavior materially.
-- If the N PEFT peaks plus a safety margin do not fit comfortably below 80 GB,
-  use the largest smaller N that passes, or fall back to serial execution
-  without changing the scientific protocol.
+- All 35 runs use the same R1 data pipeline and worker profile. The current
+  target is train NW6/eval NW3 from the measured 16-CPU quota; this is fixed
+  across every seed and method. R1 consumes worker-local RNG, so changing NW
+  changes the experiment.
+- Keep each method paired with the same partner at every seed after its pair
+  gate passes. Fall back to serial for all seeds of that pair if any gate fails.
+- If either pair fails memory, speed, or stability gates, run every seed of
+  that pair serially with the same NW6/EW3 profile.
 
 The coding agent must first collect `nvidia-smi`, `torch.cuda.mem_get_info`,
 `nproc`, `nproc --all`, `lscpu`, cgroup `cpu.max`, effective cpuset, RAM,
@@ -194,10 +173,9 @@ solo timing/memory probe followed by an N-way probe. Admit N only if:
 - no job's median epoch time exceeds `1.50x` its solo median;
 - no sustained disk `iowait` or read-latency increase indicates input thrash.
 
-For EVP-FFT, default to serial because it is I/O-heavy; N>1 needs a dedicated
-I/O benchmark. Otherwise the coding agent may use the largest N in `{1,2,3,4}`
-that passes all gates. A pack that makes each job two or three times slower is
-a failed concurrency experiment, not an optimization.
+EVP-FFT stays serial unless a dedicated I/O benchmark admits a pair. The queue
+tests VPT+LoRA, AdaptFormer+DVPT, and ConvPass+SSF as two-session candidates;
+it does not increase above two sessions in this run batch.
 
 Operationally, an N-process pilot can reduce wall-clock time, but it does not
 create a larger batch and it does not make runs statistically independent of

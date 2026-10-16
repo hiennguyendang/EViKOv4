@@ -24,11 +24,13 @@ def main():
     p.add_argument("--dim", type=int, default=768)
     p.add_argument("--depth", type=int, default=12)
     p.add_argument("--heads", type=int, default=12)
+    p.add_argument("--mlp_dim", type=int, default=3072)
     p.add_argument("--adapter_down_dim", type=int, default=64)
     p.add_argument("--dropout", type=float, default=0.1)
     p.add_argument("--measure_mem", action="store_true")
     args = p.parse_args()
     cfg = config_from_args(args, dim=args.dim, depth=args.depth, heads=args.heads,
+                           mlp_dim=args.mlp_dim,
                            adapter_down_dim=args.adapter_down_dim,
                            dropout=args.dropout, emb_dropout=args.dropout)
     run(build_model, cfg, "adaptformer", measure_mem=args.measure_mem)

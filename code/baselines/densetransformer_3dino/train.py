@@ -12,13 +12,41 @@ from common.config import add_common_args, config_from_args
 from common.runner import run
 from densetransformer_3dino.src.model import build_model
 from densetransformer_3dino.src.generator import build_generator_model
-from densetransformer_3dino.src.native_peft import build_convpass_model, build_ssf_model
+from densetransformer_3dino.src.native_peft import (
+    build_adaptformer_model,
+    build_convpass_model,
+    build_dvpt_model,
+    build_evp_fft_model,
+    build_lora_model,
+    build_ssf_model,
+    build_vpt_model,
+)
+
+
+NATIVE_PEFT_BUILDERS = {
+    "vpt_3dino": build_vpt_model,
+    "lora_3dino": build_lora_model,
+    "adaptformer_3dino": build_adaptformer_model,
+    "dvpt_3dino": build_dvpt_model,
+    "evp_fft_3dino": build_evp_fft_model,
+    "ssf_3dino": build_ssf_model,
+    "convpass_3dino": build_convpass_model,
+}
 
 
 def main():
     parser = argparse.ArgumentParser("DenseTransformer-v3 native-3DINO backbone swap")
     add_common_args(parser)
     parser.add_argument("--conv_dim", type=int, default=16)
+    parser.add_argument("--peft_num_prompts", type=int, default=None)
+    parser.add_argument("--vpt_prompt_dim", type=int, default=64)
+    parser.add_argument("--vpt_prompt_dropout", type=float, default=0.0)
+    parser.add_argument("--lora_r", type=int, default=4)
+    parser.add_argument("--lora_alpha", type=int, default=4)
+    parser.add_argument("--adaptformer_down_dim", type=int, default=64)
+    parser.add_argument("--dvpt_latent_dim", type=int, default=20)
+    parser.add_argument("--evp_scale_factor", type=int, default=4)
+    parser.add_argument("--evp_freq_nums", type=float, default=0.25)
     parser.add_argument(
         "--window", type=int, default=0,
         help="0 preserves v3 full-history semantics by using the detected backbone depth",
@@ -41,7 +69,15 @@ def main():
     parser.add_argument("--dense_schedule_history_start_mass", type=float, default=0.4,
                         help="history mass during the schedule's exploration plateau; remainder is local/self")
     parser.add_argument("--adapter_mode", choices=["v3_legacy_exact", "none"], default="v3_legacy_exact")
-    parser.add_argument("--prompt_mode", choices=["none", "davpt"], default="none")
+    parser.add_argument(
+        "--full_finetune", action="store_true",
+        help="unfreeze native 3DINO ViT-L/24 and train only its backbone plus CLS classifier",
+    )
+    parser.add_argument(
+        "--admission_then_continue", action="store_true",
+        help="run the required one-epoch BF16/checkpoint-resume admission, then continue seed 42",
+    )
+    parser.add_argument("--prompt_mode", choices=["none", "davpt", "dvpt"], default="none")
     parser.add_argument("--num_prompts", type=int, default=5)
     parser.add_argument("--guided_prompts", type=int, default=None)
     parser.add_argument("--use_prompt_ml", action="store_true")
@@ -63,9 +99,12 @@ def main():
                         help="Phase 1/2 concat uses Linear((M+1)D,5); mean is legacy-only")
     parser.add_argument(
         "--model_variant",
-        choices=["adapter", "generator_litegru", "viapt_c3", "ssf_3dino", "convpass_3dino"],
+        choices=[
+            "adapter", "generator_litegru", "viapt_c3",
+            *sorted(NATIVE_PEFT_BUILDERS),
+        ],
         default="adapter",
-        help="select the standard adapter, generator, ViaPT C3, native SSF, or native ConvPass model",
+        help="select the project model or a standard PEFT method on native 3DINO",
     )
     parser.add_argument("--generator_rank", type=int, default=128)
     parser.add_argument("--generator_pca_dim", type=int, default=128)
@@ -76,6 +115,16 @@ def main():
     parser.add_argument("--viapt_sample_mode", choices=["fixed"], default="fixed")
     parser.add_argument("--viapt_kl_beta", type=float, default=0.01)
     args = parser.parse_args()
+    if args.full_finetune:
+        if args.model_variant != "adapter":
+            parser.error("--full_finetune is supported only by the native 3DINO model")
+        if (args.prompt_mode != "none" or args.use_prompt_ml
+                or args.last_prompt_to_head == "on" or args.prompt_head_mode != "cls"):
+            parser.error("--full_finetune does not allow prompts, metric guidance, or prompt heads")
+        if args.admission_then_continue and (args.seed != 42 or args.stop_after_epoch != 1):
+            parser.error("--admission_then_continue requires --seed 42 --stop_after_epoch 1")
+    elif args.admission_then_continue:
+        parser.error("--admission_then_continue requires --full_finetune")
     cfg = config_from_args(
         args,
         conv_dim=args.conv_dim,
@@ -92,7 +141,8 @@ def main():
         dense_temperature_start=args.dense_temperature_start,
         dense_temperature_end=args.dense_temperature_end,
         dense_schedule_history_start_mass=args.dense_schedule_history_start_mass,
-        adapter_mode=args.adapter_mode,
+        adapter_mode="none" if args.full_finetune else args.adapter_mode,
+        full_finetune=args.full_finetune,
         dense_token_scope="all",
         down_style="legacy_two_stage",
         conv_style="single",
@@ -102,6 +152,7 @@ def main():
         post_adapter_mode="conv_spatial",
         prompt_mode=args.prompt_mode,
         num_prompts=args.num_prompts,
+        dvpt_latent_dim=args.dvpt_latent_dim,
         guided_prompts=args.guided_prompts,
         use_prompt_ml=args.use_prompt_ml,
         ml_beta=args.ml_beta,
@@ -128,10 +179,51 @@ def main():
             "first_block_static_domain_proxies" if args.model_variant == "viapt_c3" else "off"
         ),
     )
+    cfg.admission_then_continue = args.admission_then_continue
+    if args.model_variant in NATIVE_PEFT_BUILDERS:
+        if (
+            args.adapter_mode != "none"
+            or args.prompt_mode != "none"
+            or args.use_prompt_ml
+            or args.last_prompt_to_head == "on"
+            or args.prompt_head_mode != "cls"
+        ):
+            parser.error(
+                f"{args.model_variant} uses its native PEFT module; pass --adapter_mode none "
+                "and do not enable DenseTransformer/DAVPT prompts or prompt heads"
+            )
+        method_kwargs = {"validation_selected_only": True}
+        if args.model_variant == "vpt_3dino":
+            method_kwargs.update({
+                "num_prompts": args.peft_num_prompts or 8,
+                "prompt_dim": args.vpt_prompt_dim,
+                "prompt_dropout": args.vpt_prompt_dropout,
+            })
+        elif args.model_variant == "lora_3dino":
+            method_kwargs.update({"lora_r": args.lora_r, "lora_alpha": args.lora_alpha})
+        elif args.model_variant == "adaptformer_3dino":
+            method_kwargs["adapter_down_dim"] = args.adaptformer_down_dim
+        elif args.model_variant == "dvpt_3dino":
+            method_kwargs.update({
+                "num_prompts": args.peft_num_prompts or 50,
+                "latent_dim": args.dvpt_latent_dim,
+            })
+        elif args.model_variant == "evp_fft_3dino":
+            method_kwargs.update({
+                "scale_factor": args.evp_scale_factor,
+                "freq_nums": args.evp_freq_nums,
+                "input_type": "fft",
+            })
+        elif args.model_variant == "convpass_3dino":
+            method_kwargs["conv_dim"] = args.conv_dim
+        cfg.model_kwargs.update(method_kwargs)
     if args.task_grad_to_prompt == "off" and not args.use_prompt_ml:
         parser.error("--task_grad_to_prompt off requires --use_prompt_ml")
     if (args.last_prompt_to_head == "on" or args.prompt_head_mode != "cls") and args.prompt_mode == "none":
         parser.error("prompt head requires --prompt_mode davpt")
+    if args.prompt_mode == "dvpt" and (args.use_prompt_ml or args.last_prompt_to_head == "on"
+                                         or args.prompt_head_mode != "cls"):
+        parser.error("prompt_mode=dvpt uses its prompt mean head and cannot enable DA-VPT metric guidance")
     if args.model_variant == "generator_litegru":
         if args.adapter_mode != "none" or args.prompt_mode != "none" or args.use_prompt_ml:
             parser.error(
@@ -162,13 +254,23 @@ def main():
         if args.prompt_mode != "none" or args.use_prompt_ml:
             parser.error("convpass_3dino uses the native backbone directly; do not enable prompts")
         model_builder = build_convpass_model
+    elif args.model_variant in NATIVE_PEFT_BUILDERS:
+        model_builder = NATIVE_PEFT_BUILDERS[args.model_variant]
     else:
         model_builder = build_model
     run_name = {
+        "vpt_3dino": "3dino_vpt_deep",
+        "lora_3dino": "3dino_lora",
+        "adaptformer_3dino": "3dino_adaptformer",
+        "dvpt_3dino": "3dino_dvpt",
+        "evp_fft_3dino": "3dino_evp_fft",
         "ssf_3dino": "3dino_ssf",
         "convpass_3dino": "3dino_convpass",
     }.get(args.model_variant, "densetransformer_3dino")
-    run(model_builder, cfg, run_name)
+    run(
+        model_builder, cfg,
+        "3dino_vitl_native_full_ft" if args.full_finetune else run_name,
+    )
 
 
 if __name__ == "__main__":

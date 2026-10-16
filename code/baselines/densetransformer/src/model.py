@@ -937,7 +937,7 @@ class UnifiedDenseTransformer(nn.Module):
         self.layers = nn.ModuleList([])
 
         for _ in range(depth):
-            pre_adapter = UnifiedDenseAdapter(
+            pre_adapter = nn.Identity() if pre_mode == 'identity' else UnifiedDenseAdapter(
                 D=dim,
                 conv_dim=conv_dim,
                 window_size=window,
@@ -956,7 +956,7 @@ class UnifiedDenseTransformer(nn.Module):
                 bus_tap=bus_tap,
             )
 
-            post_adapter = UnifiedDenseAdapter(
+            post_adapter = nn.Identity() if post_mode == 'identity' else UnifiedDenseAdapter(
                 D=dim,
                 conv_dim=conv_dim,
                 window_size=window,
@@ -1040,6 +1040,11 @@ class UnifiedDenseTransformer(nn.Module):
             'ml_guidance_layers': self.ml_layers,
             'ml_pool': self.ml_pool,
         }
+        self.adapters_disabled = pre_mode == 'identity' and post_mode == 'identity'
+        if (pre_mode == 'identity') != (post_mode == 'identity'):
+            raise ValueError('identity mode must disable both pre and post adapters')
+        if self.adapters_disabled and self.use_dense_connections:
+            raise ValueError('identity adapter mode requires window=0')
 
     def _init_self_recency_logits(self):
         """Initialize self/history probabilities exactly, without random logits."""
@@ -1217,26 +1222,29 @@ class UnifiedDenseTransformer(nn.Module):
         self.last_prompt_output = None
 
         for layer_idx, (pre_ad, attn, post_ad, ff) in enumerate(self.layers):
-            # Pre-adapter branch
-            x_norm = attn.norm(x)
-            if self.dense_mix == 'weighted_sum' and self.pre_dense_self_logit is not None:
-                dense_pre, dense_pre_self = self._weighted_history_with_self(
-                    prev_pre, layer_idx, self.pre_dense_W, self.pre_dense_self_logit
-                )
-            elif self.dense_mix == 'mean':
-                dense_pre = self._mean_history(prev_pre, layer_idx)
-                dense_pre_self = None
+            if self.adapters_disabled:
+                a_pre, up_pre = None, 0.0
             else:
-                dense_pre = self._weighted_history(prev_pre, layer_idx, self.pre_dense_W) \
-                    if self.dense_mix == 'weighted_sum' else None
-                dense_pre_self = None
-            pre_kwargs = {'dense_in': dense_pre}
-            if dense_pre_self is not None:
-                pre_kwargs['dense_self_weight'] = dense_pre_self
-            a_pre, up_pre = pre_ad(x_norm, prev_pre if self.use_dense_connections else [], **pre_kwargs)
+                # Pre-adapter branch
+                x_norm = attn.norm(x)
+                if self.dense_mix == 'weighted_sum' and self.pre_dense_self_logit is not None:
+                    dense_pre, dense_pre_self = self._weighted_history_with_self(
+                        prev_pre, layer_idx, self.pre_dense_W, self.pre_dense_self_logit
+                    )
+                elif self.dense_mix == 'mean':
+                    dense_pre = self._mean_history(prev_pre, layer_idx)
+                    dense_pre_self = None
+                else:
+                    dense_pre = self._weighted_history(prev_pre, layer_idx, self.pre_dense_W) \
+                        if self.dense_mix == 'weighted_sum' else None
+                    dense_pre_self = None
+                pre_kwargs = {'dense_in': dense_pre}
+                if dense_pre_self is not None:
+                    pre_kwargs['dense_self_weight'] = dense_pre_self
+                a_pre, up_pre = pre_ad(x_norm, prev_pre if self.use_dense_connections else [], **pre_kwargs)
 
-            if self.use_dense_connections and a_pre is not None:
-                prev_pre.append(a_pre)
+                if self.use_dense_connections and a_pre is not None:
+                    prev_pre.append(a_pre)
 
             # Attention
             if self.prompt_mode == 'davpt':
@@ -1262,26 +1270,29 @@ class UnifiedDenseTransformer(nn.Module):
                     self._ml_cache.append((attn, proxy, attn_out))
             x = x + attn_out + up_pre
 
-            # Post-adapter branch
-            x_norm2 = ff.norm(x)
-            if self.dense_mix == 'weighted_sum' and self.post_dense_self_logit is not None:
-                dense_post, dense_post_self = self._weighted_history_with_self(
-                    prev_post, layer_idx, self.post_dense_W, self.post_dense_self_logit
-                )
-            elif self.dense_mix == 'mean':
-                dense_post = self._mean_history(prev_post, layer_idx)
-                dense_post_self = None
+            if self.adapters_disabled:
+                up_post = 0.0
             else:
-                dense_post = self._weighted_history(prev_post, layer_idx, self.post_dense_W) \
-                    if self.dense_mix == 'weighted_sum' else None
-                dense_post_self = None
-            post_kwargs = {'dense_in': dense_post}
-            if dense_post_self is not None:
-                post_kwargs['dense_self_weight'] = dense_post_self
-            a_post, up_post = post_ad(x_norm2, prev_post if self.use_dense_connections else [], **post_kwargs)
+                # Post-adapter branch
+                x_norm2 = ff.norm(x)
+                if self.dense_mix == 'weighted_sum' and self.post_dense_self_logit is not None:
+                    dense_post, dense_post_self = self._weighted_history_with_self(
+                        prev_post, layer_idx, self.post_dense_W, self.post_dense_self_logit
+                    )
+                elif self.dense_mix == 'mean':
+                    dense_post = self._mean_history(prev_post, layer_idx)
+                    dense_post_self = None
+                else:
+                    dense_post = self._weighted_history(prev_post, layer_idx, self.post_dense_W) \
+                        if self.dense_mix == 'weighted_sum' else None
+                    dense_post_self = None
+                post_kwargs = {'dense_in': dense_post}
+                if dense_post_self is not None:
+                    post_kwargs['dense_self_weight'] = dense_post_self
+                a_post, up_post = post_ad(x_norm2, prev_post if self.use_dense_connections else [], **post_kwargs)
 
-            if self.use_dense_connections and a_post is not None:
-                prev_post.append(a_post)
+                if self.use_dense_connections and a_post is not None:
+                    prev_post.append(a_post)
 
             # FFN
             ff_out = ff(x)
@@ -2185,6 +2196,26 @@ def build_model(cfg):
     mk = dict(_DEFAULTS)
     mk.update(cfg.model_kwargs or {})
 
+    full_finetune = bool(mk.get('full_finetune', False))
+    if full_finetune:
+        expected = {'dim': 1024, 'depth': 24, 'heads': 16, 'mlp_dim': 4096, 'dim_head': 64}
+        actual = {key: mk[key] for key in expected}
+        if actual != expected:
+            raise ValueError(f'ImageNet ViT-L full fine-tuning requires {expected}, got {actual}')
+        if (mk['adapter_mode'] != 'identity' or mk['pre_adapter_mode'] != 'identity'
+                or mk['post_adapter_mode'] != 'identity' or int(mk['window']) != 0
+                or mk['prompt_mode'] != 'none' or mk['visual_prompt_strategy'] != 'none'
+                or bool(mk['use_prompt_ml']) or mk['head_type'] != 'softmax'
+                or mk['pos_embed_strategy'] != 'original'
+                or mk['patch_embed_strategy'] != 'center_weighted'
+                or mk['patch_rgb_reduce'] != 'sum' or mk['pool'] != 'cls'):
+            raise ValueError(
+                'ImageNet ViT-L full fine-tuning requires identity adapters, window=0, '
+                'center-weighted patch inflation, original positional embeddings, '
+                'no prompts/ML guidance, and a CLS softmax head'
+            )
+        mk['freeze_vit'] = False
+
     model = UnifiedVisionTransformer(
         image_size=mk['image_size'],
         image_patch_size=mk['image_patch_size'],
@@ -2246,4 +2277,9 @@ def build_model(cfg):
         # New ordinal-head PEFT runs do not duplicate the frozen ViT-B in every
         # checkpoint; it is rebuilt from pretrained_path before state loading.
         model.checkpoint_trainable_only = True
+    model.full_finetune = full_finetune
+    if full_finetune:
+        for parameter in model.parameters():
+            parameter.requires_grad = True
+        model.checkpoint_trainable_only = False
     return model

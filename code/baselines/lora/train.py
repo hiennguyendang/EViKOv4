@@ -21,11 +21,17 @@ from src.model import build_model
 def main():
     p = argparse.ArgumentParser("vit-lora baseline")
     add_common_args(p)
+    p.add_argument("--dim", type=int, default=768)
+    p.add_argument("--depth", type=int, default=12)
+    p.add_argument("--heads", type=int, default=12)
+    p.add_argument("--mlp_dim", type=int, default=3072)
     p.add_argument("--lora_r", type=int, default=4)
     p.add_argument("--lora_alpha", type=int, default=4)
     p.add_argument("--measure_mem", action="store_true")
     args = p.parse_args()
-    cfg = config_from_args(args, lora_r=args.lora_r, lora_alpha=args.lora_alpha)
+    cfg = config_from_args(args, dim=args.dim, depth=args.depth, heads=args.heads,
+                           mlp_dim=args.mlp_dim, lora_r=args.lora_r,
+                           lora_alpha=args.lora_alpha)
     run(build_model, cfg, "lora", measure_mem=args.measure_mem)
 
 

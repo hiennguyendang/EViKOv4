@@ -81,17 +81,39 @@ def main():
                    help="on uses the required concat [CLS; P0; ...] Linear((M+1)D,5) head")
     p.add_argument("--no_freeze_vit", action="store_true",
                    help="tắt freeze backbone ViT (mặc định freeze = PEFT)")
+    p.add_argument(
+        "--full_finetune", action="store_true",
+        help="full fine-tuning chuẩn cho ImageNet ViT-L/24, bỏ toàn bộ DenseTransformer adapters",
+    )
+    p.add_argument(
+        "--admission_then_continue", action="store_true",
+        help="run the required one-epoch BF16/checkpoint-resume admission, then continue seed 42",
+    )
     p.add_argument("--measure_mem", action="store_true")
     p.add_argument("--head_type", default="softmax", choices=["softmax", "coral", "corn"])
     args = p.parse_args()
 
+    if args.full_finetune:
+        expected = (1024, 24, 16, 4096, 64)
+        actual = (args.dim, args.depth, args.heads, args.mlp_dim, args.dim_head)
+        if actual != expected:
+            p.error(f"--full_finetune requires ViT-L dimensions {expected}, got {actual}")
+        if args.prompt_mode != "none" or args.visual_prompt_strategy != "none" or args.use_prompt_ml:
+            p.error("--full_finetune does not allow visual prompts or metric guidance")
+        if args.head_type != "softmax" or args.loss_type in {"coral", "corn"}:
+            p.error("--full_finetune requires the five-class softmax head")
+        if args.admission_then_continue and (args.seed != 42 or args.stop_after_epoch != 1):
+            p.error("--admission_then_continue requires --seed 42 --stop_after_epoch 1")
+    elif args.admission_then_continue:
+        p.error("--admission_then_continue requires --full_finetune")
+
     cfg = config_from_args(
         args,
-        adapter_mode=args.adapter_mode,
-        pre_adapter_mode=args.pre_adapter_mode,
-        post_adapter_mode=args.post_adapter_mode,
+        adapter_mode="identity" if args.full_finetune else args.adapter_mode,
+        pre_adapter_mode="identity" if args.full_finetune else args.pre_adapter_mode,
+        post_adapter_mode="identity" if args.full_finetune else args.post_adapter_mode,
         conv_dim=args.conv_dim,
-        window=args.window,
+        window=0 if args.full_finetune else args.window,
         dropout_adapter=args.dropout_adapter,
         dim=args.dim,
         depth=args.depth,
@@ -123,9 +145,11 @@ def main():
         ml_layers=args.ml_layers,
         task_grad_to_prompt=args.task_grad_to_prompt == "on",
         last_prompt_to_head=args.last_prompt_to_head == "on",
-        freeze_vit=not args.no_freeze_vit,
+        freeze_vit=False if args.full_finetune else not args.no_freeze_vit,
+        full_finetune=args.full_finetune,
         head_type=args.head_type,
     )
+    cfg.admission_then_continue = args.admission_then_continue
     if (args.head_type == "coral") != (args.loss_type == "coral"):
         p.error("--head_type coral must be paired with --loss coral")
     if (args.head_type == "corn") != (args.loss_type == "corn"):
@@ -136,7 +160,11 @@ def main():
         p.error("--task_grad_to_prompt off requires --use_prompt_ml")
     if args.last_prompt_to_head == "on" and args.prompt_mode != "davpt":
         p.error("--last_prompt_to_head on requires --prompt_mode davpt")
-    run(build_model, cfg, "densetransformer", measure_mem=args.measure_mem)
+    run(
+        build_model, cfg,
+        "vitl_imagenet21k_full_ft" if args.full_finetune else "densetransformer",
+        measure_mem=args.measure_mem,
+    )
 
 
 if __name__ == "__main__":

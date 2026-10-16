@@ -27,12 +27,13 @@ def main():
     p.add_argument("--dim", type=int, default=768)
     p.add_argument("--depth", type=int, default=12)
     p.add_argument("--heads", type=int, default=12)
+    p.add_argument("--mlp_dim", type=int, default=3072)
     p.add_argument("--dropout", type=float, default=0.1)
     p.add_argument("--conv_dim", type=int, default=16, help="số kênh của adapter tích chập")
     p.add_argument("--measure_mem", action="store_true")
     args = p.parse_args()
     cfg = config_from_args(
-        args, dim=args.dim, depth=args.depth, heads=args.heads,
+        args, dim=args.dim, depth=args.depth, heads=args.heads, mlp_dim=args.mlp_dim,
         dropout=args.dropout, emb_dropout=args.dropout, conv_dim=args.conv_dim)
     run(build_model, cfg, "convpass", measure_mem=args.measure_mem)
 

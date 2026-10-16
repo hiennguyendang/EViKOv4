@@ -24,6 +24,7 @@ from densetransformer.src.model import (
     UnifiedDenseAdapter,
     semantic_proxy_anchor_loss,
 )
+from densetransformer_3dino.src.native_peft import _DVPTShareMLP
 from eviko_conv.backbone import build_3dino_backbone, inspect_3dino_ckpt
 
 
@@ -54,11 +55,26 @@ class DenseTransformer3DINO(nn.Module):
                  task_grad_to_prompt: bool = True,
                  last_prompt_to_head: bool = False,
                  prompt_head_mode: str = "cls",
-                 adapter_mode: str = "v3_legacy_exact"):
+                 dvpt_latent_dim: int = 20,
+                 adapter_mode: str = "v3_legacy_exact",
+                 full_finetune: bool = False):
         super().__init__()
+        if full_finetune and (
+            adapter_mode != "none" or prompt_mode != "none" or use_prompt_ml
+            or last_prompt_to_head or prompt_head_mode != "cls"
+        ):
+            raise ValueError(
+                "native 3DINO full fine-tuning requires no adapters/prompts/metric guidance "
+                "and a CLS softmax head"
+            )
         if dense_mix not in {"concat", "weighted_sum", "mean"}:
             raise ValueError(f"dense_mix must be concat|weighted_sum|mean, got {dense_mix}")
         meta = inspect_3dino_ckpt(pretrained_path)
+        if full_finetune and (int(meta.get("dim", -1)), int(meta.get("depth", -1))) != (1024, 24):
+            raise ValueError(
+                "native 3DINO ViT-L full fine-tuning requires dim=1024/depth=24, "
+                f"got dim={meta.get('dim')} depth={meta.get('depth')}"
+            )
         self.backbone, _ = build_3dino_backbone(
             pretrained_path,
             in_ch=1,
@@ -106,6 +122,7 @@ class DenseTransformer3DINO(nn.Module):
             raise ValueError("adapter_mode must be v3_legacy_exact|none")
         self.adapter_mode = adapter_mode
         self.use_adapters = adapter_mode != "none"
+        self.full_finetune = bool(full_finetune)
         if self.window > self.depth:
             raise ValueError(f"window={self.window} exceeds backbone depth={self.depth}")
 
@@ -175,16 +192,20 @@ class DenseTransformer3DINO(nn.Module):
         # Validate the prompt-head shape before creating the shared head.  It
         # must be initialized before raw prompts to preserve the documented
         # seed-42 shared-parameter ordering.
-        if prompt_mode not in {"none", "davpt"}:
-            raise ValueError(f"prompt_mode must be none|davpt, got {prompt_mode}")
+        if prompt_mode not in {"none", "davpt", "dvpt"}:
+            raise ValueError(f"prompt_mode must be none|davpt|dvpt, got {prompt_mode}")
         if num_prompts < 1:
             raise ValueError("num_prompts must be positive")
+        if dvpt_latent_dim < 1:
+            raise ValueError("dvpt_latent_dim must be positive")
         if prompt_head_mode not in {"cls", "mean", "concat"}:
             raise ValueError("prompt_head_mode must be cls|mean|concat")
         if last_prompt_to_head and prompt_head_mode == "cls":
             prompt_head_mode = "mean"
         if prompt_head_mode != "cls" and prompt_mode != "davpt":
             raise ValueError("prompt_head_mode mean|concat requires prompt_mode=davpt")
+        if prompt_mode == "dvpt" and (use_prompt_ml or last_prompt_to_head):
+            raise ValueError("prompt_mode=dvpt uses native DVPT prompt updates, not DA-VPT metric guidance")
         self.prompt_head_mode = prompt_head_mode
         self.last_prompt_to_head = self.prompt_head_mode != "cls"
         head_dim = self.dim * (num_prompts + 1) if prompt_head_mode == "concat" else self.dim
@@ -195,12 +216,15 @@ class DenseTransformer3DINO(nn.Module):
         # IMPORTANT: prompt parameters are intentionally constructed only after
         # adapters, dense weights, and head.  Seed-42 shared tensors therefore
         # remain identical to the audited prompt-free decision-4 anchor.
-        guided = num_prompts if guided_prompts is None else int(guided_prompts)
-        if not 1 <= guided <= min(num_prompts, num_classes):
-            raise ValueError(
-                "guided_prompts must be in [1, min(num_prompts, num_classes)], "
-                f"got guided={guided}, prompts={num_prompts}, classes={num_classes}"
-            )
+        if prompt_mode == "dvpt":
+            guided = 0
+        else:
+            guided = num_prompts if guided_prompts is None else int(guided_prompts)
+            if not 1 <= guided <= min(num_prompts, num_classes):
+                raise ValueError(
+                    "guided_prompts must be in [1, min(num_prompts, num_classes)], "
+                    f"got guided={guided}, prompts={num_prompts}, classes={num_classes}"
+                )
         if use_prompt_ml and prompt_mode == "none":
             raise ValueError("semantic ML requires prompt_mode=davpt")
         if ml_pool != "mean":
@@ -224,13 +248,31 @@ class DenseTransformer3DINO(nn.Module):
             RawDeepPrompts(self.depth, self.num_prompts, self.dim)
             if self.prompt_mode == "davpt" else None
         )
-        initial_mapping = torch.zeros(self.guided_prompts, num_classes, dtype=torch.bool)
-        for class_idx in range(num_classes):
-            prompt_idx = min(
-                class_idx * self.guided_prompts // num_classes,
-                self.guided_prompts - 1,
+        self.dvpt_prompt_embeddings = None
+        self.dvpt_prompt_positional_embedding = None
+        self.dvpt_prompt_updates = nn.ModuleList()
+        if self.prompt_mode == "dvpt":
+            self.dvpt_num_prompts = int(num_prompts)
+            self.dvpt_latent_dim = int(dvpt_latent_dim)
+            scale = self.dim ** -0.5
+            self.dvpt_prompt_positional_embedding = nn.Parameter(
+                scale * torch.randn(1, self.dvpt_num_prompts, self.dim)
             )
-            initial_mapping[prompt_idx, class_idx] = True
+            self.dvpt_prompt_embeddings = nn.Parameter(
+                torch.randn(1, self.dvpt_num_prompts, self.dim)
+            )
+            self.dvpt_prompt_updates = nn.ModuleList([
+                _DVPTShareMLP(self.dim, self.dvpt_num_prompts, self.dvpt_latent_dim)
+                for _ in range(self.depth)
+            ])
+        initial_mapping = torch.zeros(self.guided_prompts, num_classes, dtype=torch.bool)
+        if self.guided_prompts:
+            for class_idx in range(num_classes):
+                prompt_idx = min(
+                    class_idx * self.guided_prompts // num_classes,
+                    self.guided_prompts - 1,
+                )
+                initial_mapping[prompt_idx, class_idx] = True
         self.register_buffer("prompt_class_mask", initial_mapping)
         self.register_buffer(
             "semantic_centers", torch.zeros(self.guided_prompts, self.dim)
@@ -245,17 +287,16 @@ class DenseTransformer3DINO(nn.Module):
         self._ml_cache = []
         self._last_cls = None
 
-        # Frozen 3DINO is reconstructed from pretrained_path on every process;
-        # checkpoints store only adapters/head plus optimizer/scheduler state.
-        self.checkpoint_trainable_only = True
-
+        # PEFT rebuilds its frozen backbone from pretrained_path. Full-FT must
+        # save the complete backbone and classifier in every model checkpoint.
+        self.checkpoint_trainable_only = not self.full_finetune
         for parameter in self.backbone.parameters():
-            parameter.requires_grad = False
+            parameter.requires_grad = self.full_finetune
 
     def train(self, mode: bool = True):
         super().train(mode)
         if mode:
-            self.backbone.eval()
+            self.backbone.train(self.full_finetune)
             if self.use_adapters:
                 self.pre_adapters.train()
                 self.post_adapters.train()
@@ -510,6 +551,10 @@ class DenseTransformer3DINO(nn.Module):
         batch = x.shape[0]
         x = torch.cat([bb.cls_token.expand(batch, -1, -1), x], dim=1)
         x = x + bb.pos_embed
+        dvpt_prompts = None
+        if self.prompt_mode == "dvpt":
+            dvpt_prompts = self.dvpt_prompt_embeddings.expand(batch, -1, -1)
+            dvpt_prompts = dvpt_prompts + self.dvpt_prompt_positional_embedding
 
         history_pre, history_post = [], []
         self._ml_cache = []
@@ -541,7 +586,13 @@ class DenseTransformer3DINO(nn.Module):
             else:
                 up_pre = 0.0
 
-            if self.raw_prompts is None:
+            prompt_attention = None
+            if self.prompt_mode == "dvpt":
+                norm_prompt = block.norm1(dvpt_prompts)
+                prompted_attention = block.attn(torch.cat([norm_prompt, x_norm], dim=1))
+                prompt_attention = prompted_attention[:, :self.dvpt_num_prompts]
+                attention = prompted_attention[:, self.dvpt_num_prompts:]
+            elif self.raw_prompts is None:
                 attention = block.attn(x_norm)
             else:
                 raw_prompt = self.raw_prompts.layer(layer_idx, batch)
@@ -560,9 +611,18 @@ class DenseTransformer3DINO(nn.Module):
                     final_prompt_output = prompt_attention
             if block.ls1 is not None:
                 attention = block.ls1(attention)
+                if prompt_attention is not None:
+                    prompt_attention = block.ls1(prompt_attention)
                 if final_prompt_output is not None and layer_idx == self.depth - 1:
                     final_prompt_output = block.ls1(final_prompt_output)
             x = x + attention + up_pre
+            if dvpt_prompts is not None:
+                dvpt_prompts = dvpt_prompts + prompt_attention
+                dvpt_update = self.dvpt_prompt_updates[layer_idx](
+                    torch.cat([dvpt_prompts, x], dim=1)
+                )
+                dvpt_prompts = dvpt_prompts + dvpt_update[:, :self.dvpt_num_prompts]
+                x = x + dvpt_update[:, self.dvpt_num_prompts:]
 
             x_norm2 = block.norm2(x)
             if self.use_adapters and self.dense_mix == "weighted_sum" and post_self is not None:
@@ -589,12 +649,23 @@ class DenseTransformer3DINO(nn.Module):
             if block.ls2 is not None:
                 mlp = block.ls2(mlp)
             x = x + mlp + up_post
+            if dvpt_prompts is not None:
+                prompt_mlp = block.mlp(block.norm2(dvpt_prompts))
+                if block.ls2 is not None:
+                    prompt_mlp = block.ls2(prompt_mlp)
+                dvpt_prompts = dvpt_prompts + prompt_mlp
 
             if self.use_adapters and len(history_pre) > self.window:
                 history_pre = history_pre[-self.window:]
             if len(history_post) > self.window:
                 history_post = history_post[-self.window:]
 
+        if dvpt_prompts is not None:
+            x = bb.norm(x)
+            dvpt_prompts = bb.norm(dvpt_prompts)
+            self._last_cls = x[:, 0].detach()
+            pooled = torch.cat([dvpt_prompts, x[:, :1]], dim=1).mean(dim=1)
+            return self.head(pooled)
         x = bb.norm(x)
         self._last_cls = x[:, 0].detach()
         pooled = x[:, 0]
@@ -638,5 +709,7 @@ def build_model(cfg):
         task_grad_to_prompt=bool(kwargs.get("task_grad_to_prompt", True)),
         last_prompt_to_head=bool(kwargs.get("last_prompt_to_head", False)),
         prompt_head_mode=str(kwargs.get("prompt_head_mode", "cls")),
+        dvpt_latent_dim=int(kwargs.get("dvpt_latent_dim", 20)),
         adapter_mode=str(kwargs.get("adapter_mode", "v3_legacy_exact")),
+        full_finetune=bool(kwargs.get("full_finetune", False)),
     )

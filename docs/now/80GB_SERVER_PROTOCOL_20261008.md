@@ -39,7 +39,7 @@ Unless a run is explicitly labelled as an admission or diagnostic probe, use:
 | gradient clipping | 1 |
 | task | five-class KL classification, labels 0-4 |
 | loss | focal loss, gamma `1.2` |
-| checkpoint selection | validation Accuracy; retain the best-validation-QWK checkpoint separately |
+| checkpoint selection | validation Accuracy; track best-validation-QWK in validation history; test only the validation-Accuracy checkpoint |
 | test usage | evaluate the selected checkpoint once; never select by test metrics |
 | data pipeline | `ijepa_r1` for every scientific run in this queue |
 
@@ -76,11 +76,10 @@ prediction values except through ordering or an implementation bug.
 
 Until the transforms are refactored to use a per-sample stateless RNG keyed by
 `(global_seed, epoch, sample_index, view_id)`, use one fixed worker profile for
-all runs that will be pooled into the same result group. The server may tune
-that profile for throughput before the queue starts, but it must then freeze
-the selected train/eval worker counts in every run manifest. A run with a
-different worker profile is a declared protocol variant, not an interchangeable
-replicate.
+all seeds pooled within the same method/backbone group. Separate method groups
+may use different worker profiles, but each profile must be recorded in the
+run manifest and shown in the results table. A different profile within one
+multi-seed group is not an interchangeable replicate and must not be pooled.
 
 The coding agent may qualify a future worker-invariance refactor only after
 comparing, for identical seed/source/data, sample-index order, augmented-tensor
@@ -112,11 +111,29 @@ full-fine-tuning results must remain separate rows.
 
 ## Full fine-tuning gate
 
-The current native 3DINO entrypoint is designed for frozen-backbone PEFT: its
-model construction sets backbone parameters to `requires_grad=False` and its
-checkpoints are trainable-only. `eviko_conv` also defaults to
-`freeze_backbone=True`. Therefore a full-fine-tuning run is **blocked** until
-the server-side code has an explicit, audited full-FT path.
+The original native 3DINO entrypoint was PEFT-only. On 2026-10-09 the current
+workspace gained explicit `--full_finetune` paths in
+`code/baselines/densetransformer_3dino/train.py` and
+`code/baselines/densetransformer/train.py`. The native path trains the native
+ViT-L/24 backbone plus CLS classifier with no adapters/prompts. The ImageNet
+path requires ViT-L dimensions and uses no adapters/prompts, with the audited
+center-weighted patch inflation and original positional embedding. Both paths
+check that every model parameter is trainable, the optimizer covers them, the
+pretrained load did not fall back to random initialization, and checkpoints
+contain the full model. Full-FT runs also skip the duplicate
+`trainable_only.pth` export.
+
+For storage and final-test discipline, `best_acc.pt` is a full model-only
+snapshot, while `last.pt` is the full resumable snapshot with optimizer and
+scheduler state. Full-FT omits a redundant `best.pt`/`best_kappa.pt`, retains
+the best validation QWK in history/metadata, and evaluates only
+`best_acc.pt` on test. This follows the declared validation-Accuracy rule and
+avoids storing or testing duplicate selection checkpoints.
+
+Both full-FT paths subsequently passed the seed-42 B8/BF16 admission and were
+run for seeds 42–46. Their per-run admission and training artifacts live under
+`output/server_80gb_20261008/full_ft/`; the live table is the current status
+source.
 
 Before launching either full-FT family, the admission artifact must prove:
 
@@ -127,6 +144,16 @@ Before launching either full-FT family, the admission artifact must prove:
 - a one-epoch BF16 forward/backward/checkpoint smoke passes without OOM or
   non-finite loss;
 - validation/test code can rebuild the same full model from `meta.json`.
+
+Seed 42 can run `--admission_then_continue --stop_after_epoch 1`. This mode
+trains the first full-data epoch, checks and resumes `last.pt`, records the
+admission evidence, then continues the same seed-42 run from epoch 2. It does
+not evaluate the test split during admission.
+
+The shared Markdown results file is
+`docs/now/HUNGPH_LIVE_RESULTS_20GB.md`. The 80GB updater refreshes its marked
+section after runs; it records validation-selected `best_acc.pt` metrics and
+leaves the existing 20GB tables intact.
 
 Do not work around this gate by calling a frozen-adapter run "full
 fine-tuning". If the B8 full-FT smoke fails, record `BLOCKED` and ask whether
@@ -140,10 +167,11 @@ for full fine-tuning and for any run whose memory or CPU usage has not been
 measured on this server.
 
 The 80 GB device may support two, three, or four PEFT processes, but this is an
-operational option, not an assumption. Enable it only for the uncompleted standard PEFT
-queue. ConvPass and SSF remain on the 20 GB server because their seed-42
-lineage already started there; DA-VPT and ViaPT/C3 also remain on the 20 GB
-server. Do not split one method's seed group across servers without creating a
+operational option, not an assumption. On 2026-10-10 the user assigned all
+seven standard PEFT methods to native 3DINO on this server, including ConvPass
+and SSF. Their prior 20 GB seed-42 metrics remain in the old table and are not
+merged with the new 80 GB lineage. DA-VPT and ViaPT/C3 remain separate project
+families. Do not split a method's seed group across servers without creating a
 new explicitly labelled protocol group.
 
 Enable N-session execution only after both the single-session and N-session

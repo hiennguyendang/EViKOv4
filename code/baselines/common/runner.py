@@ -19,7 +19,10 @@ from focal_loss.focal_loss import FocalLoss
 
 from .data import seed_everything, build_dataloaders
 from .checkpoint import (TrainingState, count_trainable_params,
-                         load_checkpoint, save_trainable_parameters)
+                         load_checkpoint, save_trainable_parameters,
+                         resume_training,
+                         validate_full_finetune_model,
+                         validate_optimizer_covers_model)
 from .engine import train, evaluate_model, measure_peak_gpu_memory_one_epoch
 from .viz import run_full_evaluation, plot_training_curves
 from .ordinal import CoralLoss, CornLoss
@@ -443,6 +446,33 @@ def run(build_model, cfg, model_name, measure_mem=False):
 
     train_loader, val_loader, test_loader = build_dataloaders(cfg)
     model = build_model(cfg).to(device)
+    model_kwargs = cfg.model_kwargs or {}
+    full_finetune = bool(model_kwargs.get("full_finetune", False))
+    validation_selected_only = bool(model_kwargs.get("validation_selected_only", False))
+    if full_finetune:
+        if cfg.early_stop_metric != "accuracy":
+            raise RuntimeError("full fine-tuning requires validation Accuracy for checkpoint selection")
+        if getattr(cfg, "init_checkpoint", "") or getattr(cfg, "freeze_adapters_for_prompt", False):
+            raise RuntimeError("full fine-tuning cannot use stage-2 initialization/freezing")
+        validate_full_finetune_model(model)
+        audit = getattr(model, "pretrain_load_audit", None)
+        if not isinstance(audit, dict) or not audit:
+            raise RuntimeError("full fine-tuning requires a pretrained-load audit")
+        if audit.get("backbone_random_fallback", True):
+            raise RuntimeError("full fine-tuning refuses a random-init pretrained fallback")
+        if audit.get("unexpected_keys"):
+            raise RuntimeError(f"pretrained load has unexpected keys: {audit['unexpected_keys'][:8]}")
+        required = audit.get("required_backbone_target_key_count")
+        loaded = audit.get("required_backbone_target_keys_loaded")
+        if required is not None and loaded != required:
+            raise RuntimeError(
+                f"pretrained backbone load incomplete: required={required} loaded={loaded}"
+            )
+        if required is None and audit.get("missing_keys"):
+            raise RuntimeError(
+                "pretrained backbone loader did not certify every native key: "
+                f"missing={audit['missing_keys'][:8]}"
+            )
     if getattr(cfg, "init_checkpoint", ""):
         init_ckpt = torch.load(cfg.init_checkpoint, map_location="cpu", weights_only=False)
         init_state = init_ckpt.get("model_state_dict", init_ckpt)
@@ -481,6 +511,8 @@ def run(build_model, cfg, model_name, measure_mem=False):
     _fit_generator_train_only_pca(model, train_loader, device, cfg.amp, cfg)
     _initialize_semantic_mapping(model, train_loader, device, cfg.amp, cfg)
     optimizer, scheduler = build_optimizer_scheduler(model, cfg, len(train_loader))
+    if full_finetune:
+        validate_optimizer_covers_model(model, optimizer)
 
     if measure_mem and device == "cuda":
         try:
@@ -494,6 +526,65 @@ def run(build_model, cfg, model_name, measure_mem=False):
 
     state = train(model, train_loader, val_loader, criterion, optimizer, scheduler,
                   device, cfg, TrainingState())
+    if getattr(cfg, "admission_then_continue", False):
+        if not full_finetune or int(cfg.stop_after_epoch) != 1 or cfg.seed != 42:
+            raise RuntimeError(
+                "admission_then_continue requires full fine-tuning, seed 42, and stop_after_epoch=1"
+            )
+        if state.current_epoch != 0:
+            raise RuntimeError(
+                f"full-FT admission must complete exactly one epoch, got current_epoch={state.current_epoch}"
+            )
+        last_path = os.path.join(cfg.out_dir, "last.pt")
+        best_acc_path = os.path.join(cfg.out_dir, "best_acc.pt")
+        for path in (last_path, best_acc_path):
+            if not os.path.isfile(path) or os.path.getsize(path) <= 0:
+                raise RuntimeError(f"full-FT admission checkpoint is missing/empty: {path}")
+        # Drop the epoch-1 Adam moments before the resumable checkpoint loads
+        # its copy. This verifies the exact full-model resume path without
+        # holding two optimizer-state copies on the GPU.
+        optimizer.state.clear()
+        model, optimizer, scheduler, resumed_epoch, resumed_state = resume_training(
+            model, optimizer, scheduler, last_path, device, loader=train_loader
+        )
+        if resumed_epoch != 1 or not optimizer.state:
+            raise RuntimeError(
+                f"full-FT admission resume failed: epoch={resumed_epoch}, "
+                f"optimizer_states={len(optimizer.state)}"
+            )
+        for key, value in resumed_state.items():
+            setattr(state, key, value)
+        admission = {
+            "status": "PASS",
+            "completed_epoch": 1,
+            "resume_epoch": resumed_epoch,
+            "trainable_params": int(n_tr),
+            "optimizer_parameter_tensors": sum(
+                len(group["params"]) for group in optimizer.param_groups
+            ),
+            "optimizer_state_tensors": len(optimizer.state),
+            "best_acc_checkpoint_bytes": os.path.getsize(best_acc_path),
+            "last_resume_checkpoint_bytes": os.path.getsize(last_path),
+            "bf16": bool(cfg.amp),
+            "train_batch": int(cfg.train_bs),
+            "peak_vram": {
+                "alloc_gb": torch.cuda.max_memory_allocated() / 1024 ** 3
+                    if device == "cuda" else None,
+                "reserved_gb": torch.cuda.max_memory_reserved() / 1024 ** 3
+                    if device == "cuda" else None,
+            },
+            "best_val_accuracy": state.val_acc_max,
+            "best_val_qwk": state.val_kappa_max,
+        }
+        with open(os.path.join(cfg.out_dir, "admission_status.json"), "w") as f:
+            json.dump(admission, f, indent=2)
+        logging.info("Full-FT admission PASS; resuming seed-42 run at epoch 2")
+        print(f"[{model_name}] admission PASS; resume at epoch 2")
+        cfg.resume = False
+        cfg.stop_after_epoch = 0
+        cfg.admission_then_continue = False
+        state = train(model, train_loader, val_loader, criterion, optimizer, scheduler,
+                      device, cfg, state, start_epoch_override=resumed_epoch)
     dense_weight_snapshots = {"last_train_state": capture_dense_weight_scalars(model)}
 
     # peak VRAM thực tế của vòng train (nvidia-smi bị chặn quyền dưới MIG nên đo bằng torch)
@@ -506,9 +597,12 @@ def run(build_model, cfg, model_name, measure_mem=False):
         logging.info(msg)
         print(f"[{model_name}] {msg}")
 
-    # lưu bảng tham số train-only (nhẹ) + đường cong
+    # PEFT exports are compact. Full-FT checkpoints already contain all model
+    # weights, so a second trainable-only file would duplicate several GB.
     try:
-        size_mb = save_trainable_parameters(model, os.path.join(cfg.out_dir, "trainable_only.pth"))
+        size_mb = None if full_finetune else save_trainable_parameters(
+            model, os.path.join(cfg.out_dir, "trainable_only.pth")
+        )
         plot_training_curves(state, os.path.join(cfg.out_dir, "training_curves.png"))
     except Exception as e:
         logging.warning(f"lưu phụ lỗi: {e}")
@@ -531,8 +625,14 @@ def run(build_model, cfg, model_name, measure_mem=False):
 
     # bản chính = best_acc (early_stop_metric mặc định là accuracy) -> sinh đủ plot/csv
     results = _eval_ckpt(os.path.join(cfg.out_dir, "best_acc.pt"), full=True, snapshot_name="best_acc")
-    res_kappa = _eval_ckpt(os.path.join(cfg.out_dir, "best_kappa.pt"), full=False, snapshot_name="best_kappa")
+    # The 80GB final protocol tests only the validation-selected checkpoint.
+    # Validation QWK remains in the epoch history/meta, without a second test.
+    res_kappa = None if (full_finetune or validation_selected_only) else _eval_ckpt(
+        os.path.join(cfg.out_dir, "best_kappa.pt"), full=False, snapshot_name="best_kappa"
+    )
     if results is None:   # fallback nếu vì lý do gì đó chưa có best_acc.pt
+        if full_finetune:
+            raise RuntimeError("full fine-tuning did not produce best_acc.pt")
         results = _eval_ckpt(os.path.join(cfg.out_dir, "best.pt"), full=True, snapshot_name="best")
 
     write_dense_weight_scalars(
@@ -550,10 +650,22 @@ def run(build_model, cfg, model_name, measure_mem=False):
 
     meta = {"model_name": model_name, "trainable_params": int(n_tr),
             "storage_mb": size_mb, "num_classes": cfg.num_classes, "mode": cfg.mode,
+            "training_mode": "full_finetune" if full_finetune else "peft_or_partial",
+            "full_finetune": full_finetune,
             "best_val_acc": state.val_acc_max, "best_val_kappa": state.val_kappa_max,
             "test_accuracy": results["accuracy"], "test_kappa": results["kappa"],
             "config": {k: v for k, v in vars(cfg).items() if k != "model_kwargs"},
             "model_kwargs": cfg.model_kwargs, "peak_vram": peak}
+    manifest_path = os.environ.get("EVK_RUN_MANIFEST", "")
+    if manifest_path and os.path.isfile(manifest_path):
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            meta["run_manifest"] = json.load(f)
+    admission_path = os.path.join(cfg.out_dir, "admission_status.json")
+    if os.path.isfile(admission_path):
+        with open(admission_path, "r", encoding="utf-8") as f:
+            meta["admission"] = json.load(f)
+    if getattr(model, "pretrain_load_audit", None):
+        meta["pretrained_load_audit"] = model.pretrain_load_audit
     if hasattr(model, "generator_pca_info"):
         meta["generator_pca"] = dict(model.generator_pca_info)
     if hasattr(model, "viapt_pca_info"):

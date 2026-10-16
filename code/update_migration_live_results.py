@@ -43,6 +43,22 @@ OUT_MD = Path(
 _out_csv = os.environ.get("EVK_LIVE_RESULTS_CSV", "")
 OUT_CSV = Path(_out_csv) if _out_csv else None
 DISPLAY_ROOT = os.environ.get("EVK_DISPLAY_ROOT", "").rstrip("/")
+SERVER_80GB_BEGIN = "<!-- BEGIN 80GB LIVE RESULTS -->"
+SERVER_80GB_END = "<!-- END 80GB LIVE RESULTS -->"
+
+
+def preserve_80gb_section(existing_text: str) -> str:
+    """Return the independently managed 80GB block, if the file has one."""
+    start = existing_text.find(SERVER_80GB_BEGIN)
+    end = existing_text.find(SERVER_80GB_END)
+    if start < 0 and end < 0:
+        return ""
+    if start < 0 or end < start:
+        raise RuntimeError("malformed managed 80GB results block in live Markdown")
+    end += len(SERVER_80GB_END)
+    if existing_text.find(SERVER_80GB_BEGIN, start + 1) >= 0:
+        raise RuntimeError("multiple managed 80GB results blocks in live Markdown")
+    return existing_text[start:end]
 
 
 @dataclass(frozen=True)
@@ -451,7 +467,7 @@ def write_outputs(commands: str) -> None:
         "",
         f"> Tự động cập nhật: **{now}** · Protocol: physical B8, eval B4, BF16 AMP, train NW4, eval NW2, seed theo từng dòng.",
         "> Các seed khác nhau của cùng model được gộp thành một dòng; metric là mean ± SD mẫu trên các seed đã hoàn tất.",
-        "> Đây là bảng canonical duy nhất cho migration 20GB; mỗi lần refresh sẽ ghi đè snapshot cũ. Artifact train/checkpoint không bị ghi đè.",
+        "> Đây là bảng canonical cho migration 20GB; refresh giữ nguyên vùng kết quả 80GB được quản lý riêng bên dưới. Artifact train/checkpoint không bị ghi đè.",
         "",
         f"**Tổng quan:** ✅ {done} nhóm có đủ test artifacts · ⚠️ {user_stopped} nhóm dừng train thủ công · 🔄 {running} đang chạy · ❌ {failed} lỗi · ⏳ {pending} chờ.",
     ]
@@ -463,7 +479,7 @@ def write_outputs(commands: str) -> None:
             "",
             f"## Bảng {index} — {title} (`{checkpoint_name}`)",
             "",
-            "| Method | Model | Seeds | Done | Accuracy ↑ (mean ± SD) | Kappa ↑ (mean ± SD) | Macro AUC ↑ (mean ± SD) | TrainableParams ↓ | Storage ↓ | Peak GPU ↓ | Input pipeline in meta | Status | Full artifacts |",
+            "| Method | Model | Seeds | Done | Accuracy ↑ (mean ± SD) | Kappa ↑ (mean ± SD) | Macro AUC ↑ (mean ± SD) | TrainableParams ↓ | Storage ↓ | Peak GPU allocated ↓ | Input pipeline in meta | Status | Full artifacts |",
             "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|",
         ]
         lines.extend(render_row(row, best) for row in rows)
@@ -506,7 +522,13 @@ def write_outputs(commands: str) -> None:
     ]
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)
     temp_md = OUT_MD.with_name(f".{OUT_MD.name}.{os.getpid()}.tmp")
-    temp_md.write_text("\n".join(lines), encoding="utf-8")
+    content = "\n".join(lines)
+    if OUT_MD.is_file():
+        old_text = OUT_MD.read_text(encoding="utf-8")
+        preserved_80gb = preserve_80gb_section(old_text)
+        if preserved_80gb:
+            content = content.rstrip() + "\n\n" + preserved_80gb + "\n"
+    temp_md.write_text(content, encoding="utf-8")
     os.replace(temp_md, OUT_MD)
 
     if OUT_CSV is not None:
