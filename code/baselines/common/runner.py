@@ -670,6 +670,8 @@ def run(build_model, cfg, model_name, measure_mem=False):
         meta["generator_pca"] = dict(model.generator_pca_info)
     if hasattr(model, "viapt_pca_info"):
         meta["viapt_pca"] = dict(model.viapt_pca_info)
+    if hasattr(model, "instance_prompt_diagnostics"):
+        meta["instance_prompt_diagnostics"] = model.instance_prompt_diagnostics()
     if hasattr(model, "ssl_checkpoint"):
         meta["initialization_checkpoint"] = {
             "path": model.ssl_checkpoint,

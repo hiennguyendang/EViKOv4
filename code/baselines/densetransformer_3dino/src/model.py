@@ -25,6 +25,10 @@ from densetransformer.src.model import (
     semantic_proxy_anchor_loss,
 )
 from densetransformer_3dino.src.native_peft import _DVPTShareMLP
+from densetransformer_3dino.src.instance_prompts import (
+    ImageDominantInstanceGenerator,
+    build_prompt_attention_mask,
+)
 from eviko_conv.backbone import build_3dino_backbone, inspect_3dino_ckpt
 
 
@@ -57,6 +61,11 @@ class DenseTransformer3DINO(nn.Module):
                  prompt_head_mode: str = "cls",
                  dvpt_latent_dim: int = 20,
                  adapter_mode: str = "v3_legacy_exact",
+                 instance_prompt_mode: str = "off",
+                 instance_prompt_count: int = 0,
+                 instance_prompt_mask: bool = True,
+                 instance_prompt_head: str = "cls",
+                 instance_generator_rank: int = 128,
                  full_finetune: bool = False):
         super().__init__()
         if full_finetune and (
@@ -74,6 +83,25 @@ class DenseTransformer3DINO(nn.Module):
             raise ValueError(
                 "native 3DINO ViT-L full fine-tuning requires dim=1024/depth=24, "
                 f"got dim={meta.get('dim')} depth={meta.get('depth')}"
+            )
+        if instance_prompt_mode not in {"off", "image_dominant"}:
+            raise ValueError("instance_prompt_mode must be off|image_dominant")
+        if instance_prompt_count not in {0, 45}:
+            raise ValueError("instance_prompt_count must be 0 or 45")
+        if instance_prompt_head not in {"cls", "shared"}:
+            raise ValueError("instance_prompt_head must be cls|shared")
+        if instance_generator_rank < 1:
+            raise ValueError("instance_generator_rank must be positive")
+        use_instance_system = instance_prompt_mode == "image_dominant"
+        if use_instance_system and (
+            full_finetune or prompt_mode != "davpt"
+            or num_prompts != 5 or guided_prompts not in (None, 5)
+            or not use_prompt_ml or last_prompt_to_head
+            or prompt_head_mode != "cls"
+        ):
+            raise ValueError(
+                "image_dominant instances require DA-VPT with five base prompts, "
+                "metric guidance, and no legacy prompt head; DenseBus adapters may be enabled"
             )
         self.backbone, _ = build_3dino_backbone(
             pretrained_path,
@@ -123,6 +151,26 @@ class DenseTransformer3DINO(nn.Module):
         self.adapter_mode = adapter_mode
         self.use_adapters = adapter_mode != "none"
         self.full_finetune = bool(full_finetune)
+        self.instance_prompt_mode = instance_prompt_mode
+        self.use_instance_system = use_instance_system
+        self.instance_prompt_count = int(instance_prompt_count) if use_instance_system else 0
+        self.instance_prompt_mask = bool(instance_prompt_mask) if use_instance_system else False
+        self.instance_prompt_head = instance_prompt_head if use_instance_system else "cls"
+        self.instance_generator_rank = int(instance_generator_rank)
+        self.instance_prompt_group_sizes = (
+            [1 + (9 if self.instance_prompt_count else 0)] * self.num_classes
+            if use_instance_system else []
+        )
+        self.instance_prompt_group_indices = (
+            [
+                (class_idx, *range(
+                    self.num_classes + class_idx * (9 if self.instance_prompt_count else 0),
+                    self.num_classes + (class_idx + 1) * (9 if self.instance_prompt_count else 0),
+                ))
+                for class_idx in range(self.num_classes)
+            ]
+            if use_instance_system else []
+        )
         if self.window > self.depth:
             raise ValueError(f"window={self.window} exceeds backbone depth={self.depth}")
 
@@ -208,8 +256,12 @@ class DenseTransformer3DINO(nn.Module):
             raise ValueError("prompt_mode=dvpt uses native DVPT prompt updates, not DA-VPT metric guidance")
         self.prompt_head_mode = prompt_head_mode
         self.last_prompt_to_head = self.prompt_head_mode != "cls"
-        head_dim = self.dim * (num_prompts + 1) if prompt_head_mode == "concat" else self.dim
-        self.head = nn.Linear(head_dim, num_classes)
+        if self.use_instance_system and self.instance_prompt_head == "shared":
+            head_dim = self.dim * (3 if self.instance_prompt_count else 2)
+            self.head = nn.Linear(head_dim, 1)
+        else:
+            head_dim = self.dim * (num_prompts + 1) if prompt_head_mode == "concat" else self.dim
+            self.head = nn.Linear(head_dim, num_classes)
         nn.init.xavier_uniform_(self.head.weight)
         nn.init.zeros_(self.head.bias)
 
@@ -248,6 +300,25 @@ class DenseTransformer3DINO(nn.Module):
             RawDeepPrompts(self.depth, self.num_prompts, self.dim)
             if self.prompt_mode == "davpt" else None
         )
+        self.instance_generator = (
+            ImageDominantInstanceGenerator(
+                self.dim,
+                latent_dim=self.instance_generator_rank,
+                slots=9,
+            )
+            if self.use_instance_system and self.instance_prompt_count
+            else None
+        )
+        real_tokens = int(self.backbone.pos_embed.shape[1])
+        self.register_buffer(
+            "instance_attention_mask",
+            build_prompt_attention_mask(
+                self.num_classes, 9 if self.instance_prompt_count else 0,
+                real_tokens,
+            ) if self.use_instance_system and self.instance_prompt_mask else None,
+            persistent=False,
+        )
+        self._instance_stats = {}
         self.dvpt_prompt_embeddings = None
         self.dvpt_prompt_positional_embedding = None
         self.dvpt_prompt_updates = nn.ModuleList()
@@ -545,12 +616,121 @@ class DenseTransformer3DINO(nn.Module):
     def ml_loss(self, labels):
         return self.ml_loss_components(labels)["total"]
 
+    @staticmethod
+    def _structured_masked_attention(block, tokens, group_indices):
+        """Apply the fixed prompt mask using several fused SDPA calls.
+
+        Prompt queries see their own group plus all real tokens. Real-token
+        queries see the complete sequence. This is equivalent to the dense
+        boolean mask but avoids materializing an [B,H,N,N] attention tensor.
+        """
+        attn = block.attn
+        required = ("qkv", "proj", "heads", "head_dim")
+        if not all(hasattr(attn, name) for name in required):
+            raise TypeError("structured masked attention requires qkv/proj/heads/head_dim")
+        batch, tokens_count, dim = tokens.shape
+        qkv = attn.qkv(tokens).reshape(
+            batch, tokens_count, 3, attn.heads, attn.head_dim
+        ).permute(2, 0, 3, 1, 4)
+        q, k, v = qkv[0], qkv[1], qkv[2]
+        group_sizes = [len(indices) for indices in group_indices]
+        prompt_count = sum(group_sizes)
+        if prompt_count >= tokens_count:
+            raise ValueError("masked prompt sequence must contain real tokens")
+
+        grouped_order = torch.tensor(
+            [index for group in group_indices for index in group],
+            device=tokens.device,
+            dtype=torch.long,
+        )
+        if not torch.equal(
+            torch.sort(grouped_order).values,
+            torch.arange(prompt_count, device=tokens.device),
+        ):
+            raise ValueError("prompt groups must partition the prompt-token prefix")
+
+        real_q = q[:, :, prompt_count:, :]
+        real_output = F.scaled_dot_product_attention(real_q, k, v)
+        grouped_q = q.index_select(2, grouped_order)
+        grouped_k = k.index_select(2, grouped_order)
+        grouped_v = v.index_select(2, grouped_order)
+        prompt_outputs = []
+        start = 0
+        real_k = k[:, :, prompt_count:, :]
+        real_v = v[:, :, prompt_count:, :]
+        for group_size in group_sizes:
+            end = start + int(group_size)
+            group_k = torch.cat([grouped_k[:, :, start:end, :], real_k], dim=2)
+            group_v = torch.cat([grouped_v[:, :, start:end, :], real_v], dim=2)
+            prompt_outputs.append(
+                F.scaled_dot_product_attention(
+                    grouped_q[:, :, start:end, :], group_k, group_v
+                )
+            )
+            start = end
+        grouped_output = torch.cat(prompt_outputs, dim=2)
+        prompt_output = grouped_output.index_select(2, torch.argsort(grouped_order))
+        output = torch.cat([prompt_output, real_output], dim=2)
+        return attn.proj(output.transpose(1, 2).reshape(batch, tokens_count, dim))
+
+    def _run_attention(self, block, tokens, attn_mask=None):
+        if attn_mask is None:
+            return block.attn(tokens)
+        if self.instance_prompt_group_indices:
+            return self._structured_masked_attention(
+                block, tokens, self.instance_prompt_group_indices
+            )
+        return block.attn(tokens, attn_mask=attn_mask)
+
+    def _instance_head_logits(self, cls_output, base_output, instance_output=None):
+        """Evaluate the shared candidate scorer once for each KL class."""
+        if self.instance_prompt_head != "shared":
+            return self.head(cls_output)
+        if base_output is None:
+            raise RuntimeError("shared instance head requires final base prompt outputs")
+        class_count = base_output.shape[1]
+        cls_candidates = cls_output.unsqueeze(1).expand(-1, class_count, -1)
+        parts = [cls_candidates, base_output]
+        if self.instance_prompt_count:
+            if instance_output is None:
+                raise RuntimeError("45-instance head requires final instance outputs")
+            instance_output = instance_output.reshape(
+                instance_output.shape[0], class_count, 9, self.dim
+            ).mean(dim=2)
+            parts.append(instance_output)
+        features = torch.cat(parts, dim=-1)
+        return self.head(features).squeeze(-1)
+
+    def instance_prompt_diagnostics(self):
+        """Return JSON-friendly architecture and latest generator diagnostics."""
+        result = {
+            "enabled": bool(self.use_instance_system),
+            "count": int(self.instance_prompt_count),
+            "mask": bool(self.instance_prompt_mask),
+            "head": self.instance_prompt_head,
+            "generator_rank": int(self.instance_generator_rank),
+            "mask_shape": list(self.instance_attention_mask.shape)
+            if self.instance_attention_mask is not None else None,
+        }
+        for key, value in self._instance_stats.items():
+            result[key] = float(value.detach().cpu()) if torch.is_tensor(value) else value
+        return result
+
     def forward(self, image: torch.Tensor) -> torch.Tensor:
         bb = self.backbone
         x = bb.patch_embed(image)
         batch = x.shape[0]
         x = torch.cat([bb.cls_token.expand(batch, -1, -1), x], dim=1)
         x = x + bb.pos_embed
+        instance_tokens = None
+        if self.use_instance_system and self.instance_prompt_count:
+            if self.instance_generator is None or self.raw_prompts is None:
+                raise RuntimeError("instance generator/base prompts are not initialized")
+            base0 = self.raw_prompts.layer(0, batch)
+            instance_tokens, self._instance_stats = self.instance_generator(
+                x[:, 1:], base0
+            )
+            instance_tokens = instance_tokens.reshape(batch, -1, self.dim)
         dvpt_prompts = None
         if self.prompt_mode == "dvpt":
             dvpt_prompts = self.dvpt_prompt_embeddings.expand(batch, -1, -1)
@@ -587,26 +767,46 @@ class DenseTransformer3DINO(nn.Module):
                 up_pre = 0.0
 
             prompt_attention = None
+            instance_attention = None
             if self.prompt_mode == "dvpt":
                 norm_prompt = block.norm1(dvpt_prompts)
                 prompted_attention = block.attn(torch.cat([norm_prompt, x_norm], dim=1))
                 prompt_attention = prompted_attention[:, :self.dvpt_num_prompts]
                 attention = prompted_attention[:, self.dvpt_num_prompts:]
             elif self.raw_prompts is None:
-                attention = block.attn(x_norm)
+                attention = self._run_attention(block, x_norm)
             else:
                 raw_prompt = self.raw_prompts.layer(layer_idx, batch)
                 # The v3 Attention normalizes the concatenated prompt+tokens
                 # internally. Native 3DINO receives already-normalized tokens,
                 # so apply the same frozen norm to raw prompts explicitly.
                 norm_prompt = block.norm1(raw_prompt)
-                prompted_attention = block.attn(torch.cat([norm_prompt, x_norm], dim=1))
+                prompt_parts = [norm_prompt]
+                if instance_tokens is not None:
+                    prompt_parts.append(block.norm1(instance_tokens))
+                prompt_parts.append(x_norm)
+                prompted_attention = self._run_attention(
+                    block,
+                    torch.cat(prompt_parts, dim=1),
+                    self.instance_attention_mask if self.use_instance_system else None,
+                )
                 prompt_attention = prompted_attention[:, :self.num_prompts]
-                attention = prompted_attention[:, self.num_prompts:]
+                offset = self.num_prompts
+                if instance_tokens is not None:
+                    instance_attention = prompted_attention[:, offset:offset + instance_tokens.shape[1]]
+                    offset += instance_tokens.shape[1]
+                attention = prompted_attention[:, offset:]
                 if self.use_prompt_ml and layer_idx in self._ml_active:
                     proxy_qkv = block.attn.qkv(norm_prompt[0])
                     proxy_q = proxy_qkv[..., :self.dim]
-                    self._ml_cache.append((proxy_q, attention))
+                    # The image-dominant branch is optimized by the task loss.
+                    # Its metric anchors belong to the five semantic base
+                    # prompts, so keep the sample values from the full forward
+                    # but stop metric gradients from entering the generated
+                    # instance-token path.  proxy_q remains differentiable to
+                    # the base prompts.
+                    ml_features = attention.detach() if self.use_instance_system else attention
+                    self._ml_cache.append((proxy_q, ml_features))
                 if layer_idx == self.depth - 1:
                     final_prompt_output = prompt_attention
             if block.ls1 is not None:
@@ -616,6 +816,10 @@ class DenseTransformer3DINO(nn.Module):
                 if final_prompt_output is not None and layer_idx == self.depth - 1:
                     final_prompt_output = block.ls1(final_prompt_output)
             x = x + attention + up_pre
+            if instance_tokens is not None:
+                if instance_attention is None:
+                    raise RuntimeError("instance attention output was not produced")
+                instance_tokens = instance_tokens + instance_attention
             if dvpt_prompts is not None:
                 dvpt_prompts = dvpt_prompts + prompt_attention
                 dvpt_update = self.dvpt_prompt_updates[layer_idx](
@@ -649,6 +853,11 @@ class DenseTransformer3DINO(nn.Module):
             if block.ls2 is not None:
                 mlp = block.ls2(mlp)
             x = x + mlp + up_post
+            if instance_tokens is not None:
+                instance_mlp = block.mlp(block.norm2(instance_tokens))
+                if block.ls2 is not None:
+                    instance_mlp = block.ls2(instance_mlp)
+                instance_tokens = instance_tokens + instance_mlp
             if dvpt_prompts is not None:
                 prompt_mlp = block.mlp(block.norm2(dvpt_prompts))
                 if block.ls2 is not None:
@@ -668,6 +877,16 @@ class DenseTransformer3DINO(nn.Module):
             return self.head(pooled)
         x = bb.norm(x)
         self._last_cls = x[:, 0].detach()
+        if self.use_instance_system:
+            if final_prompt_output is None:
+                raise RuntimeError("image-dominant instance system requires final base prompts")
+            final_base = bb.norm(final_prompt_output)
+            final_instances = None
+            if instance_tokens is not None:
+                final_instances = bb.norm(instance_tokens)
+            return self._instance_head_logits(
+                x[:, 0], final_base, final_instances
+            )
         pooled = x[:, 0]
         if self.last_prompt_to_head:
             if final_prompt_output is None:
@@ -711,5 +930,10 @@ def build_model(cfg):
         prompt_head_mode=str(kwargs.get("prompt_head_mode", "cls")),
         dvpt_latent_dim=int(kwargs.get("dvpt_latent_dim", 20)),
         adapter_mode=str(kwargs.get("adapter_mode", "v3_legacy_exact")),
+        instance_prompt_mode=str(kwargs.get("instance_prompt_mode", "off")),
+        instance_prompt_count=int(kwargs.get("instance_prompt_count", 0)),
+        instance_prompt_mask=bool(kwargs.get("instance_prompt_mask", True)),
+        instance_prompt_head=str(kwargs.get("instance_prompt_head", "cls")),
+        instance_generator_rank=int(kwargs.get("instance_generator_rank", 128)),
         full_finetune=bool(kwargs.get("full_finetune", False)),
     )

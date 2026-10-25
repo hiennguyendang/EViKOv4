@@ -297,3 +297,79 @@ Artifact status is read from the declared queue paths below. `TEST METRICS PRESE
 | Native 3DINO + test-selected DenseBus mix + DVPT | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_densebus_winner_dvpt_r1_seed44` | — | — | PENDING |
 
 <!-- END POST PEFT R1 QUEUE RESULTS -->
+
+<!-- BEGIN 3DINO IMAGE INSTANCE R1 RESULTS -->
+
+## 3DINO image-dominant instance ablation (R1, seed 42)
+
+> Tự động cập nhật: **2026-10-22 17:45:04 UTC** · Artifact root: /network-volume/EViKO/output/3dino_image_instance_r1_seed42 · Queue tuần tự: đã dừng.
+> Checkpoint được chọn theo validation Accuracy. Val QWK lấy tại cùng epoch đạt Accuracy cao nhất; test chỉ đọc từ test_best_acc sau khi chọn checkpoint.
+> Tiến độ: 0 đang train · 0 đang chờ · 9/9 đủ artifact · 0 cần theo dõi.
+
+| Family | Run | Trạng thái / epoch | Best val Accuracy | Val QWK tại epoch đó | Test Accuracy | Test QWK | Test Macro AUC | Trainable params | Peak GPU allocated |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| A | DenseBus concat + hybrid vanilla DVPT | DONE | 66.50% | 80.37% | 68.03% | 82.34% | 89.87% | 4.495.949 | 10.80 GiB |
+| A | DenseBus weighted-sum + hybrid vanilla DVPT | DONE | 67.36% | 80.43% | 68.22% | 82.93% | 89.82% | 3.907.277 | 10.52 GiB |
+| B | 45 instances, mask, shared head | DONE | 59.14% | 69.93% | 59.90% | 72.24% | 85.67% | 417.923 | 10.96 GiB |
+| B | 45 instances, no mask, shared head | DONE | 58.65% | 68.96% | 59.96% | 72.73% | 85.74% | 417.923 | 7.18 GiB |
+| B | 45 instances, mask, CLS head | DONE | 60.12% | 71.82% | 59.47% | 73.05% | 85.50% | 419.975 | 10.94 GiB |
+| B | 45 instances, no mask, CLS head | DONE | 60.12% | 72.07% | 59.90% | 73.00% | 85.46% | 419.975 | 7.17 GiB |
+| C | 0 instances, mask, reduced shared head | DONE | 60.98% | 71.23% | 60.09% | 73.05% | 85.95% | 124.929 | 10.30 GiB |
+| C | 0 instances, no mask, reduced shared head | DONE | 61.10% | 72.62% | 61.00% | 74.19% | 85.79% | 124.929 | 6.54 GiB |
+| C | 0 instances, mask, CLS head | DONE | 60.00% | 71.09% | 60.27% | 73.04% | 85.20% | 128.005 | 10.30 GiB |
+
+### Kiểm tra artifact từng run
+
+DONE yêu cầu return code 0, manifest, metadata, best_acc.pt, test metrics, predictions, confusion matrix, per-class CSV và training curves.
+
+| Run | Output folder | Manifest / meta | best_acc | Full test bundle | Return code |
+|---|---|---|---|---|---:|
+| DenseBus concat + hybrid vanilla DVPT | 3dino_densebus_concat_hybrid_dvpt_vanilla_r1_seed42 | ✓ / ✓ | ✓ | ✓ | 0 |
+| DenseBus weighted-sum + hybrid vanilla DVPT | 3dino_densebus_weightedsum_hybrid_dvpt_vanilla_r1_seed42 | ✓ / ✓ | ✓ | ✓ | 0 |
+| 45 instances, mask, shared head | 3dino_no_adapter_davpt_b2_45inst_masked_sharedhead_r1_seed42 | ✓ / ✓ | ✓ | ✓ | 0 |
+| 45 instances, no mask, shared head | 3dino_no_adapter_davpt_b2_45inst_nomask_sharedhead_r1_seed42 | ✓ / ✓ | ✓ | ✓ | 0 |
+| 45 instances, mask, CLS head | 3dino_no_adapter_davpt_b2_45inst_masked_nohead_r1_seed42 | ✓ / ✓ | ✓ | ✓ | 0 |
+| 45 instances, no mask, CLS head | 3dino_no_adapter_davpt_b2_45inst_nomask_nohead_r1_seed42 | ✓ / ✓ | ✓ | ✓ | 0 |
+| 0 instances, mask, reduced shared head | 3dino_no_adapter_davpt_b2_0inst_masked_reducedhead_r1_seed42 | ✓ / ✓ | ✓ | ✓ | 0 |
+| 0 instances, no mask, reduced shared head | 3dino_no_adapter_davpt_b2_0inst_nomask_reducedhead_r1_seed42 | ✓ / ✓ | ✓ | ✓ | 0 |
+| 0 instances, mask, CLS head | 3dino_no_adapter_davpt_b2_0inst_masked_nohead_r1_seed42 | ✓ / ✓ | ✓ | ✓ | 0 |
+
+<!-- END 3DINO IMAGE INSTANCE R1 RESULTS -->
+
+<!-- BEGIN 3DINO DENSEBUS FOLLOW-UP R1 LIVE RESULTS -->
+## DenseBus × image-dominant follow-up (R1)
+
+> Cập nhật: **2026-10-24 11:55:41 ICT** · Queue controller: **STOPPED** · 10/10 hoàn tất.
+> Test metrics, trainable parameters và peak VRAM allocated được lấy từ artifact của từng run. SD là độ lệch chuẩn mẫu.
+
+### Kết quả từng run
+
+| Bước | Seed | Run | Trạng thái | Accuracy | QWK | Macro AUC | Macro F1 | Trainable params | Peak VRAM allocated |
+|---:|---:|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | 42 | `3dino_densebus_weightedsum_davpt_b2_0inst_nomask_reducedhead_winner_r1_seed42` | DONE | 62.90% | 0.7663 | 87.44% | 53.17% | 2,916,561 | 7.51 GB |
+| 2 | 42 | `3dino_densebus_weightedsum_davpt_b2_0inst_masked_clshead_second_winner_r1_seed42` | DONE | 66.93% | 0.8128 | 89.22% | 60.50% | 2,919,637 | 11.26 GB |
+| 3 | 43 | `3dino_densebus_weighted_sum_hybrid_dvpt_vanilla_r1_seed43` | DONE | 67.36% | 0.8222 | 89.51% | 62.30% | 3,907,277 | 10.52 GB |
+| 3 | 44 | `3dino_densebus_weighted_sum_hybrid_dvpt_vanilla_r1_seed44` | DONE | 66.87% | 0.8205 | 89.47% | 59.96% | 3,907,277 | 10.52 GB |
+| 3 | 45 | `3dino_densebus_weighted_sum_hybrid_dvpt_vanilla_r1_seed45` | DONE | 66.87% | 0.8148 | 89.58% | 60.05% | 3,907,277 | 10.52 GB |
+| 3 | 46 | `3dino_densebus_weighted_sum_hybrid_dvpt_vanilla_r1_seed46` | DONE | 66.69% | 0.8165 | 89.64% | 60.75% | 3,907,277 | 10.52 GB |
+| 4 | 43 | `3dino_densebus_concat_hybrid_dvpt_vanilla_r1_seed43` | DONE | 67.24% | 0.8252 | 89.58% | 62.19% | 4,495,949 | 10.79 GB |
+| 4 | 44 | `3dino_densebus_concat_hybrid_dvpt_vanilla_r1_seed44` | DONE | 66.75% | 0.8149 | 89.28% | 61.06% | 4,495,949 | 10.79 GB |
+| 4 | 45 | `3dino_densebus_concat_hybrid_dvpt_vanilla_r1_seed45` | DONE | 67.05% | 0.8273 | 89.78% | 62.04% | 4,495,949 | 10.79 GB |
+| 4 | 46 | `3dino_densebus_concat_hybrid_dvpt_vanilla_r1_seed46` | DONE | 67.54% | 0.8228 | 89.38% | 62.00% | 4,495,949 | 10.79 GB |
+| 5 | 42 | `3dino_dual_adapter_no_densebus_r1_seed42` — 3DINO + pre conv-channel + post conv-spatial adapters; no DenseBus or prompts | DONE | 67.67% | 0.8188 | 89.59% | 63.82% | 2,795,605 | 7.39 GB |
+| 5 | 42 | `3dino_pre_adapter_vanilla_dvpt_no_densebus_r1_seed42` — 3DINO + pre conv-channel adapter + vanilla DVPT (50 prompts); no post adapter or DenseBus | DONE | 66.63% | 0.8178 | 89.40% | 61.51% | 2,505,725 | 10.04 GB |
+| 5 | 42 | `3dino_dual_pre_adapter_densebus_concat_r1_seed42` — 3DINO + parallel pre conv-channel and relocated post conv-spatial adapters; private concat histories; no adapter at old post site | DONE | 66.26% | 0.8134 | 89.36% | 60.60% | 3,385,429 | 7.65 GB |
+
+### Mean ± SD mẫu theo cấu hình, seed 42–46
+
+> Các giá trị được cập nhật tăng dần; `n/5` cho biết số seed đã có artifact test hoặc số lần đo tài nguyên. Accuracy, AUC và F1 dùng percentage points cho SD.
+
+| Cấu hình | Seed đã có | Test Accuracy | Test QWK | Test Macro AUC | Test Macro F1 | Trainable params | Peak allocated VRAM |
+|---|---|---:|---:|---:|---:|---:|---:|
+| DenseBus weighted-sum + hybrid vanilla DVPT | 42, 43, 44, 45, 46 (5/5) | 67.20 ± 0.62 pp | 0.8207 ± 0.0057 | 89.61 ± 0.14 pp | 61.16 ± 1.28 pp | 3,907,277 (n=5/5) | 10.52 ± 0.00 GB (n=5/5) |
+| DenseBus concat + hybrid vanilla DVPT | 42, 43, 44, 45, 46 (5/5) | 67.32 ± 0.49 pp | 0.8227 ± 0.0047 | 89.58 ± 0.25 pp | 61.89 ± 0.47 pp | 4,495,949 (n=5/5) | 10.79 ± 0.00 GB (n=5/5) |
+
+Output: `/network-volume/EViKO/output/3dino_image_densebus_followup_r1`
+<!-- END 3DINO DENSEBUS FOLLOW-UP R1 LIVE RESULTS -->
+
+

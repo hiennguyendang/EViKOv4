@@ -45,6 +45,23 @@ def main():
     parser.add_argument("--lora_alpha", type=int, default=4)
     parser.add_argument("--adaptformer_down_dim", type=int, default=64)
     parser.add_argument("--dvpt_latent_dim", type=int, default=20)
+    parser.add_argument(
+        "--instance_prompt_mode", choices=["off", "image_dominant"], default="off",
+        help="enable the controlled block-0 image-conditioned instance branch",
+    )
+    parser.add_argument(
+        "--instance_prompt_count", type=int, choices=[0, 45], default=0,
+        help="0 bypasses the generator; 45 creates nine instance prompts per class",
+    )
+    parser.add_argument(
+        "--instance_prompt_mask", choices=["on", "off"], default="on",
+        help="class-group prompt mask for the image_dominant branch",
+    )
+    parser.add_argument(
+        "--instance_prompt_head", choices=["cls", "shared"], default="cls",
+        help="CLS-only head or the shared five-candidate prompt head",
+    )
+    parser.add_argument("--instance_generator_rank", type=int, default=128)
     parser.add_argument("--evp_scale_factor", type=int, default=4)
     parser.add_argument("--evp_freq_nums", type=float, default=0.25)
     parser.add_argument(
@@ -114,6 +131,10 @@ def main():
     parser.add_argument("--viapt_pca_max_samples", type=int, default=2048)
     parser.add_argument("--viapt_sample_mode", choices=["fixed"], default="fixed")
     parser.add_argument("--viapt_kl_beta", type=float, default=0.01)
+    parser.add_argument(
+        "--validation_selected_only", action="store_true",
+        help="evaluate test data once using the checkpoint selected on validation",
+    )
     args = parser.parse_args()
     if args.full_finetune:
         if args.model_variant != "adapter":
@@ -175,11 +196,18 @@ def main():
         viapt_pca_max_samples=args.viapt_pca_max_samples,
         viapt_sample_mode=args.viapt_sample_mode,
         viapt_kl_beta=args.viapt_kl_beta,
+        instance_prompt_mode=args.instance_prompt_mode,
+        instance_prompt_count=args.instance_prompt_count,
+        instance_prompt_mask=args.instance_prompt_mask == "on",
+        instance_prompt_head=args.instance_prompt_head,
+        instance_generator_rank=args.instance_generator_rank,
         viapt_ml_layer_policy=(
             "first_block_static_domain_proxies" if args.model_variant == "viapt_c3" else "off"
         ),
     )
     cfg.admission_then_continue = args.admission_then_continue
+    if args.validation_selected_only:
+        cfg.model_kwargs["validation_selected_only"] = True
     if args.model_variant in NATIVE_PEFT_BUILDERS:
         if (
             args.adapter_mode != "none"
@@ -224,6 +252,20 @@ def main():
     if args.prompt_mode == "dvpt" and (args.use_prompt_ml or args.last_prompt_to_head == "on"
                                          or args.prompt_head_mode != "cls"):
         parser.error("prompt_mode=dvpt uses its prompt mean head and cannot enable DA-VPT metric guidance")
+    if args.instance_prompt_mode == "image_dominant":
+        if (
+            args.model_variant != "adapter"
+            or args.prompt_mode != "davpt"
+            or args.num_prompts != 5
+            or (args.guided_prompts not in (None, 5))
+            or not args.use_prompt_ml
+            or args.last_prompt_to_head == "on"
+            or args.prompt_head_mode != "cls"
+        ):
+            parser.error(
+                "image_dominant instances require model_variant=adapter, five "
+                "DA-VPT prompts, and --use_prompt_ml; DenseBus adapters may be enabled"
+            )
     if args.model_variant == "generator_litegru":
         if args.adapter_mode != "none" or args.prompt_mode != "none" or args.use_prompt_ml:
             parser.error(

@@ -45,20 +45,29 @@ OUT_CSV = Path(_out_csv) if _out_csv else None
 DISPLAY_ROOT = os.environ.get("EVK_DISPLAY_ROOT", "").rstrip("/")
 SERVER_80GB_BEGIN = "<!-- BEGIN 80GB LIVE RESULTS -->"
 SERVER_80GB_END = "<!-- END 80GB LIVE RESULTS -->"
+POST_PEFT_BEGIN = "<!-- BEGIN POST PEFT R1 QUEUE RESULTS -->"
+POST_PEFT_END = "<!-- END POST PEFT R1 QUEUE RESULTS -->"
+IMAGE_INSTANCE_BEGIN = "<!-- BEGIN 3DINO IMAGE INSTANCE R1 RESULTS -->"
+IMAGE_INSTANCE_END = "<!-- END 3DINO IMAGE INSTANCE R1 RESULTS -->"
+
+
+def preserve_marked_section(existing_text: str, begin: str, end: str, label: str) -> str:
+    start = existing_text.find(begin)
+    end_start = existing_text.find(end)
+    if start < 0 and end_start < 0:
+        return ""
+    if start < 0 or end_start < start:
+        raise RuntimeError(f"malformed managed {label} results block in live Markdown")
+    if existing_text.find(begin, start + 1) >= 0 or existing_text.find(end, end_start + 1) >= 0:
+        raise RuntimeError(f"multiple managed {label} results blocks in live Markdown")
+    return existing_text[start:end_start + len(end)]
 
 
 def preserve_80gb_section(existing_text: str) -> str:
     """Return the independently managed 80GB block, if the file has one."""
-    start = existing_text.find(SERVER_80GB_BEGIN)
-    end = existing_text.find(SERVER_80GB_END)
-    if start < 0 and end < 0:
-        return ""
-    if start < 0 or end < start:
-        raise RuntimeError("malformed managed 80GB results block in live Markdown")
-    end += len(SERVER_80GB_END)
-    if existing_text.find(SERVER_80GB_BEGIN, start + 1) >= 0:
-        raise RuntimeError("multiple managed 80GB results blocks in live Markdown")
-    return existing_text[start:end]
+    return preserve_marked_section(
+        existing_text, SERVER_80GB_BEGIN, SERVER_80GB_END, "80GB"
+    )
 
 
 @dataclass(frozen=True)
@@ -525,9 +534,16 @@ def write_outputs(commands: str) -> None:
     content = "\n".join(lines)
     if OUT_MD.is_file():
         old_text = OUT_MD.read_text(encoding="utf-8")
-        preserved_80gb = preserve_80gb_section(old_text)
-        if preserved_80gb:
-            content = content.rstrip() + "\n\n" + preserved_80gb + "\n"
+        preserved_blocks = [
+            preserve_80gb_section(old_text),
+            preserve_marked_section(old_text, POST_PEFT_BEGIN, POST_PEFT_END, "post-PEFT"),
+            preserve_marked_section(
+                old_text, IMAGE_INSTANCE_BEGIN, IMAGE_INSTANCE_END, "3DINO image-instance"
+            ),
+        ]
+        for preserved in preserved_blocks:
+            if preserved:
+                content = content.rstrip() + "\n\n" + preserved + "\n"
     temp_md.write_text(content, encoding="utf-8")
     os.replace(temp_md, OUT_MD)
 
