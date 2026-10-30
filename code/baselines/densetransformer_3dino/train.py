@@ -69,7 +69,11 @@ def main():
         help="0 preserves v3 full-history semantics by using the detected backbone depth",
     )
     parser.add_argument("--dropout_adapter", type=float, default=0.3)
-    parser.add_argument("--dense_mix", choices=["concat", "weighted_sum", "mean"], default="concat")
+    parser.add_argument(
+        "--dense_mix", choices=["none", "concat", "weighted_sum", "mean"],
+        default="concat",
+        help="none keeps both adapters but removes DenseBus/history inputs",
+    )
     parser.add_argument(
         "--dense_weight_init", choices=["legacy_uniform", "self_recency_softmax"],
         default="legacy_uniform",

@@ -76,8 +76,10 @@ class DenseTransformer3DINO(nn.Module):
                 "native 3DINO full fine-tuning requires no adapters/prompts/metric guidance "
                 "and a CLS softmax head"
             )
-        if dense_mix not in {"concat", "weighted_sum", "mean"}:
-            raise ValueError(f"dense_mix must be concat|weighted_sum|mean, got {dense_mix}")
+        if dense_mix not in {"none", "concat", "weighted_sum", "mean"}:
+            raise ValueError(
+                f"dense_mix must be none|concat|weighted_sum|mean, got {dense_mix}"
+            )
         meta = inspect_3dino_ckpt(pretrained_path)
         if full_finetune and (int(meta.get("dim", -1)), int(meta.get("depth", -1))) != (1024, 24):
             raise ValueError(
@@ -174,17 +176,22 @@ class DenseTransformer3DINO(nn.Module):
         if self.window > self.depth:
             raise ValueError(f"window={self.window} exceeds backbone depth={self.depth}")
 
+        # ``none`` keeps both v3 adapters but removes their history input. It
+        # is not represented by public window=0 because native 3DINO uses
+        # window=0 as the full detected W24-history sentinel.
+        adapter_dense_mix = "concat" if dense_mix == "none" else dense_mix
+        adapter_window = 0 if dense_mix == "none" else self.window
         common = dict(
             D=self.dim,
             conv_dim=conv_dim,
-            window_size=self.window,
+            window_size=adapter_window,
             dropout_adapter=dropout_adapter,
             channel_reduction_ratio=2,
             spatial_kernel_size=7,
             use_pre_activation=True,
             use_post_activation=False,
             patch_size=(10, 10, 10),
-            dense_mix=dense_mix,
+            dense_mix=adapter_dense_mix,
             dense_token_scope="all",
             down_style="legacy_two_stage",
             conv_style="single",

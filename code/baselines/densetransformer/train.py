@@ -36,6 +36,11 @@ def main():
     p.add_argument("--heads", type=int, default=12)
     p.add_argument("--mlp_dim", type=int, default=3072)
     p.add_argument("--dim_head", type=int, default=64)
+    p.add_argument("--image_size", type=int, default=160)
+    p.add_argument("--image_patch_size", type=int, default=16)
+    p.add_argument("--frames", type=int, default=120)
+    p.add_argument("--frame_patch_size", type=int, default=12)
+    p.add_argument("--pool", choices=["cls", "mean"], default="cls")
     p.add_argument("--dense_mix", default="concat", choices=["concat", "weighted_sum", "mean"])
     p.add_argument(
         "--dense_weight_init", default="legacy_uniform",
@@ -59,7 +64,7 @@ def main():
     p.add_argument("--visual_prompt_strategy", type=str, default="none",
                    choices=["none", "depth", "full"])
     p.add_argument("--prompt_mode", default="none",
-                   choices=["none", "davpt", "prebus_noshare"],
+                   choices=["none", "davpt", "prebus_noshare", "dvpt"],
                    help="deep-prompt ablation added on the unchanged v3/DenseTransformer base")
     p.add_argument("--num_prompts", type=int, default=5)
     p.add_argument("--guided_prompts", type=int, default=None,
@@ -79,6 +84,8 @@ def main():
                    help="off removes task-loss gradients from raw prompts only")
     p.add_argument("--last_prompt_to_head", choices=["on", "off"], default="off",
                    help="on uses the required concat [CLS; P0; ...] Linear((M+1)D,5) head")
+    p.add_argument("--dvpt_num_prompts", type=int, default=50)
+    p.add_argument("--dvpt_latent_dim", type=int, default=20)
     p.add_argument("--no_freeze_vit", action="store_true",
                    help="tắt freeze backbone ViT (mặc định freeze = PEFT)")
     p.add_argument(
@@ -90,6 +97,7 @@ def main():
         help="run the required one-epoch BF16/checkpoint-resume admission, then continue seed 42",
     )
     p.add_argument("--measure_mem", action="store_true")
+    p.add_argument("--validation_selected_only", action="store_true")
     p.add_argument("--head_type", default="softmax", choices=["softmax", "coral", "corn"])
     args = p.parse_args()
 
@@ -120,6 +128,11 @@ def main():
         heads=args.heads,
         mlp_dim=args.mlp_dim,
         dim_head=args.dim_head,
+        image_size=args.image_size,
+        image_patch_size=args.image_patch_size,
+        frames=args.frames,
+        frame_patch_size=args.frame_patch_size,
+        pool=args.pool,
         dense_mix=args.dense_mix,
         dense_weight_init=args.dense_weight_init,
         dense_history_init_mass=args.dense_history_init_mass,
@@ -145,6 +158,9 @@ def main():
         ml_layers=args.ml_layers,
         task_grad_to_prompt=args.task_grad_to_prompt == "on",
         last_prompt_to_head=args.last_prompt_to_head == "on",
+        dvpt_num_prompts=args.dvpt_num_prompts,
+        dvpt_latent_dim=args.dvpt_latent_dim,
+        validation_selected_only=args.validation_selected_only,
         freeze_vit=False if args.full_finetune else not args.no_freeze_vit,
         full_finetune=args.full_finetune,
         head_type=args.head_type,
@@ -160,6 +176,8 @@ def main():
         p.error("--task_grad_to_prompt off requires --use_prompt_ml")
     if args.last_prompt_to_head == "on" and args.prompt_mode != "davpt":
         p.error("--last_prompt_to_head on requires --prompt_mode davpt")
+    if args.prompt_mode == "dvpt" and (args.use_prompt_ml or args.last_prompt_to_head == "on"):
+        p.error("--prompt_mode dvpt cannot use DA-VPT metric guidance or prompt-to-head")
     run(
         build_model, cfg,
         "vitl_imagenet21k_full_ft" if args.full_finetune else "densetransformer",

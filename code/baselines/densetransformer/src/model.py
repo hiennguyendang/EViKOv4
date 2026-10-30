@@ -116,13 +116,13 @@ class Attention(nn.Module):
         x = self.norm(x)
         qkv = self.to_qkv(x).chunk(3, dim=-1)
         q, k, v = map(lambda t: rearrange(t, 'b n (h d) -> b h n d', h=self.heads), qkv)
-
-        dots = torch.matmul(q, k.transpose(-1, -2)) * self.scale
-
-        attn = self.attend(dots)
-        attn = self.dropout(attn)
-
-        out = torch.matmul(attn, v)
+        # Avoid materializing [B, heads, tokens, tokens] for ViT-L/16 3D.
+        out = F.scaled_dot_product_attention(
+            q,
+            k,
+            v,
+            dropout_p=self.dropout.p if self.training else 0.0,
+        )
         out = rearrange(out, 'b h n d -> b n (h d)')
         return self.to_out(out)
 
@@ -369,6 +369,31 @@ class RawDeepPrompts(nn.Module):
 
     def layer(self, layer_idx, batch):
         return self.prompt[layer_idx].unsqueeze(0).expand(batch, -1, -1)
+
+
+class DVPTShareMLP(nn.Module):
+    """Vanilla DVPT prompt-to-token update used by the ViT-L campaign."""
+
+    def __init__(self, dim, num_prompts, latent_dim=20):
+        super().__init__()
+        self.num_prompts = int(num_prompts)
+        self.down = nn.Linear(dim, latent_dim)
+        self.up = nn.Linear(latent_dim, dim)
+        self.scale = nn.Parameter(torch.tensor(dim ** -0.5))
+        self.prompt_gate = nn.Parameter(torch.zeros(1))
+        nn.init.xavier_uniform_(self.down.weight)
+        nn.init.zeros_(self.down.bias)
+        nn.init.xavier_uniform_(self.up.weight)
+        nn.init.zeros_(self.up.bias)
+
+    def forward(self, tokens):
+        low = self.down(tokens)
+        prompts = low[:, :self.num_prompts]
+        cls = low[:, self.num_prompts:self.num_prompts + 1]
+        patches = low[:, self.num_prompts + 1:]
+        weights = torch.softmax((prompts @ patches.transpose(-2, -1)) * self.scale, dim=-1)
+        prompt_out = weights @ patches
+        return self.up(torch.cat([prompt_out, cls, patches], dim=1)) * self.prompt_gate
 
 
 def semantic_proxy_anchor_loss(proxies, samples, labels, prompt_class_mask,
@@ -867,6 +892,8 @@ class UnifiedDenseTransformer(nn.Module):
         ml_pool: str = 'tokens',
         ml_layers: str = 'last1',
         last_prompt_to_head: bool = False,
+        dvpt_num_prompts: int = 50,
+        dvpt_latent_dim: int = 20,
     ):
         super().__init__()
 
@@ -890,11 +917,17 @@ class UnifiedDenseTransformer(nn.Module):
         self.dense_weight_init = dense_weight_init
         self.dense_history_init_mass = float(dense_history_init_mass)
         self.dense_history_decay = float(dense_history_decay)
-        assert prompt_mode in {'none', 'davpt', 'prebus_noshare'}
-        assert not use_prompt_ml or prompt_mode != 'none'
-        assert num_prompts <= num_classes, (
-            "guided prompts cannot exceed classes; add separate unguided prompts if needed"
-        )
+        assert prompt_mode in {'none', 'davpt', 'prebus_noshare', 'dvpt'}
+        assert not use_prompt_ml or prompt_mode in {'davpt', 'prebus_noshare'}
+        if prompt_mode != 'dvpt':
+            assert num_prompts <= num_classes, (
+                "guided prompts cannot exceed classes; add separate unguided prompts if needed"
+            )
+        if prompt_mode == 'dvpt':
+            if use_prompt_ml or last_prompt_to_head:
+                raise ValueError('DVPT cannot use DA-VPT metric guidance or prompt-to-head concat')
+            if dvpt_num_prompts < 1 or dvpt_latent_dim < 1:
+                raise ValueError('DVPT prompt count and latent dimension must be positive')
         self.prompt_mode = prompt_mode
         self.num_prompts = num_prompts
         self.num_classes = num_classes
@@ -993,6 +1026,24 @@ class UnifiedDenseTransformer(nn.Module):
             self.raw_prompts = None
             self.prompt_pool = None
             self.prompt_gen = None
+        self.dvpt_num_prompts = int(dvpt_num_prompts)
+        self.dvpt_latent_dim = int(dvpt_latent_dim)
+        if prompt_mode == 'dvpt':
+            scale = dim ** -0.5
+            self.dvpt_prompt_embeddings = nn.Parameter(
+                torch.randn(1, self.dvpt_num_prompts, dim)
+            )
+            self.dvpt_prompt_positional_embedding = nn.Parameter(
+                scale * torch.randn(1, self.dvpt_num_prompts, dim)
+            )
+            self.dvpt_prompt_updates = nn.ModuleList([
+                DVPTShareMLP(dim, self.dvpt_num_prompts, self.dvpt_latent_dim)
+                for _ in range(depth)
+            ])
+        else:
+            self.dvpt_prompt_embeddings = None
+            self.dvpt_prompt_positional_embedding = None
+            self.dvpt_prompt_updates = nn.ModuleList()
 
         initial_mapping = torch.zeros(self.guided_prompts, num_classes, dtype=torch.bool)
         for class_idx in range(num_classes):
@@ -1220,6 +1271,12 @@ class UnifiedDenseTransformer(nn.Module):
         prev_post = [] if self.use_dense_connections else None
         self._ml_cache = []
         self.last_prompt_output = None
+        dvpt_prompts = None
+        if self.prompt_mode == 'dvpt':
+            dvpt_prompts = (
+                self.dvpt_prompt_embeddings.expand(x.shape[0], -1, -1)
+                + self.dvpt_prompt_positional_embedding
+            )
 
         for layer_idx, (pre_ad, attn, post_ad, ff) in enumerate(self.layers):
             if self.adapters_disabled:
@@ -1246,15 +1303,23 @@ class UnifiedDenseTransformer(nn.Module):
                 if self.use_dense_connections and a_pre is not None:
                     prev_pre.append(a_pre)
 
-            # Attention
-            if self.prompt_mode == 'davpt':
+            # Attention. DVPT keeps its 50 prompt tokens in the sequence and
+            # updates them after each block; DA-VPT keeps the existing raw
+            # deep-prompt path unchanged.
+            if self.prompt_mode == 'dvpt':
+                prompted_out = attn(torch.cat([dvpt_prompts, x], dim=1))
+                prompt_attention = prompted_out[:, :self.dvpt_num_prompts]
+                attn_out = prompted_out[:, self.dvpt_num_prompts:]
+            elif self.prompt_mode == 'davpt':
                 prompt = self.raw_prompts.layer(layer_idx, x.shape[0])
             elif self.prompt_mode == 'prebus_noshare':
                 prompt = self.prompt_gen(layer_idx, self.prompt_pool(a_pre))
             else:
                 prompt = None
 
-            if prompt is None:
+            if self.prompt_mode == 'dvpt':
+                pass
+            elif prompt is None:
                 attn_out = attn(x)
             else:
                 prompted_out = attn(torch.cat([prompt, x], dim=1))
@@ -1269,6 +1334,17 @@ class UnifiedDenseTransformer(nn.Module):
                     )
                     self._ml_cache.append((attn, proxy, attn_out))
             x = x + attn_out + up_pre
+
+            if dvpt_prompts is not None:
+                dvpt_update = self.dvpt_prompt_updates[layer_idx](
+                    torch.cat([dvpt_prompts, x], dim=1)
+                )
+                dvpt_prompts = (
+                    dvpt_prompts
+                    + prompt_attention
+                    + dvpt_update[:, :self.dvpt_num_prompts]
+                )
+                x = x + dvpt_update[:, self.dvpt_num_prompts:]
 
             if self.adapters_disabled:
                 up_post = 0.0
@@ -1298,6 +1374,9 @@ class UnifiedDenseTransformer(nn.Module):
             ff_out = ff(x)
             x = x + ff_out + up_post
 
+            if dvpt_prompts is not None:
+                dvpt_prompts = dvpt_prompts + ff(dvpt_prompts)
+
             # Memory management
             if self.use_dense_connections:
                 if len(prev_pre) > self.window:
@@ -1305,6 +1384,8 @@ class UnifiedDenseTransformer(nn.Module):
                 if len(prev_post) > self.window:
                     prev_post = prev_post[-self.window:]
 
+        if dvpt_prompts is not None:
+            return self.norm(x), self.norm(dvpt_prompts)
         return self.norm(x)
 
     def get_adapter_stats(self) -> dict:
@@ -1392,6 +1473,8 @@ class UnifiedVisionTransformer(nn.Module):
         ml_layers='last1',
         task_grad_to_prompt=True,
         last_prompt_to_head=False,
+        dvpt_num_prompts=50,
+        dvpt_latent_dim=20,
         head_type='softmax',
     ):
         super().__init__()
@@ -1528,6 +1611,8 @@ class UnifiedVisionTransformer(nn.Module):
             ml_pool=ml_pool,
             ml_layers=ml_layers,
             last_prompt_to_head=last_prompt_to_head,
+            dvpt_num_prompts=dvpt_num_prompts,
+            dvpt_latent_dim=dvpt_latent_dim,
         )
 
         self.pool = pool
@@ -1631,6 +1716,7 @@ class UnifiedVisionTransformer(nn.Module):
             'visual_prompt',       # Visual prompts
             'depth_prompts', 'prompt_proj', 'depth_gate',
             'raw_prompts', 'prompt_gen', 'prompt_pool',
+            'dvpt',
             'depth_embed', 'depth_conv', 'channel_adapter',
         ]
 
@@ -2051,7 +2137,11 @@ class UnifiedVisionTransformer(nn.Module):
             x = torch.cat((cls_tokens, x), dim=1)
 
         x = self.dropout(x)
-        x = self.transformer(x)
+        transformed = self.transformer(x)
+        if self.transformer.prompt_mode == 'dvpt':
+            x, dvpt_prompts = transformed
+        else:
+            x = transformed
         self._last_cls = x[:, 0].detach()
 
         if self.last_prompt_to_head:
@@ -2060,6 +2150,8 @@ class UnifiedVisionTransformer(nn.Module):
                 raise RuntimeError('last_prompt_to_head requires final deep prompt outputs')
             final_prompt_output = self.transformer.norm(final_prompt_output)
             x = torch.cat([x[:, 0], final_prompt_output.flatten(1)], dim=1)
+        elif self.transformer.prompt_mode == 'dvpt':
+            x = torch.cat([dvpt_prompts, x[:, :1]], dim=1).mean(dim=1)
         else:
             x = x.mean(dim=1) if self.pool == 'mean' else x[:, 0]
         x = self.to_latent(x)
@@ -2182,6 +2274,8 @@ _DEFAULTS = dict(
     ml_layers='last1',
     task_grad_to_prompt=True,
     last_prompt_to_head=False,
+    dvpt_num_prompts=50,
+    dvpt_latent_dim=20,
     head_type='softmax',
 )
 
@@ -2271,6 +2365,8 @@ def build_model(cfg):
         ml_layers=mk['ml_layers'],
         task_grad_to_prompt=mk['task_grad_to_prompt'],
         last_prompt_to_head=mk['last_prompt_to_head'],
+        dvpt_num_prompts=mk['dvpt_num_prompts'],
+        dvpt_latent_dim=mk['dvpt_latent_dim'],
         head_type=mk['head_type'],
     )
     if mk['head_type'] in {'coral', 'corn'}:
