@@ -1,4 +1,86 @@
 \chapter{Kết quả bổ sung}
 \label{app:additional}
 
-% Bảng, hình, phân tích bổ sung, ...
+\section{Kết quả từng seed của đối chứng không có DenseBus}
+Bảng này cho thấy độ phân tán giữa năm lần khởi tạo của 3DINO hai-adapter + metric-guided prompt khi không truyền lịch sử DenseBus. Đây là đối chứng độc lập với các thí nghiệm có DenseBus.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Metric test theo seed của đối chứng không có DenseBus.}
+  \label{tab:no-bus-seeds}
+  \small
+  \begin{tabular}{crrr}
+    \toprule
+    \textbf{Seed} & \textbf{Accuracy (\%)} & \textbf{QWK (\%)} & \textbf{Macro AUC (\%)} \\
+    \midrule
+    42 & 66.81 & 82.0 & 89.57 \\
+    43 & 64.98 & 80.1 & 88.07 \\
+    44 & 67.60 & 83.1 & 89.50 \\
+    45 & 67.11 & 81.9 & 89.42 \\
+    46 & 67.54 & 82.5 & 89.52 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Số tham số trainable}
+\begin{table}[htbp]
+  \centering
+  \caption{Số tham số trainable của các cấu hình 3DINO PEFT tiêu biểu. Backbone pretrained được đóng băng.}
+  \label{tab:trainable-parameters}
+  \small
+  \begin{tabular}{p{8cm}r}
+    \toprule
+    \textbf{Cấu hình} & \textbf{Tham số trainable} \\
+    \midrule
+    Hai adapter, không DenseBus, metric-guided prompt & 2\,918\,485 \\
+    DenseBus weighted sum, không prompt & 2\,796\,757 \\
+    DenseBus concat, không prompt & 3\,385\,429 \\
+    DenseBus weighted sum + metric-guided prompt & 2\,919\,637 \\
+    DenseBus concat + metric-guided prompt & 3\,508\,309 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Phân tích ensemble pilot trên một cặp mô hình}
+Các bảng trong phần này lưu kết quả của pilot DenseNet--3DINO trước thí nghiệm ensemble đa họ gồm chín learner ở Chương 5. Đây là phân tích lịch sử bổ sung, không phải phạm vi cuối của đóng góp ensemble. Các trọng số được fit riêng trên validation cho từng seed; test không dùng để fit trọng số.
+
+\begin{table}[htbp]
+  \centering
+    \caption{Trọng số scalar của DenseNet và 3DINO fit lại trên validation tương ứng với từng seed.}
+  \label{tab:ensemble-weights}
+  \begin{tabular}{crr}
+    \toprule
+    \textbf{Seed} & \textbf{DenseNet} & \textbf{3DINO} \\
+    \midrule
+    42 & 0.816974 & 0.183026 \\
+    43 & 0.764286 & 0.235714 \\
+    44 & 0.746585 & 0.253415 \\
+    45 & 0.830718 & 0.169282 \\
+    46 & 0.743034 & 0.256966 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Trọng số weighted soft theo lớp trong phân tích hậu nghiệm}
+Các trọng số dưới đây được fit riêng cho từng lớp bằng validation. Trọng số 3DINO là $1-w_k$. Phép fit được thực hiện sau khi đã xem kết quả test của các phương pháp trong shortlist và do đó chỉ mang tính thăm dò; một số trọng số chạm biên 0 hoặc 1. Validation chỉ có 27 mẫu KL4 nên các trọng số lớp này có nguy cơ quá khớp.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Trọng số DenseNet trong weighted-soft theo lớp, fit trên toàn bộ validation cho từng cặp seed.}
+  \label{tab:ensemble-class-weights}
+  \small
+  \begin{tabular}{crrrrr}
+    \toprule
+    \textbf{Seed} & \textbf{KL0} & \textbf{KL1} & \textbf{KL2} & \textbf{KL3} & \textbf{KL4} \\
+    \midrule
+    42 & 0.863222 & 1.000000 & 0.851169 & 0.369144 & 0.691889 \\
+    43 & 1.000000 & 0.897136 & 0.607055 & 0.302718 & 1.000000 \\
+    44 & 0.893107 & 1.000000 & 0.743008 & 0.088110 & 1.000000 \\
+    45 & 1.000000 & 0.994375 & 0.748065 & 0.489076 & 0.528772 \\
+    46 & 0.932589 & 0.556377 & 0.645783 & 0.521547 & 1.000000 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Các vị trí cần hoàn thiện}
+Các hình sau nên được tạo từ tệp kết quả đã khóa: (i) đường cong train/validation cho mô hình chính; (ii) confusion matrix từng seed hoặc ma trận tổng hợp có cách gộp rõ ràng; (iii) ROC curves one-vs-rest và AUC từng lớp; (iv) ví dụ MRI đại diện cho năm grade; (v) ví dụ giải thích mô hình nếu có phương pháp attribution được kiểm tra. Không nên minh họa vùng chú ý hoặc attribution như bằng chứng lâm sàng nếu chưa có đánh giá chuyên gia.

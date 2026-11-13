@@ -1,0 +1,23 @@
+\chapter{Kết luận và hướng phát triển}
+\label{chap:conclusion}
+
+\section{Kết luận}
+Đồ án nghiên cứu phân loại năm mức KL từ MRI gối 3D và tổ chức kết quả theo ba contribution của EViKO. Thứ nhất, framework PEFT theo ngữ cảnh kết hợp hai adapter CNN 3D, DenseBus tổng có trọng số học được và prompt thị giác nhận biết phân phối với metric guidance trên backbone 3DINO đóng băng. Thứ hai, ViT-L/16 ImageNet-21k được chuyển từ ảnh 2D sang thể tích 3D bằng cách điều chỉnh patch kernel và positional embedding. Thứ ba, ensemble trên chín learner kiểm tra liệu các phương pháp có thể bổ trợ nhau khi chúng tạo ra các lỗi dự đoán khác nhau hay không.
+
+Trong các cấu hình 3DINO nhiều seed hiện có, DenseBus concat cùng metric-guided deep prompt đạt Accuracy test $67.24\pm0.40\%$, QWK $82.07\pm0.47\%$ và macro AUC $89.46\pm0.26\%$. Kết quả này cạnh tranh với DenseNet121 được tiền huấn luyện bằng MoCo v2-style rồi fine-tune toàn bộ, đạt Accuracy $66.97\pm0.58\%$. Hai phép trộn DenseBus có điểm số gần nhau; do đó bằng chứng hiện tại chưa cho thấy weighted sum vượt concat hoặc ngược lại một cách đáng tin cậy. Vanilla dynamic prompt có kết quả tốt trong một nhóm đối chứng nhưng cần được phân tích riêng vì cơ chế prompt khác.
+
+ViT-L/16 được chuyển từ 2D sang 3D và chạy hoàn tất sáu cấu hình pilot. Kết quả seed đơn xác nhận pipeline có thể thực thi, nhưng chưa đủ để so sánh ổn định với backbone 3DINO đã có năm seed. Trong thí nghiệm ensemble, chín learner được khảo sát qua 502 tổ hợp và tám phương pháp. Hybrid có EViKO đạt Accuracy test cao nhất trong các cấu hình được hiển thị ($68.29\%$). Cấu hình này nằm trong shortlist chọn bằng validation; thứ hạng hiển thị được xác định hậu nghiệm trên test nên chỉ mang tính mô tả. Một weighted-soft PEFT ensemble cũng gán trọng số trung bình lớn nhất cho EViKO ($0.447\pm0.196$) trong tổ hợp bốn learner. Đây là dấu hiệu về khả năng bổ trợ trong một cấu hình, không phải ước lượng đóng góp nhân quả.
+
+\section{Hạn chế}
+Thứ nhất, dữ liệu đến từ một cohort và chưa có external validation. Chưa có phân tích được kiểm toán về hiệu năng theo bệnh nhân, trung tâm, máy MRI hoặc các nhóm nhân khẩu học. Nhãn KL là nhãn X-quang trong khi input là MRI; mô hình học tương quan dự đoán chứ không trực tiếp phân loại tổn thương MRI.
+
+Thứ hai, ViT-L/16 mới có một seed trên mỗi cấu hình. Một số phương pháp PEFT khác chỉ được đánh giá trong các nhóm thí nghiệm riêng; vì vậy không nên gộp mọi kết quả thành bảng xếp hạng không điều kiện. Các phép so sánh kiến trúc vẫn chịu ảnh hưởng của số tham số, checkpoint pretrained và chi tiết pipeline.
+
+Thứ ba, ensemble đã bao phủ chín learner, nhưng cross-validation trên xác suất validation có điều kiện theo checkpoint thành phần vốn đã được chọn bằng validation; nó không phải nested cross-validation cho toàn bộ quá trình chọn checkpoint và chọn ensemble. Các nhóm so sánh giao nhau, và bảng tóm tắt xếp hạng Top-3 theo test sau khi lọc Top-80 bằng validation. Vì vậy, thứ hạng test có tính mô tả/hậu nghiệm, không dùng để chọn một phương pháp cuối cùng. Việc ước lượng độ bất định ở mức bệnh nhân cũng chưa được thực hiện.
+
+Thứ tư, metric theo từng lớp, confusion matrix đã kiểm tra cho mọi seed, khoảng tin cậy bệnh nhân, calibration và phân tích lỗi định tính vẫn cần được bổ sung. Nhánh Swin bị loại vì không xác nhận được nạp đầy đủ encoder pretrained, nên không có kết luận về Swin trong đồ án.
+
+\section{Hướng phát triển}
+Các bước tiếp theo nên ưu tiên: (1) chạy ít nhất ba đến năm seed cho các cấu hình ViT-L có triển vọng; (2) dùng nested validation hoặc một validation độc lập để đánh giá đầy đủ quá trình chọn checkpoint và chọn ensemble; (3) bổ sung bootstrap theo bệnh nhân, calibration và phân tích theo lớp; (4) kiểm tra mô hình trên cohort ngoài và đánh giá bởi chuyên gia.
+
+Ở phía kiến trúc, có thể phân tích trọng số DenseBus, độ nhạy đối với số lớp hiếm, và ảnh hưởng riêng của adapter trước attention, adapter sau attention, prompt và metric loss. Mọi ablation cần giữ seed, preprocessing, checkpoint pretrained và ngân sách tối ưu cố định. Với Swin, chỉ đưa vào so sánh sau khi xác nhận toàn bộ encoder pretrained được nạp và admission đạt cùng protocol.

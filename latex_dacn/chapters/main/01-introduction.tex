@@ -1,51 +1,41 @@
 \chapter{Giới thiệu}
 \label{chap:introduction}
 
-Thoái hóa khớp gối gây đau, hạn chế vận động và làm giảm chất lượng sống. Trong thực hành lâm sàng, mức độ bệnh thường được mô tả bằng thang Kellgren--Lawrence (KL), dựa trên dấu hiệu X-quang như gai xương, hẹp khe khớp và biến đổi xương dưới sụn~\cite{kellgren1957}. MRI bổ sung thông tin mô mềm và cấu trúc giải phẫu theo không gian ba chiều. Vì vậy, phân tích MRI tự động có tiềm năng hỗ trợ đánh giá bệnh, nhưng không đồng nghĩa với việc thay thế chẩn đoán của bác sĩ.
+\section{Lý do chọn đề tài}
+Thoái hóa khớp gối là bệnh lý phổ biến, có thể gây đau, hạn chế vận động và ảnh hưởng lâu dài đến chất lượng cuộc sống. Chẩn đoán hình ảnh hỗ trợ bác sĩ đánh giá các dấu hiệu cấu trúc của khớp. X-quang thường được dùng để phân độ Kellgren--Lawrence (KL), trong khi MRI cho phép quan sát mô mềm và nhiều cấu trúc trong khớp ở dạng thể tích \cite{kellgren1957radiological,roemer2022imaging}. Do thông tin từ MRI và nhãn KL không mô tả cùng một phép đo, mô hình học từ MRI để dự đoán KL cần được xem là công cụ phân loại có giám sát theo nhãn X-quang, không phải hệ thống thay thế đánh giá lâm sàng.
 
-Đồ án này nghiên cứu phân loại thể tích MRI DESS gối thành năm mức KL từ nhãn lâm sàng đã được liên kết với bệnh nhân. Đây là bài toán khó vì số lượng ảnh có nhãn hạn chế, phân bố lớp lệch mạnh và sự tương ứng giữa biểu hiện MRI với thang KL vốn được xây dựng trên X-quang không hoàn toàn trực tiếp. Mô hình cần khai thác cấu trúc thể tích, đồng thời tránh học quá nhiều tham số từ tập huấn luyện nhỏ.
+Phân tích MRI 3D đặt ra yêu cầu tính toán cao hơn ảnh 2D. Một thể tích chứa nhiều lát cắt có liên hệ không gian; xử lý từng lát riêng có thể làm mất tương quan theo chiều sâu. Đồng thời, dữ liệu y khoa có nhãn thường nhỏ hơn nhiều so với các tập dữ liệu ảnh tự nhiên. Những yếu tố này khiến việc huấn luyện toàn bộ một mô hình lớn từ đầu dễ tốn tài nguyên và có nguy cơ quá khớp. Các backbone tiền huấn luyện và phương pháp thích nghi tham số hiệu quả (parameter-efficient fine-tuning, PEFT) là một hướng phù hợp để khảo sát \cite{dosovitskiy2021vit,xu2025generalizable3d,jia2022vpt}.
 
-\section{Bối cảnh và động lực}
-
-Vision Transformer (ViT) chia ảnh thành chuỗi patch token và dùng self-attention để mô hình hóa quan hệ toàn cục~\cite{dosovitskiy2021image,vaswani2017attention}. Tuy nhiên, backbone ViT phổ biến được tiền huấn luyện trên ảnh 2D. Áp dụng cho MRI 3D đòi hỏi chuyển đổi patch embedding và positional embedding, đồng thời có thể làm tăng đáng kể chi phí bộ nhớ nếu triển khai attention bằng cách lưu tường minh ma trận tương quan đầy đủ.
-
-Một hướng khác là dùng backbone được tiền huấn luyện trực tiếp trên ảnh y khoa 3D. Trong đồ án, 3DINO ViT-L/24 là backbone chính. Thay vì cập nhật toàn bộ hàng trăm triệu tham số, chúng tôi khảo sát PEFT: giữ backbone đóng băng và chỉ học các nhánh adapter, DenseBus, prompt và classifier. Thiết kế này đặt ra câu hỏi về cách đưa tín hiệu cục bộ của thể tích MRI vào các tầng Transformer và cách kết hợp thông tin theo chiều sâu.
-
-Ngoài một mô hình đơn lẻ, các learner khác nhau có thể tạo ra các lỗi khác nhau. CNN, Transformer full fine-tuning, PEFT và EViKO có thể tập trung vào các dấu hiệu khác nhau của ảnh. Nếu dự đoán của chúng bổ sung cho nhau, ensemble xác suất có thể cải thiện kết quả. Giả thuyết này cần được đánh giá bằng validation và nhiều seed, không chỉ bằng một tổ hợp có điểm test cao.
+Đồ án xây dựng một hướng thích nghi tham số hiệu quả cho Vision Transformer trên MRI gối. Trong framework EViKO, hai adapter CNN 3D điều chỉnh đặc trưng trước và sau attention, DenseBus truyền ngữ cảnh adapter xuyên tầng, còn prompt thị giác nhận biết phân phối cung cấp tín hiệu metric theo lớp. Bên cạnh mô hình 3DINO, đồ án chuyển ViT-L/16 tiền huấn luyện 2D sang 3D để mở rộng so sánh backbone. Cuối cùng, ensemble được dùng để kiểm tra giả thuyết rằng các họ mô hình có thể mắc lỗi khác nhau và bổ trợ lẫn nhau.
 
 \section{Phát biểu bài toán}
-
-Cho thể tích MRI $x_i\in\mathbb{R}^{1\times D\times H\times W}$ và nhãn KL $y_i\in\{0,1,2,3,4\}$. Mục tiêu là học hàm phân loại $f_\theta$ trả về xác suất trên năm lớp:
+Mỗi mẫu đầu vào là thể tích MRI gối DESS, biểu diễn bởi tensor $x$ có kích thước $D\times H\times W$. Mục tiêu là dự đoán nhãn KL $y\in\{0,\ldots,4\}$ cho thể tích đó. Đầu vào đi qua bước tiền xử lý, một backbone 3D đã tiền huấn luyện cùng các thành phần thích nghi, rồi một đầu phân loại năm lớp:
 \begin{equation}
-  p_\theta(y\mid x_i)=\operatorname{softmax}(f_\theta(x_i)),
-  \qquad \hat y_i=\arg\max_{k\in\{0,\ldots,4\}}p_\theta(k\mid x_i).
+  \hat{y}=\arg\max_{k\in\{0,\ldots,4\}} p_\theta(y=k\mid x).
+  \label{eq:classification-task}
 \end{equation}
-Nhãn KL có thứ bậc, nhưng thiết lập phân loại chính trong các run hiện tại dùng đầu ra năm lớp và focal loss. Tên `ordinal` trong CLI chỉ quy định giữ năm lớp KL; nó không có nghĩa là các run đều dùng một loss ordinal chuyên biệt.
+Đây là bài toán phân loại một nhãn cho mỗi thể tích. Đồ án không giải quyết phân đoạn cấu trúc, định vị tổn thương, dự đoán diễn tiến bệnh, hay chẩn đoán độc lập với bác sĩ. KL vốn là thang phân độ trên X-quang; trong nghiên cứu này, nó được dùng làm nhãn đích cho MRI theo bộ dữ liệu đã cung cấp.
 
 \section{Mục tiêu}
-
-Mục tiêu của đồ án gồm:
+Đồ án tập trung vào ba mục tiêu tương ứng với ba hướng đóng góp:
 \begin{itemize}
-  \item xây dựng và đánh giá một thiết kế PEFT cho MRI 3D trên backbone 3DINO, kết hợp adapter trước/sau attention, DenseBus và prompt metric-guided;
-  \item khảo sát khả năng chuyển ViT ImageNet 2D sang đầu vào thể tích 3D bằng phép mở rộng kernel patch embedding và chuyển đổi positional embedding;
-  \item so sánh các họ mô hình full fine-tuning, PEFT và EViKO theo những cấu hình R1 được khai báo, đồng thời đánh giá khả năng kết hợp chúng ở mức xác suất;
-  \item báo cáo hiệu năng theo nhiều góc nhìn, gồm Accuracy, QWK, AUC, F1, sai số thứ bậc, confusion matrix và độ biến thiên giữa các seed.
+  \item xây dựng PEFT theo ngữ cảnh với hai adapter CNN 3D, DenseBus tổng có trọng số học được và prompt thị giác nhận biết phân phối có metric guidance; đối chiếu DenseBus weighted sum với phép ghép nối;
+  \item chuyển ViT-L/16 ImageNet-21k từ ảnh 2D sang MRI 3D bằng cách chuyển đổi patch embedding và positional embedding;
+  \item đánh giá tính bổ trợ giữa chín learner thuộc Full Fine-Tuning, PEFT và EViKO bằng voting và meta-learner, với lựa chọn cấu hình dựa trên validation.
 \end{itemize}
 
 \section{Phạm vi}
+Nghiên cứu sử dụng một bộ dữ liệu MRI gối DESS được chia thành train, validation và test. Nhãn gồm năm mức KL. Các mô hình chính gồm backbone 3DINO tiền huấn luyện trên ảnh y khoa 3D, ViT-L/16 tiền huấn luyện trên ImageNet-21k và các baseline CNN tiền huấn luyện bằng một triển khai theo hướng MoCo v2. Nghiên cứu cũng xem xét một số PEFT phổ biến làm đối chứng.
 
-Đồ án tập trung vào phân loại năm lớp KL từ MRI gối DESS. Nhãn được lấy từ bảng dữ liệu lâm sàng liên kết, không được suy ra trực tiếp từ ảnh MRI. Phạm vi hiện tại là nghiên cứu hồi cứu trên một bộ dữ liệu có sẵn; báo cáo không đưa ra tuyên bố về hiệu quả triển khai lâm sàng, khả năng tổng quát hóa đa trung tâm hoặc quan hệ nhân quả giữa một thành phần kiến trúc và kết quả nếu chưa có thí nghiệm đối chứng tương ứng.
+Phạm vi kết luận bị giới hạn bởi một bộ dữ liệu và một thiết lập thu thập. Các cấu hình ViT-L/16 chuyển từ 2D sang 3D hiện mới có một seed mỗi cấu hình. Thí nghiệm ensemble khảo sát chín mô hình thuộc ba nhóm Full Fine-Tuning, PEFT và EViKO; 502 tổ hợp nhiều mô hình được đánh giá bằng tám phương pháp. Validation chọn tối đa 80 cấu hình trong mỗi nhóm so sánh; các nhóm có phần giao nhau và danh sách test được trình bày là mô tả hậu nghiệm. Vì vậy, kết quả chưa đủ để khẳng định khả năng khái quát trên bệnh viện, máy MRI hoặc quần thể khác. Các thông tin chưa có trong hồ sơ thực nghiệm, chẳng hạn mã phê duyệt đạo đức, đặc điểm nhân khẩu học và phân tích theo bệnh nhân, được để mở thay vì suy đoán.
 
 \section{Đóng góp}
-\label{sec:contributions}
-
-Các đóng góp dự kiến của đồ án được trình bày theo thứ tự sau:
+Đồ án tập trung vào ba đóng góp sau:
 \begin{enumerate}
-  \item \textbf{Thiết kế và đánh giá PEFT cho MRI 3D trên backbone native 3DINO.} Thiết kế giữ ViT-L/24 3DINO tiền huấn luyện y khoa đóng băng, bổ sung adapter 3D pre/channel và post/spatial, DenseBus truyền đặc trưng bottleneck qua các tầng, cùng deep prompt có metric guidance theo hướng DA-VPT. Hai quy tắc DenseBus concat và weighted sum được khảo sát cùng các đối chứng prompt trên pipeline R1. Đóng góp của đồ án là thiết kế tích hợp và đánh giá trong bài toán này; adapter, VPT, metric learning và 3DINO là các nền tảng đã có trong nghiên cứu trước.
-  \item \textbf{Đánh giá chuyển ViT ImageNet 2D sang dữ liệu y khoa 3D.} Trọng số RGB của patch kernel được cộng theo kênh, mở rộng theo chiều sâu bằng trọng số Gaussian chuẩn hóa ưu tiên lát giữa; positional embedding được nội suy trilinear từ lưới 2D có depth singleton sang lưới patch 3D. Nhánh này tạo đối chứng ImageNet trong cùng bài toán, tách biệt với backbone native 3DINO.
-  \item \textbf{Khảo sát ensemble giữa các họ learner.} CNN MoCo, Transformer full fine-tuning, PEFT và cấu hình EViKO được kết hợp từ vector xác suất bằng voting, mean/median, weighted voting và meta-learner dung lượng nhỏ. Quy trình tuning dùng CV theo nhóm bệnh nhân trên validation; kết quả hiện có mới gồm pilot DenseNet--EViKO và sẽ được mở rộng trước khi chốt kết luận.
+  \item \textbf{Khung PEFT thị giác theo ngữ cảnh, kết hợp adapter CNN xuyên tầng với prompt thị giác hiểu phân phối (DA-VPT).} Trên backbone 3DINO đóng băng, mô hình dùng adapter tích chập 3D trước attention để điều chỉnh đặc trưng theo kênh, adapter tích chập 3D sau attention để điều chỉnh đặc trưng không gian, và DenseBus tổng có trọng số học được để truyền bối cảnh adapter giữa các tầng. DA-VPT đưa prompt thị giác vào các khối Transformer và bổ sung metric guidance.
+  \item \textbf{Chuyển ViT-L/16 tiền huấn luyện 2D sang phân loại thể tích 3D.} Bộ lọc RGB của patch embedding được tổng hợp thành một kênh rồi mở rộng theo chiều sâu bằng trọng số Gaussian chuẩn hóa; positional embedding 2D được nội suy sang lưới patch thể tích. Cách này giúp ViT-L/16 ImageNet-21k đánh giá được trên dữ liệu MRI 3D và đối chiếu với 3DINO tiền huấn luyện trực tiếp trên ảnh y khoa 3D.
+  \item \textbf{Đánh giá tính bổ trợ giữa các mô hình qua tìm kiếm ensemble đa nhóm.} Đồ án kết hợp dự đoán từ chín mô hình thuộc Full Fine-Tuning, PEFT và phương pháp đề xuất bằng voting và meta-learner. Trong các cấu hình được hiển thị sau khi sàng lọc bằng validation, hybrid có phương pháp đề xuất đạt Accuracy test cao nhất ($68.29\%$).
 \end{enumerate}
 
 \section{Cấu trúc báo cáo}
-
-\Cref{chap:background} trình bày các khái niệm nền tảng; \Cref{chap:related-work} tổng hợp các hướng nghiên cứu liên quan. \Cref{chap:dataset} mô tả bộ dữ liệu, tiền xử lý R1 và tiêu chí đánh giá. \Cref{chap:methodology} trình bày phép chuyển ViT 2D sang 3D, thiết kế PEFT trên 3DINO và quy trình ensemble. \Cref{chap:implementation} mô tả hiện thực hệ thống và báo cáo thiết lập cùng kết quả thực nghiệm. Cuối cùng, \Cref{chap:conclusion} tổng kết kết quả, hạn chế và hướng phát triển.
+\Cref{chap:background} trình bày bài toán y khoa, backbone Transformer, PEFT, DenseBus và ensemble. \Cref{chap:methodology} mô tả kiến trúc, phép chuyển đổi 2D-to-3D, hàm mục tiêu và dữ liệu. \Cref{chap:implementation} trình bày pipeline thực nghiệm và cách lưu kết quả. \Cref{chap:evaluation} báo cáo thiết lập, kết quả định lượng, phân tích và giới hạn. Cuối cùng, \Cref{chap:conclusion} tổng kết và nêu hướng phát triển.

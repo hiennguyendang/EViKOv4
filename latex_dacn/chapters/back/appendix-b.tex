@@ -1,8 +1,16 @@
 \chapter{Mã nguồn và khả năng tái lập}
 \label{app:source-code}
 
-\noindent
-Mã nguồn của đồ án được công bố tại:
-\begin{center}
-  \url{https://github.com/hiennguyendang/EViKOv4}
-\end{center}
+Để tái lập một lần chạy, cần lưu cùng nhau: phiên bản mã nguồn hoặc snapshot bất biến; lệnh huấn luyện; cấu hình đầy đủ; hash của CSV và checkpoint pretrained; seed; thông tin phần cứng và thư viện; metadata chọn checkpoint; log huấn luyện; và tệp đánh giá test gồm xác suất, dự đoán, confusion matrix, metric theo lớp và đường cong huấn luyện.
+
+Liên kết mã nguồn công khai: -- \textit{nhóm cần xác nhận repo và commit sẽ chia sẻ trước khi nộp báo cáo}. Bản thảo này không đưa đường dẫn nội bộ của máy chủ, dữ liệu hoặc cấu trúc thư mục vào phần nội dung học thuật.
+
+\section{Checklist cho một kết quả được báo cáo}
+\begin{itemize}
+  \item xác nhận split, seed, transform và checkpoint pretrained;
+  \item chọn đúng một checkpoint theo Accuracy validation trước khi tính metric test;
+  \item xác nhận metric tổng, AUC và confusion matrix cùng xuất phát từ checkpoint đó;
+  \item kiểm tra ID mẫu và thứ tự xác suất trước khi tạo ensemble;
+  \item báo cáo số seed, mean và sample SD; không gọi SD giữa seed là khoảng tin cậy bệnh nhân;
+  \item lưu mọi cấu hình đã thử và không chọn cấu hình cuối bằng test metric.
+\end{itemize}
