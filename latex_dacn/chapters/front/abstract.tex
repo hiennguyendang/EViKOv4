@@ -1,8 +1,10 @@
 \begin{preface}{Tóm tắt}
-  % Khoảng 200--350 từ: bối cảnh và vấn đề, mục tiêu, phương pháp,
-  % kết quả chính và đóng góp.
-  [Viết tóm tắt đồ án tại đây.]
+  Đồ án nghiên cứu phân loại thể tích MRI DESS khớp gối thành năm mức Kellgren--Lawrence (KL). Bài toán có ba thách thức chính: số mẫu có nhãn hạn chế, phân bố KL mất cân bằng và khác biệt giữa dữ liệu MRI thể tích với các backbone thị giác được tiền huấn luyện ở miền khác.
+
+  Đóng góp trọng tâm là thiết kế và đánh giá một quy trình PEFT trên backbone native 3DINO ViT-L/24. Backbone được đóng băng; các nhánh học được gồm adapter tích chập pre/channel và post/spatial, DenseBus truyền đặc trưng bottleneck giữa các tầng, và deep prompt có metric guidance theo hướng DA-VPT. Đồ án so sánh DenseBus concat với weighted sum và đánh giá các cấu hình prompt bằng pipeline R1. Một nhánh bổ sung chuyển ViT-L ImageNet-21k 2D sang thể tích 3D bằng cách cộng các trọng số RGB, mở rộng kernel theo Gaussian ưu tiên lát giữa và nội suy positional embedding sang lưới patch 3D. Cuối cùng, các CNN MoCo, Transformer full fine-tuning, PEFT và cấu hình EViKO được khảo sát như learner có thể kết hợp ở mức xác suất.
+
+  Trong các kết quả hiện có, 3DINO DenseBus concat + DA-VPT B2 đạt Accuracy test 67,24\% (SD 0,40 điểm phần trăm) qua năm seed; weighted sum đạt 67,16\% (SD 0,54 điểm phần trăm). Bảng live ghi DenseNet121 MoCo full fine-tuning đạt 66,97\% (SD 0,58 điểm phần trăm). Ensemble pilot DenseNet--EViKO cho soft mean Accuracy 67,74\% (SD 0,47 điểm phần trăm); MLP nhỏ được chọn bằng validation đạt 68,07\% (SD 0,24 điểm phần trăm) trên test nhưng có macro F1 thấp hơn. Pilot mới chỉ dùng hai learner, chưa đại diện cho search đầy đủ giữa Full-FT, PEFT và EViKO. Đây là kết quả hiện tại, chưa phải kết luận cuối của campaign.
 
   \vspace{1em}
-  \noindent\textbf{Từ khóa:} từ khóa 1, từ khóa 2, từ khóa 3.
+  \noindent\textbf{Từ khóa:} thoái hóa khớp gối, MRI 3D, 3DINO, PEFT, DenseBus, metric learning, ensemble learning.
 \end{preface}

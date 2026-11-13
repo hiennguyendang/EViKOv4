@@ -1,11 +1,68 @@
-\chapter{Cơ sở lý thuyết và các nghiên cứu liên quan}
+\chapter{Cơ sở lý thuyết}
 \label{chap:background}
 
-\section{Cơ sở lý thuyết}
-% Nền tảng lý thuyết, khái niệm và công nghệ sử dụng trong đồ án.
+\section{Thoái hóa khớp gối và đánh giá trên MRI}
 
-\section{Các nghiên cứu liên quan}
-% Khảo sát và so sánh các hướng tiếp cận hiện có.
+Thoái hóa khớp gối (knee osteoarthritis, KOA) là bệnh lý cơ xương khớp tiến triển, có thể ảnh hưởng đến sụn, xương dưới sụn, màng hoạt dịch và các cấu trúc quanh khớp. Thang Kellgren--Lawrence (KL) thường được dùng để phân độ KOA trên X-quang từ 0 đến 4~\cite{kellgren1957}. Đây là thang thứ bậc: khoảng cách lâm sàng giữa hai mức liền kề không nhất thiết bằng nhau.
+
+MRI biểu diễn nhiều cấu trúc mô mềm và cung cấp thông tin theo không gian ba chiều. Tuy vậy, nhãn KL trong bộ dữ liệu của đồ án được liên kết từ hồ sơ đánh giá X-quang, không phải nhãn được đọc trực tiếp từ MRI. Vì thế, mô hình học quan hệ thống kê giữa thể tích MRI và nhãn bệnh nhân; kết quả phân loại không thể được diễn giải như một phép tái tạo trực tiếp tiêu chuẩn X-quang hay như chẩn đoán lâm sàng.
+
+\section{Vision Transformer cho ảnh và thể tích}
+
+Vision Transformer (ViT) chia ảnh thành các patch, ánh xạ mỗi patch thành một token, cộng positional embedding rồi xử lý chuỗi token bằng các khối Transformer~\cite{dosovitskiy2021image,vaswani2017attention}. Self-attention cho phép mỗi token tổng hợp thông tin từ các token khác. Với $N$ token, chi phí tính toán và bộ nhớ của attention tăng xấp xỉ theo $N^2$.
+
+Với MRI thể tích, patch embedding cần xử lý cả chiều sâu, còn positional embedding phải tương thích với lưới patch ba chiều. Có hai hướng dùng trong đồ án:
+\begin{itemize}
+  \item \textbf{Backbone 3D native:} 3DINO là mô hình tự giám sát được tiền huấn luyện trực tiếp trên dữ liệu ảnh y khoa 3D quy mô lớn~\cite{xu2025_3dino}. Đồ án dùng biến thể ViT-L/24 của mô hình này làm backbone chính.
+  \item \textbf{Chuyển ViT 2D sang 3D:} trọng số ImageNet của ViT được ánh xạ sang phép tích chập patch ba chiều, còn positional embedding được nội suy sang lưới thể tích. Đây là nhánh so sánh riêng, không đồng nhất với 3DINO native.
+\end{itemize}
+
+Với 3DINO ViT-L/24, đầu vào $120\times160\times160$ được chia thành lưới patch $10\times10\times10$ khi dùng patch size $(12,16,16)$. Chuỗi có 1.000 patch token và một CLS token. Backbone có chiều biểu diễn $D=1024$, 24 khối, 16 head attention và MLP width 4096. Vì số token lớn, hiện thực dùng scaled dot-product attention để tránh tạo tường minh ma trận attention đầy đủ.
+
+\section{Thích nghi tham số hiệu quả}
+
+Fine-tuning toàn bộ backbone cập nhật mọi trọng số đã tiền huấn luyện. Parameter-efficient fine-tuning (PEFT) giữ phần lớn backbone cố định và chỉ học một số tham số bổ sung, nhằm giảm số tham số cần tối ưu và lưu trữ~\cite{houlsby2019,jia2022vpt}.
+
+\subsection{Adapter tích chập}
+
+Adapter thêm một nhánh nhỏ vào đường truyền của Transformer. Một phép chiếu giảm chiều đưa đặc trưng từ $D$ xuống bottleneck $d$, nhánh biến đổi đặc trưng rồi phép chiếu tăng chiều đưa tín hiệu trở lại $D$. Tín hiệu này được cộng dư vào luồng token chính. AdaptFormer dùng adapter dạng bottleneck cho nhận dạng thị giác~\cite{chen2022adaptformer}; ConvPass dùng nhánh tích chập để bổ sung thiên kiến không gian cho ViT~\cite{jie2022convpass}.
+
+Trong thiết kế của đồ án, các adapter hoạt động trên lưới patch 3D sau khi thu gọn về bottleneck. Nhờ đó phép tích chập trộn thông tin lân cận giữa các patch thay vì trực tiếp tích chập trên toàn bộ voxel ảnh gốc.
+
+\subsection{Visual Prompt Tuning và metric guidance}
+
+Visual Prompt Tuning (VPT) đưa các token học được vào chuỗi đầu vào của Transformer trong khi giữ backbone đóng băng~\cite{jia2022vpt}. Prompt có thể được đặt ở một số tầng hoặc lặp lại ở nhiều tầng. Trong thiết lập prompt sâu, prompt được đưa vào attention ở từng tầng được cấu hình.
+
+DA-VPT đề xuất dùng metric learning để định hướng quan hệ giữa prompt và đặc trưng ảnh, đồng thời giữ phân loại theo nhãn lớp~\cite{ren2025davpt}. Hiện thực trong đồ án được gọi là DA-VPT-inspired: prompt được đưa cùng token ảnh vào self-attention, còn loss phụ dùng các prompt làm proxy so với đặc trưng patch và CLS. Đây là triển khai dựa trên ý tưởng của bài báo, không được xem là tái tạo nguyên trạng toàn bộ pipeline hay mọi chi tiết thực nghiệm của DA-VPT.
+
+DVPT là một hướng prompt động cho ảnh y khoa; phiên bản trong tài liệu tạo prompt phụ thuộc ảnh thông qua một bottleneck và cơ chế attention~\cite{he2023dvpt}. Đồ án dùng các bản triển khai trong codebase như các đối chứng PEFT, đồng thời tách chúng khỏi tên gọi của mô hình chính để tránh gộp các thiết kế khác nhau thành một phương pháp.
+
+\section{Truyền thông tin theo chiều sâu}
+
+Các khối Transformer thường truyền trạng thái tuần tự từ tầng trước sang tầng sau. DenseFormer nghiên cứu phép tổng hợp có trọng số các trạng thái ở nhiều độ sâu~\cite{pagliardini2024denseformer}. Trong đồ án, DenseBus là lịch sử đặc trưng bottleneck của các adapter; nó được hiện thực riêng cho nhánh pre/channel và post/spatial. DenseBus không thay thế self-attention và không đồng nhất với DenseFormer.
+
+Hai quy tắc tổng hợp chính là:
+\begin{itemize}
+  \item \textbf{Concat:} ghép đặc trưng hiện tại với các đặc trưng lịch sử đã lưu, rồi đưa qua phép chiếu học được.
+  \item \textbf{Weighted sum:} chiếu đặc trưng hiện tại và cộng với tổng có trọng số của các đặc trưng lịch sử. Trọng số được chuẩn hóa và học trong quá trình huấn luyện.
+\end{itemize}
+
+Hai quy tắc tạo ra cách sử dụng lịch sử khác nhau: concat giữ các thành phần lịch sử thành những nhóm kênh riêng trước phép chiếu, còn weighted sum trộn chúng trước khi tiếp tục xử lý. Thí nghiệm so sánh hai thiết kế này với cùng backbone, dữ liệu và protocol.
+
+\section{Ensemble ở mức xác suất}
+
+Ensemble kết hợp dự đoán của nhiều learner. Nếu các mô hình có lỗi khác nhau, dự đoán tổng hợp có thể tốt hơn dự đoán riêng lẻ; ensemble không đảm bảo cải thiện nếu các thành phần dự đoán giống nhau hoặc một learner đưa ra xác suất kém hiệu chỉnh~\cite{dietterich2000}.
+
+\begin{itemize}
+  \item \textbf{Hard voting:} mỗi learner bỏ một phiếu cho lớp có xác suất lớn nhất.
+  \item \textbf{Soft mean:} lấy trung bình xác suất của các learner.
+  \item \textbf{Soft median:} lấy trung vị theo từng lớp rồi chuẩn hóa lại tổng xác suất.
+  \item \textbf{Weighted soft voting:} tổng có trọng số của các vector xác suất, với trọng số không âm và tổng bằng một.
+  \item \textbf{Stacking:} một meta-learner nhận xác suất của các mô hình thành phần làm đầu vào để dự đoán lớp cuối cùng~\cite{wolpert1992stacked}.
+\end{itemize}
+
+Với tập validation nhỏ, meta-learner có năng lực quá lớn dễ khớp quá mức. Vì vậy protocol ensemble của đồ án yêu cầu một quy trình chọn cấu hình được khai báo trước, chia fold theo bệnh nhân, và chỉ sử dụng test sau khi đã khóa phương pháp.
 
 \section{Tổng kết}
-% Tóm tắt những điểm còn hạn chế mà đồ án hướng tới giải quyết.
+
+Nghiên cứu đặt ba vấn đề cạnh nhau: thích nghi PEFT trên backbone 3D y khoa; chuyển một backbone ViT 2D sang lưới 3D để làm đối chứng; và kiểm tra liệu các learner có thể bổ sung cho nhau ở mức xác suất. Các module nền như adapter, VPT, metric learning, 3DINO và ensemble đã có trong nghiên cứu trước. Đóng góp của đồ án tập trung vào thiết kế tích hợp trong bài toán này, các đối chứng thực nghiệm và đánh giá theo protocol R1.

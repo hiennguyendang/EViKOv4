@@ -1,0 +1,124 @@
+\chapter{Phương pháp đề xuất}
+\label{chap:methodology}
+
+\section{Tổng quan hướng tiếp cận}
+
+Đồ án xây dựng một quy trình so sánh các họ mô hình cho phân loại MRI gối năm lớp KL. Thiết kế PEFT chính giữ backbone 3DINO ViT-L/24 đóng băng và huấn luyện các adapter, DenseBus, prompt và classifier được bật trong từng cấu hình. Hai adapter tích chập xử lý thông tin cục bộ ở các vị trí khác nhau trong khối Transformer; DenseBus chuyển lịch sử bottleneck giữa các tầng cùng loại; DA-VPT-inspired bổ sung tín hiệu metric vào một số tầng. Các nhánh full fine-tuning, PEFT khác, 2D-to-3D và ensemble là đối chứng hoặc nghiên cứu bổ sung. Các run dùng cùng pipeline R1 nhưng có thể thuộc những campaign với worker profile khác nhau; run manifest là căn cứ để diễn giải từng phép so sánh.
+
+\begin{figure}[htbp]
+  \centering
+  \fbox{\parbox{0.94\textwidth}{\centering
+    MRI DESS $120\times160\times160$ $\rightarrow$ patch embedding 3D\\[0.35em]
+    Frozen 3DINO ViT-L/24, lặp qua 24 block:\\
+    $\operatorname{Norm1}(x_l)\rightarrow$ pre/channel adapter $\rightarrow u_l^{pre}$\\
+    $[\text{prompt};\operatorname{Norm1}(x_l)]\rightarrow$ frozen MHSA $\rightarrow$ image tokens\\
+    cộng residual attention và $u_l^{pre}$ $\rightarrow x_l'$\\
+    $\operatorname{Norm2}(x_l')\rightarrow$ frozen MLP và post/spatial adapter\\
+    cộng residual MLP và $u_l^{post}$ $\rightarrow x_{l+1}$\\
+    DenseBus histories pre/post cấp ngữ cảnh riêng cho từng adapter\\[0.35em]
+    final norm + CLS classifier $\rightarrow$ 5 xác suất KL
+  }}
+  \caption{Luồng tính toán khái quát của nhánh PEFT native 3DINO. Adapter pre tạo residual song song với nhánh MHSA; DenseBus tách riêng lịch sử pre và post. Prompt xuất hiện ở các cấu hình bật prompt.}
+  \label{fig:method-overview}
+\end{figure}
+
+\section{Chuyển ViT ImageNet 2D sang thể tích 3D}
+\label{sec:inflate}
+
+Nhánh ViT ImageNet sử dụng checkpoint ViT patch-16. Patch embedding hai chiều được ánh xạ sang Conv3D có kernel và stride $(12,16,16)$. Trong đường code hiện hành, trọng số RGB được cộng theo trục kênh đầu vào, rồi phân phối theo chiều sâu kernel bằng trọng số Gaussian chuẩn hóa, với lát giữa nhận trọng số lớn hơn. Vì vậy, phép này không phải mean replication theo depth.
+
+Với positional embedding, CLS được giữ riêng. Các patch embedding 2D được sắp thành lưới không gian, thêm một chiều depth singleton, rồi nội suy trilinear tới lưới $10\times10\times10$. Từ đầu vào $120\times160\times160$, phép chia patch $(12,16,16)$ tạo đúng 1.000 patch token. Cách nội suy này chuyển tensor sang kích thước 3D cần thiết nhưng không tạo ra cấu trúc positional theo chiều sâu được học từ dữ liệu 3D.
+
+Đây là phép chuyển trọng số và vị trí để ViT ImageNet có thể xử lý thể tích; nó khác với backbone native 3DINO được tiền huấn luyện trực tiếp trên dữ liệu 3D.
+
+\section{Backbone và thiết kế PEFT chính}
+\label{sec:peft-model}
+
+\subsection{Backbone native 3DINO}
+
+Backbone chính là 3DINO ViT-L/24 với kích thước biểu diễn $D=1024$, 24 block, 16 attention head và MLP width 4096. Patch embedding có kernel/stride $(12,16,16)$, cho lưới patch $10^3$ và một CLS token. Trong các cấu hình PEFT, toàn bộ patch embedding, CLS/positional embedding, attention, MLP, LayerScale và final LayerNorm của backbone được đóng băng.
+
+\subsection{Adapter pre/channel và post/spatial}
+
+Ở block thứ $l$, ký hiệu $x_l\in\mathbb{R}^{B\times N\times D}$ là chuỗi đầu vào và $H_l^{pre}$ là lịch sử bus pre/channel khả dụng. Nhánh pre nhận $\operatorname{Norm1}(x_l)$, chiếu xuống bottleneck $d_p=16$, sắp các patch token về lưới $10\times10\times10$, xử lý qua Conv3D và channel attention, rồi tạo bus $a_l^{pre}$ cùng residual $u_l^{pre}$:
+\[
+  (a_l^{pre},u_l^{pre}) = A_l^{pre}(\operatorname{Norm1}(x_l),H_l^{pre}),
+  \qquad
+  x_l' = x_l + \operatorname{LS}_1\!\left(\operatorname{MHSA}_{image}(S_l)\right)
+            + u_l^{pre}.
+\]
+Trong DA-VPT, $S_l$ là chuỗi prompt đã chuẩn hóa nối với token ảnh đã chuẩn hóa. Self-attention xử lý chung chuỗi này; đầu ra token ảnh được tách ra để tiếp tục backbone. Prompt output không được truyền như trạng thái prompt sang block kế tiếp; đặc trưng prompt ở tầng cuối có thể được dùng cho metric loss hoặc một prompt head được bật riêng. Trong cấu hình B2 được báo cáo ở đây, classifier dùng CLS. Ở cấu hình không có prompt, $S_l=\operatorname{Norm1}(x_l)$. Residual pre-adapter được cộng vào luồng ảnh sau nhánh attention của block.
+
+Nhánh post nhận $\operatorname{Norm2}(x_l')$, xử lý qua bottleneck Conv3D và spatial attention, rồi cộng residual song song với nhánh MLP:
+\[
+  (a_l^{post},u_l^{post}) = A_l^{post}(\operatorname{Norm2}(x_l'),H_l^{post}),
+  \qquad
+  x_{l+1} = x_l' + \operatorname{LS}_2\!\left(\operatorname{MLP}(\operatorname{Norm2}(x_l'))\right)
+              + u_l^{post}.
+\]
+Pre adapter dùng channel attention để ước lượng cổng theo kênh từ average/max pooled descriptor. Post adapter dùng spatial attention để tạo cổng trên vị trí patch từ các thống kê trung bình/cực đại theo kênh. Cả hai làm việc trên lưới patch ở bottleneck, không thay thế MHSA hay MLP đóng băng.
+
+Phép chiếu tăng chiều được khởi tạo bằng không. Khi bắt đầu tối ưu, residual adapter vì vậy không làm thay đổi luồng token chính; nhánh bottleneck vẫn có thể nhận gradient và tạo lịch sử DenseBus.
+
+\subsection{DenseBus}
+
+Mỗi adapter có lịch sử riêng. Đầu ra bottleneck được lưu theo tầng và cung cấp cho các tầng sau trong cửa sổ cấu hình. Ở thiết lập W24, lịch sử bao trùm toàn bộ 24 block. Bus tap được đặt sau dropout adapter.
+
+Gọi $z_l$ là đặc trưng đã chuẩn hóa của nhánh adapter, $\mathcal{H}_l$ là các bus trước đó trong cửa sổ, $D_l(\cdot)$ là phép chiếu giảm chiều legacy hai bước, $T_l(\cdot)$ là biến đổi Conv3D cùng channel/spatial attention, và $U_l$ là phép chiếu tăng chiều. Với concat, lịch sử được ghép với đặc trưng hiện tại trước phép chiếu giảm chiều:
+\[
+  g_l^{concat}=D_l([z_l;\mathcal{H}_l]),
+  \qquad
+  a_l^{concat}=\operatorname{Dropout}(T_l(g_l^{concat})),
+  \qquad
+  u_l^{concat}=U_l(a_l^{concat}).
+\]
+Với weighted sum, đặc trưng hiện tại được chiếu xuống trước; tổng bus lịch sử được cộng vào bottleneck trước phép biến đổi tích chập:
+\[
+  \begin{aligned}
+    g_l^{sum} &= D_l(z_l)+\sum_{j\in\mathcal{H}_l}\alpha_{l,j}a_j,\\
+    \sum_{j\in\mathcal{H}_l}\alpha_{l,j} &= 1,\\
+    a_l^{sum} &= \operatorname{Dropout}(T_l(g_l^{sum})),\\
+    u_l^{sum} &= U_l(a_l^{sum}).
+  \end{aligned}
+\]
+Trong hiện thực weighted-sum của cấu hình legacy, logits lịch sử riêng cho từng tầng được chuẩn hóa bằng softmax; hệ số pre và post độc lập. Bus lưu sau adapter dropout. Vì vậy, phép cộng lịch sử diễn ra trong bottleneck trước Conv3D/attention, không phải ở đầu ra đã chiếu ngược lên chiều $D$.
+
+\subsection{Prompt sâu và metric loss}
+
+Cấu hình tham chiếu DA-VPT B2 dùng năm prompt sâu, năm prompt được metric guidance, hệ số $\beta=\lambda=0.05$, guidance ở tầng cuối theo thiết lập hiện tại, gradient của task loss được truyền tới prompt và classifier chỉ nhận CLS. Loss huấn luyện có dạng khái quát:
+\[
+  \mathcal{L} = \mathcal{L}_{\mathrm{focal}}
+     + \beta\,\mathcal{L}_{\mathrm{PA}}(P,\bar{X}_{patch},y)
+     + \lambda\,\mathcal{L}_{\mathrm{PA}}(P,X_{\mathrm{CLS}},y).
+\]
+Ở đây $\bar{X}_{patch}$ là đặc trưng patch đã gộp theo cấu hình metric loss, $X_{\mathrm{CLS}}$ là token CLS và $\mathcal{L}_{\mathrm{PA}}$ là Proxy-Anchor-style metric objective. Loss phụ tác động lên prompt; backbone vẫn đóng băng. B2 trong đồ án là một cấu hình thực nghiệm cụ thể, không phải khẳng định cấu hình phổ quát tốt nhất cho mọi backbone hoặc dataset.
+
+\section{Các nhóm mô hình so sánh}
+\label{sec:families}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{p{3.2cm}p{9.7cm}}
+    \toprule
+    \textbf{Nhóm} & \textbf{Các đại diện trong kế hoạch đánh giá} \\
+    \midrule
+    Full fine-tuning & DenseNet121 MoCo, ResNet18 MoCo, native 3DINO, ImageNet ViT-L và SuPreM Swin. Swin chỉ được đưa vào phân tích nếu checkpoint-load audit đạt yêu cầu. \\
+    PEFT & AdaptFormer, ConvPass, vanilla DVPT và DA-VPT B2\_c050. \\
+    EViKO / Ours & Native 3DINO + DenseBus concat; native 3DINO + DenseBus weighted sum; hai cấu hình trên khi kết hợp DA-VPT B2\_c050. \\
+    \bottomrule
+  \end{tabular}
+  \caption{Nhóm learner được dùng trong thiết kế benchmark và ensemble. Danh sách thực tế mỗi phân tích phải được đối chiếu với run manifest và trạng thái checkpoint.}
+  \label{tab:learner-groups}
+\end{table}
+
+\section{Thiết kế ensemble}
+\label{sec:ensemble-design}
+
+Ensemble đầu vào là vector xác suất năm lớp của mỗi mô hình cho cùng mẫu. Mỗi artifact dự đoán cần mang theo sample ID, nhãn tương ứng, prediction và ma trận xác suất; không ghép mảng theo vị trí nếu chưa xác nhận thứ tự sample trùng khớp.
+
+Thứ tự tuning được quy định thành ba giai đoạn: (i) Full-FT-only; (ii) PEFT/Ours; (iii) hybrid giữa các nhóm. Danh sách ứng viên đã duyệt gồm tối đa 13 mô hình (5 Full-FT, 4 PEFT và 4 Ours). Đến snapshot hiện tại, Swin chưa được đưa vào pool hợp lệ do checkpoint preflight chưa nạp đủ encoder tensors; do đó pool kiểm chứng được có 12 ứng viên. Các kết quả pilot được ghi riêng theo đúng số ứng viên thực sự sử dụng.
+
+Các cách kết hợp gồm hard voting, soft mean, soft median, weighted soft voting và meta-learner năng lực thấp như logistic regression hoặc MLP nhỏ. Weighted voting phải lưu toàn bộ vector trọng số; kết quả cần đi kèm single-model scores và leave-one-out diagnostics. Với meta-learner, validation dùng repeated patient-grouped stratified 4-fold CV, 5 lần lặp với split seeds 42--46. Những split seed này không thay đổi seed huấn luyện của các checkpoint.
+
+Checkpoint các learner được cố định theo validation Accuracy. CV validation dùng để xếp hạng tổ hợp và trọng số; sau khi khóa cấu hình, meta-learner hoặc trọng số được fit trên toàn validation rồi đánh giá trên test tương ứng. Việc chọn Top 5 chỉ dùng validation. Không chọn một cấu hình mới vì nó có test score cao nhất.

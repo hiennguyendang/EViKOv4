@@ -1,8 +1,7 @@
 % =====================================================================
 %  BÁO CÁO ĐỒ ÁN CHUYÊN NGÀNH -- MẪU LaTeX (TIẾNG VIỆT)
 %  Ho Chi Minh City University of Technology (HCMUT) - VNU-HCM
-%  Biên dịch: pdflatex -> bibtex -> pdflatex -> pdflatex
-%  (hoặc: latexmk -pdf main.tex; trên Overleaf chọn trình biên dịch pdfLaTeX)
+%  Cách build và vị trí output được ghi trong BUILDING.md.
 % =====================================================================
 \documentclass[vietnamese,final]{hcmut-thesis}
 
@@ -14,7 +13,7 @@
 %  Thông tin báo cáo -- CHỈNH SỬA Ở ĐÂY
 % ---------------------------------------------------------------------
 \reporttype{Đồ án chuyên ngành}
-\title{EViKO: DenseTransformer và Adaptive Soft Prompt Tuning cho phân loại mức độ thoái hóa khớp gối từ ảnh MRI 3D}
+\title{EViKO: Thích nghi tham số hiệu quả và kết hợp mô hình cho phân loại mức độ thoái hóa khớp gối từ MRI 3D}
 \stumajor{Khoa học Máy tính}
 % \deptname{Khoa Khoa học và Kỹ thuật Máy tính}
 % \reporttime{tháng 12/2026}       % mặc định: tháng/năm hiện tại
@@ -56,10 +55,12 @@
 
 \include{chapters/main/01-introduction}
 \include{chapters/main/02-background}
-\include{chapters/main/03-methodology}
-\include{chapters/main/04-implementation}
-\include{chapters/main/05-evaluation}
-\include{chapters/main/06-conclusion}
+\include{chapters/main/03-related-work}
+\include{chapters/main/04-dataset}
+\include{chapters/main/05-methodology}
+\include{chapters/main/06-implementation}
+\include{chapters/main/06-experiments}
+\include{chapters/main/07-conclusion}
 
 \bibliographystyle{plain}
 \bibliography{refs/references}

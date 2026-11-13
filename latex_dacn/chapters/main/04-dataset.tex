@@ -1,0 +1,32 @@
+\chapter{Bộ dữ liệu và tiêu chí đánh giá}
+\label{chap:dataset}
+
+\section{Bộ dữ liệu và đơn vị phân tích}
+\label{sec:dataset}
+
+Mỗi mẫu là một thể tích MRI DESS gối lưu ở dạng NPZ, khóa \texttt{data}, kích thước danh nghĩa $(120,160,160)$ và kiểu số nguyên 16 bit. Nhãn KL có năm lớp $y\in\{0,1,2,3,4\}$ và được liên kết từ bảng dữ liệu lâm sàng. Các trường đường dẫn MRI, nhãn KL và phân hoạch được đọc từ CSV thống nhất của dự án.
+
+Theo bộ phân hoạch R1 đã được xác nhận trong tài liệu dự án, số lượng mẫu lần lượt là 5.698 cho train, 815 cho validation và 1.636 cho test. Khi tổng hợp dự đoán hoặc chia fold để tinh chỉnh ensemble, các mẫu được ghép bằng sample ID và patient ID; các fold validation được nhóm theo bệnh nhân để mẫu của cùng một bệnh nhân không xuất hiện đồng thời ở phần fit và phần đánh giá của fold.
+
+Tập train mất cân bằng mạnh: KL4 chiếm khoảng 2,93\% số mẫu. Với batch vật lý 8, nhiều minibatch không có mẫu KL4. Điều này giới hạn độ đa dạng lớp mà metric learning quan sát được trong từng minibatch và cần được tính đến khi diễn giải kết quả theo lớp.
+
+\section{Tiền xử lý và augmentation R1}
+\label{sec:data}
+
+Các kết quả được tổng hợp trong báo cáo dùng pipeline \texttt{ijepa\_r1}. Với mỗi thể tích, pipeline thực hiện:
+\begin{enumerate}
+  \item chuẩn hóa z-score theo foreground được xác định bằng ngưỡng percentile 20, sau đó giới hạn giá trị trong $[-5,5]$;
+  \item ở train, lấy crop 3D ngẫu nhiên với hệ số tỉ lệ đẳng hướng trong $[0.5,1.0]$, kiểm tra tỷ lệ foreground và nội suy trilinear về kích thước $(120,160,160)$;
+  \item ở train, lật ngẫu nhiên theo trục đã quy định trong pipeline;
+  \item ở validation và test, chỉ chuẩn hóa foreground và chuyển sang tensor; không dùng crop ngẫu nhiên hay lật.
+\end{enumerate}
+
+R1 là một phần của định nghĩa thí nghiệm. Các kết quả lịch sử dùng TorchIO augmentation không được gộp vào kết quả R1 nếu run manifest không xác nhận cùng protocol.
+
+\section{Tiêu chí đánh giá}
+
+Accuracy là tỷ lệ dự đoán đúng. Quadratic weighted kappa (QWK) tính mức đồng thuận có phạt sai số theo khoảng cách giữa các mức KL. Macro AUC được tính one-vs-rest trên xác suất của năm lớp rồi lấy trung bình; macro F1 tính F1 từng lớp với trọng số ngang nhau. MAE và RMSE đo khoảng cách số học giữa mức KL dự đoán và nhãn; off-by-one Accuracy ghi tỷ lệ dự đoán sai không quá một mức.
+
+Các báo cáo theo lớp gồm precision, recall, F1 và support. Confusion matrix được lưu ở cả dạng số lượng và chuẩn hóa theo hàng. ROC/AUC từng lớp phải được tính từ xác suất của cùng checkpoint dùng cho các metric còn lại. Training curves gồm loss, Accuracy, QWK và learning rate theo epoch; chúng hỗ trợ xem diễn biến huấn luyện và lựa chọn checkpoint nhưng không thay thế tiêu chí validation đã công bố.
+
+Khi có nhiều seed, Accuracy, AUC, F1 và các metric liên tục được tổng hợp bằng mean và độ lệch chuẩn mẫu. SD giữa seed mô tả biến thiên giữa lần khởi tạo, không phải khoảng tin cậy theo bệnh nhân.

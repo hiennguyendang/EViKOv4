@@ -1,0 +1,61 @@
+\chapter{Hiện thực và thực nghiệm}
+\label{chap:implementation}
+
+\section{Yêu cầu hệ thống}
+
+Hiện thực cần đáp ứng các yêu cầu sau:
+\begin{itemize}
+  \item xử lý đầu vào MRI thể tích và năm nhãn KL nhất quán giữa các họ mô hình;
+  \item khóa backbone trong các run PEFT và chỉ tối ưu đúng các module được khai báo;
+  \item lưu đủ metadata để truy nguyên seed, cấu hình, checkpoint pretrained, dữ liệu và protocol;
+  \item sinh metric, dự đoán xác suất, confusion matrix và đường cong huấn luyện cho từng run;
+  \item ghép dự đoán ensemble theo sample ID, class order và split đã được xác minh.
+\end{itemize}
+
+\section{Tổ chức mã nguồn}
+
+Mã nguồn được chia thành các thành phần chính:
+\begin{itemize}
+  \item \texttt{code/baselines/densetransformer\_3dino/}: model wrapper native 3DINO, adapter, DenseBus, prompt, loss phụ và trainer;
+  \item \texttt{code/eviko\_conv/backbone.py}: dựng backbone ViT và nạp checkpoint 3DINO, gồm audit các tensor được nạp, bỏ qua hoặc nội suy;
+  \item \texttt{code/baselines/common/}: cấu hình chung, dataset/DataLoader, training engine, metric, checkpoint và đồ thị kết quả;
+  \item \texttt{code/baselines/densetransformer/src/model.py}: nhánh ViT ImageNet 2D được chuyển sang đầu vào 3D và wrapper DenseTransformer;
+  \item \texttt{code/ensemble/}: cache xác suất validation/test, chia grouped folds, tìm cấu hình ensemble và tổng hợp kết quả.
+\end{itemize}
+
+Tên mô hình trên bảng kết quả phải được đọc cùng run manifest, command và metadata của từng run. Các tên như DA-VPT, DVPT, 3DINO, DenseBus concat và weighted sum biểu thị những cấu hình triển khai khác nhau, không phải các nhãn thay thế cho nhau.
+
+\section{Huấn luyện và quản lý checkpoint}
+\label{sec:training-implementation}
+
+Các thí nghiệm R1 dùng năm lớp KL, physical train batch 8, evaluation batch 4, BF16 AMP và không dùng gradient accumulation. Worker profile phải lấy từ run manifest: protocol trên máy 80GB dùng train/evaluation NW8/4, còn campaign 20GB gần đây khai báo NW4/2. R1 augmentation dùng RNG của worker, vì vậy hai profile này không tạo cùng chuỗi augmentation; các nhóm seed chỉ được gộp khi cùng worker profile. Mỗi run huấn luyện tối đa 30 epoch; patience là 10 epoch và không dừng trước epoch 25. Optimizer là Adam với learning rate $10^{-4}$, weight decay bằng 0; OneCycleLR có max learning rate $3\times10^{-4}$, \texttt{pct\_start}=0.2, \texttt{div\_factor}=10 và \texttt{final\_div\_factor}=1000. Gradient được clip ở norm 1. Focal loss dùng $\gamma=1.2$.
+
+Checkpoint chính cho báo cáo được chọn theo validation Accuracy. Checkpoint theo validation QWK được lưu riêng để phục vụ phân tích, nhưng metric của hai checkpoint không được trộn vào cùng một hàng. Test chỉ dùng để tính metric sau khi đã chốt checkpoint theo validation. Tất cả lần chạy cần ghi seed, cờ model, đường dẫn và hash của pretrained weights, CSV, source revision, runtime và output artifacts.
+
+Với loss Proxy-Anchor, gradient accumulation không tương đương một batch vật lý lớn hơn: các tổng theo mẫu và phép chuẩn hóa theo các lớp có mặt phụ thuộc toàn bộ batch. Vì vậy các run metric-guided giữ nguyên batch vật lý 8, không thay bằng nhiều microbatch rồi gọi là cùng protocol.
+
+\section{Tính toán attention và giới hạn bộ nhớ}
+
+Native 3DINO có khoảng 1.001 token ở mỗi block. Nếu hiện thực lưu tường minh attention logits có kích thước $(B,H,N,N)$, chi phí bộ nhớ tăng nhanh theo số token và số tầng. Code dùng \texttt{scaled\_dot\_product\_attention}, tương đương phép scaled dot-product attention trong cấu hình không dropout/mask thông thường nhưng cho phép backend dùng kernel tiết kiệm bộ nhớ. Thay implementation này bằng phép nhân-ma trận tường minh sẽ thay đổi admission resource và có thể gây OOM trên máy 20GB.
+
+Trên server 20GB, queue train được chạy tuần tự một process tại một thời điểm. Đây là ràng buộc tài nguyên và cũng làm rõ nguồn gốc từng artifact. Máy 80GB có thể hỗ trợ các nghiên cứu song song riêng khi CPU, VRAM và I/O được kiểm tra; những run đó không được trộn protocol chỉ dựa vào dung lượng GPU.
+
+\section{Artifacts và đánh giá}
+
+Mỗi run hoàn chỉnh lưu tối thiểu:
+\begin{itemize}
+  \item \texttt{best\_acc.pt}, \texttt{best\_kappa.pt} và trạng thái huấn luyện cuối;
+  \item metadata, command, cấu hình, manifest và thông tin provenance;
+  \item metric JSON, per-class CSV, predictions/probabilities và sample labels;
+  \item confusion matrix dạng số lượng và chuẩn hóa theo lớp;
+  \item training curves cho train/validation loss, train/validation Accuracy, validation QWK và learning rate;
+  \item trainable parameter count, peak VRAM, epoch được chọn và hash của các artifact cần kiểm tra.
+\end{itemize}
+
+Macro AUC được tính theo one-vs-rest trên năm lớp từ xác suất của cùng checkpoint với Accuracy và QWK. Báo cáo dùng mean và độ lệch chuẩn mẫu qua các seed khi có nhiều seed. Độ lệch chuẩn giữa seed mô tả biến thiên giữa các lần khởi tạo; nó không phải confidence interval theo bệnh nhân.
+
+\section{Quy trình ensemble}
+
+Các dự đoán được cache cùng sample IDs, patient IDs, class order và hash CSV. Ensemble tuning dùng xác suất validation; các cấu hình được chọn được fit lại trên toàn validation. Sau đó cùng cấu hình được áp lên xác suất test của các checkpoint cùng seed. Với báo cáo nhiều seed, ensemble được đánh giá trên các bundle cùng seed, ví dụ DenseNet seed 42 ghép với EViKO seed 42; không ghép tùy ý các seed khác nhau rồi xem kết quả như một ensemble cùng điều kiện.
+
+Meta-learner và vector trọng số được lưu cùng fold assignment, split hash, hyperparameter, feature order và kết quả validation. Cách làm này cho phép chạy tuning trên CPU khi xác suất đã được cache, đồng thời không cần giữ các checkpoint lớn trên máy dùng để phân tích.

@@ -1,0 +1,37 @@
+\chapter{Kết luận và hướng phát triển}
+\label{chap:conclusion}
+
+\section{Kết luận}
+
+Đồ án nghiên cứu phân loại năm mức KL từ MRI DESS 3D trong điều kiện dữ liệu có nhãn hạn chế và mất cân bằng. Thiết kế PEFT chính đặt trên backbone native 3DINO ViT-L/24, đóng băng backbone và bổ sung adapter tích chập pre/channel, adapter post/spatial, DenseBus và prompt có metric guidance. Các thí nghiệm R1 đã so sánh concat với weighted sum, kiểm tra cấu hình prompt và đặt kết quả cạnh các baseline Full-FT/PEFT.
+
+Kết quả nhiều seed hiện tại cho thấy các cấu hình native 3DINO + DenseBus + DA-VPT đạt Accuracy test xấp xỉ 67\% và AUC macro khoảng 89\%. Các baseline CNN tiền huấn luyện MoCo cũng đạt kết quả cạnh tranh, đặc biệt DenseNet121. Vì vậy kết luận phù hợp ở giai đoạn này là thiết kế PEFT 3DINO có tiềm năng và dùng ít tham số huấn luyện hơn nhiều so với full fine-tuning; chưa đủ bằng chứng để tuyên bố vượt trội phổ quát so với CNN hoặc mọi baseline PEFT.
+
+Phép chuyển ViT ImageNet 2D sang 3D được hiện thực bằng gộp RGB theo tổng, mở rộng kernel theo Gaussian ưu tiên lát giữa và nội suy positional embedding sang lưới 3D. Sáu cấu hình ViT-L seed 42 đã hoàn tất, cung cấp một đối chứng về backbone 2D được chuyển đổi. Cần thêm seed để đánh giá độ biến thiên trước khi đưa ra kết luận chắc chắn.
+
+Ensemble pilot DenseNet và EViKO cho thấy soft mean cải thiện Accuracy, QWK và macro AUC trung bình trong năm cặp seed. Đây mới là phân tích hai mô hình. Đóng góp ensemble sẽ chỉ được xem là hoàn tất sau khi chạy search đã duyệt trên các pool Full-FT, PEFT/Ours và hybrid, chọn bằng validation, rồi báo cáo test theo đúng quy tắc đã khóa.
+
+\section{Đóng góp của đồ án}
+
+Các đóng góp được sắp theo trọng tâm hiện tại như sau:
+\begin{enumerate}
+  \item \textbf{Thiết kế và đánh giá PEFT cho MRI 3D trên backbone native 3DINO.} Thiết kế tích hợp pre/channel và post/spatial adapter, DenseBus với concat hoặc weighted sum, cùng deep prompt có metric guidance theo hướng DA-VPT. Đồ án phân tích các thành phần bằng các cấu hình đối chứng và nhiều seed. Đóng góp là thiết kế ứng dụng và bằng chứng thực nghiệm trong bài toán này; từng module nền đã được nghiên cứu trước.
+  \item \textbf{Đánh giá chuyển ViT ImageNet 2D sang đầu vào MRI 3D.} Đồ án hiện thực phép gộp kênh RGB, Gaussian inflation cho kernel patch embedding và nội suy positional embedding sang lưới patch ba chiều, rồi đánh giá các cấu hình ViT-L cùng protocol.
+  \item \textbf{Khảo sát kết hợp learner ở mức xác suất.} Đồ án so sánh voting, soft aggregation, weighted voting và meta-learner theo quy trình validation grouped-CV, sau đó đánh giá các cấu hình đã khóa trên test. Kết quả hiện tại là pilot DenseNet--EViKO và cần được mở rộng tới pool ứng viên đầy đủ trước khi chốt kết luận.
+\end{enumerate}
+
+\section{Hạn chế}
+
+Nghiên cứu hiện dựa trên một bộ dữ liệu đã chia train/validation/test và chưa có đánh giá ngoài trên một cohort độc lập. Nhãn KL đến từ đánh giá X-quang trong khi mô hình nhận MRI; phân bố lớp mất cân bằng và KL4 hiếm. Các backbone khác nhau về số tham số và dữ liệu tiền huấn luyện, nên phép so sánh không cô lập riêng tác động của một module nếu không có ablation tương ứng.
+
+Một số nhánh mới chỉ có một seed hoặc mới là pilot. ViT-L ImageNet-21k hiện có sáu cấu hình seed 42; Swin chưa qua checkpoint-load audit; ensemble full pool chưa hoàn tất. Worker profile cũng khác giữa một số campaign nên các so sánh chéo campaign cần được xem là mô tả, không phải ablation được kiểm soát hoàn toàn. CV trên xác suất validation không xóa bỏ selection effect của checkpoint vốn đã được chọn bằng validation. Các độ lệch chuẩn qua seed cũng không thay thế confidence interval theo bệnh nhân.
+
+\section{Hướng phát triển}
+
+\begin{enumerate}
+  \item Hoàn tất ensemble Full-FT-only, PEFT/Ours-only và hybrid; giữ checkpoint đồng seed, khóa method và trọng số bằng validation, lưu mọi split/hash và chỉ dùng test sau khi khóa.
+  \item Hoàn thiện audit của Swin checkpoint hoặc loại cấu hình đó khỏi pool cuối, đồng thời bổ sung các full fine-tuning đối chứng còn thiếu.
+  \item Hoàn tất bảng theo từng seed và mean ± SD; chèn confusion matrix, ROC/AUC theo lớp, macro/per-class F1 và training curves từ đúng artifact của checkpoint báo cáo.
+  \item Đánh giá độ bất định bằng bootstrap theo bệnh nhân hoặc phân tích thống kê phù hợp, đặc biệt với KL3/KL4 và khi so sánh các mô hình có chênh lệch nhỏ.
+  \item Kiểm chứng trên cohort hoặc trung tâm độc lập trước khi đưa ra kết luận về khả năng khái quát hóa hay ứng dụng hỗ trợ lâm sàng.
+\end{enumerate}

@@ -1,61 +1,51 @@
 \chapter{Giới thiệu}
 \label{chap:introduction}
 
-\noindent
-\textit{[Không bắt buộc: một đoạn in nghiêng ngắn tóm tắt nội dung của chương.]}
+Thoái hóa khớp gối gây đau, hạn chế vận động và làm giảm chất lượng sống. Trong thực hành lâm sàng, mức độ bệnh thường được mô tả bằng thang Kellgren--Lawrence (KL), dựa trên dấu hiệu X-quang như gai xương, hẹp khe khớp và biến đổi xương dưới sụn~\cite{kellgren1957}. MRI bổ sung thông tin mô mềm và cấu trúc giải phẫu theo không gian ba chiều. Vì vậy, phân tích MRI tự động có tiềm năng hỗ trợ đánh giá bệnh, nhưng không đồng nghĩa với việc thay thế chẩn đoán của bác sĩ.
 
-\section{Lý do chọn đề tài}
-% Bối cảnh của vấn đề và tầm quan trọng.
+Đồ án này nghiên cứu phân loại thể tích MRI DESS gối thành năm mức KL từ nhãn lâm sàng đã được liên kết với bệnh nhân. Đây là bài toán khó vì số lượng ảnh có nhãn hạn chế, phân bố lớp lệch mạnh và sự tương ứng giữa biểu hiện MRI với thang KL vốn được xây dựng trên X-quang không hoàn toàn trực tiếp. Mô hình cần khai thác cấu trúc thể tích, đồng thời tránh học quá nhiều tham số từ tập huấn luyện nhỏ.
+
+\section{Bối cảnh và động lực}
+
+Vision Transformer (ViT) chia ảnh thành chuỗi patch token và dùng self-attention để mô hình hóa quan hệ toàn cục~\cite{dosovitskiy2021image,vaswani2017attention}. Tuy nhiên, backbone ViT phổ biến được tiền huấn luyện trên ảnh 2D. Áp dụng cho MRI 3D đòi hỏi chuyển đổi patch embedding và positional embedding, đồng thời có thể làm tăng đáng kể chi phí bộ nhớ nếu triển khai attention bằng cách lưu tường minh ma trận tương quan đầy đủ.
+
+Một hướng khác là dùng backbone được tiền huấn luyện trực tiếp trên ảnh y khoa 3D. Trong đồ án, 3DINO ViT-L/24 là backbone chính. Thay vì cập nhật toàn bộ hàng trăm triệu tham số, chúng tôi khảo sát PEFT: giữ backbone đóng băng và chỉ học các nhánh adapter, DenseBus, prompt và classifier. Thiết kế này đặt ra câu hỏi về cách đưa tín hiệu cục bộ của thể tích MRI vào các tầng Transformer và cách kết hợp thông tin theo chiều sâu.
+
+Ngoài một mô hình đơn lẻ, các learner khác nhau có thể tạo ra các lỗi khác nhau. CNN, Transformer full fine-tuning, PEFT và EViKO có thể tập trung vào các dấu hiệu khác nhau của ảnh. Nếu dự đoán của chúng bổ sung cho nhau, ensemble xác suất có thể cải thiện kết quả. Giả thuyết này cần được đánh giá bằng validation và nhiều seed, không chỉ bằng một tổ hợp có điểm test cao.
 
 \section{Phát biểu bài toán}
-% Bài toán cụ thể mà đồ án giải quyết.
+
+Cho thể tích MRI $x_i\in\mathbb{R}^{1\times D\times H\times W}$ và nhãn KL $y_i\in\{0,1,2,3,4\}$. Mục tiêu là học hàm phân loại $f_\theta$ trả về xác suất trên năm lớp:
+\begin{equation}
+  p_\theta(y\mid x_i)=\operatorname{softmax}(f_\theta(x_i)),
+  \qquad \hat y_i=\arg\max_{k\in\{0,\ldots,4\}}p_\theta(k\mid x_i).
+\end{equation}
+Nhãn KL có thứ bậc, nhưng thiết lập phân loại chính trong các run hiện tại dùng đầu ra năm lớp và focal loss. Tên `ordinal` trong CLI chỉ quy định giữ năm lớp KL; nó không có nghĩa là các run đều dùng một loss ordinal chuyên biệt.
 
 \section{Mục tiêu}
-% Những mục tiêu đồ án hướng tới, ví dụ:
+
+Mục tiêu của đồ án gồm:
 \begin{itemize}
-  \item Mục tiêu 1.
-  \item Mục tiêu 2.
+  \item xây dựng và đánh giá một thiết kế PEFT cho MRI 3D trên backbone 3DINO, kết hợp adapter trước/sau attention, DenseBus và prompt metric-guided;
+  \item khảo sát khả năng chuyển ViT ImageNet 2D sang đầu vào thể tích 3D bằng phép mở rộng kernel patch embedding và chuyển đổi positional embedding;
+  \item so sánh các họ mô hình full fine-tuning, PEFT và EViKO theo những cấu hình R1 được khai báo, đồng thời đánh giá khả năng kết hợp chúng ở mức xác suất;
+  \item báo cáo hiệu năng theo nhiều góc nhìn, gồm Accuracy, QWK, AUC, F1, sai số thứ bậc, confusion matrix và độ biến thiên giữa các seed.
 \end{itemize}
 
 \section{Phạm vi}
-% Những gì thuộc và không thuộc phạm vi đồ án.
+
+Đồ án tập trung vào phân loại năm lớp KL từ MRI gối DESS. Nhãn được lấy từ bảng dữ liệu lâm sàng liên kết, không được suy ra trực tiếp từ ảnh MRI. Phạm vi hiện tại là nghiên cứu hồi cứu trên một bộ dữ liệu có sẵn; báo cáo không đưa ra tuyên bố về hiệu quả triển khai lâm sàng, khả năng tổng quát hóa đa trung tâm hoặc quan hệ nhân quả giữa một thành phần kiến trúc và kết quả nếu chưa có thí nghiệm đối chứng tương ứng.
 
 \section{Đóng góp}
-% Các đóng góp chính của đồ án.
+\label{sec:contributions}
+
+Các đóng góp dự kiến của đồ án được trình bày theo thứ tự sau:
+\begin{enumerate}
+  \item \textbf{Thiết kế và đánh giá PEFT cho MRI 3D trên backbone native 3DINO.} Thiết kế giữ ViT-L/24 3DINO tiền huấn luyện y khoa đóng băng, bổ sung adapter 3D pre/channel và post/spatial, DenseBus truyền đặc trưng bottleneck qua các tầng, cùng deep prompt có metric guidance theo hướng DA-VPT. Hai quy tắc DenseBus concat và weighted sum được khảo sát cùng các đối chứng prompt trên pipeline R1. Đóng góp của đồ án là thiết kế tích hợp và đánh giá trong bài toán này; adapter, VPT, metric learning và 3DINO là các nền tảng đã có trong nghiên cứu trước.
+  \item \textbf{Đánh giá chuyển ViT ImageNet 2D sang dữ liệu y khoa 3D.} Trọng số RGB của patch kernel được cộng theo kênh, mở rộng theo chiều sâu bằng trọng số Gaussian chuẩn hóa ưu tiên lát giữa; positional embedding được nội suy trilinear từ lưới 2D có depth singleton sang lưới patch 3D. Nhánh này tạo đối chứng ImageNet trong cùng bài toán, tách biệt với backbone native 3DINO.
+  \item \textbf{Khảo sát ensemble giữa các họ learner.} CNN MoCo, Transformer full fine-tuning, PEFT và cấu hình EViKO được kết hợp từ vector xác suất bằng voting, mean/median, weighted voting và meta-learner dung lượng nhỏ. Quy trình tuning dùng CV theo nhóm bệnh nhân trên validation; kết quả hiện có mới gồm pilot DenseNet--EViKO và sẽ được mở rộng trước khi chốt kết luận.
+\end{enumerate}
 
 \section{Cấu trúc báo cáo}
-% Mô tả ngắn gọn các chương còn lại.
-Phần còn lại của báo cáo được tổ chức như sau. \Cref{chap:background} \ldots
 
-% ---------------------------------------------------------------------
-%  VÍ DỤ ĐỊNH DẠNG -- xóa mục này khi viết báo cáo
-% ---------------------------------------------------------------------
-\section{Ví dụ định dạng (xóa mục này)}
-Trích dẫn tài liệu như sau~\cite{latex2e}, hoặc nhiều tài liệu cùng lúc~\cite{texbook,latex:companion}.
-Tham chiếu \Cref{fig:example}, \Cref{tab:example} và \Cref{eq:example}.
-
-\begin{equation}
-  \label{eq:example}
-  \hat{\theta} = \arg\min_{\theta} \frac{1}{N} \sum_{i=1}^{N} \ell\big(f_\theta(x_i), y_i\big)
-\end{equation}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.25\textwidth]{graphics/hcmut.png}
-  \caption{Hình ví dụ. Đặt hình ảnh trong thư mục \texttt{graphics/}.}
-  \label{fig:example}
-\end{figure}
-
-\begin{table}[htbp]
-  \centering
-  \caption{Bảng ví dụ (kiểu booktabs).}
-  \label{tab:example}
-  \begin{tabular}{lccc}
-    \toprule
-    \textbf{Mô hình} & \textbf{MAE} $\downarrow$ & \textbf{RMSE} $\downarrow$ & $R^2$ $\uparrow$ \\
-    \midrule
-    Mô hình cơ sở & 0.00 & 0.00 & 0.00 \\
-    Đề xuất & \textbf{0.00} & \textbf{0.00} & \textbf{0.00} \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+\Cref{chap:background} trình bày các khái niệm nền tảng; \Cref{chap:related-work} tổng hợp các hướng nghiên cứu liên quan. \Cref{chap:dataset} mô tả bộ dữ liệu, tiền xử lý R1 và tiêu chí đánh giá. \Cref{chap:methodology} trình bày phép chuyển ViT 2D sang 3D, thiết kế PEFT trên 3DINO và quy trình ensemble. \Cref{chap:implementation} mô tả hiện thực hệ thống và báo cáo thiết lập cùng kết quả thực nghiệm. Cuối cùng, \Cref{chap:conclusion} tổng kết kết quả, hạn chế và hướng phát triển.
