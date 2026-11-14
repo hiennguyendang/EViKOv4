@@ -2,6 +2,13 @@
 
 Date: 2026-10-30
 
+Execution scope was revised on 2026-11-02. The Swin runs are canceled because
+their checkpoint preflight was incomplete. Keep the currently admitted
+non-Swin ViT-L runs, then run native 3DINO DA-VPT A1 seeds 43–46 for both
+DenseBus concat and weighted-sum, alongside completed seed 42. See the
+execution update in `20GB_VITL_SWIN_CAMPAIGN_20261030.md` and the continuation
+launcher `code/run_20gb_davpt_a1_multiseed.sh`.
+
 This is the operational handoff for the 19-run R1 campaign in
 `docs/now/20GB_VITL_SWIN_CAMPAIGN_20261030.md`. It is written for a coding
 agent or operator on the remote server. The local workstation has not been

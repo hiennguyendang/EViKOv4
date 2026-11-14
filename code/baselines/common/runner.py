@@ -424,8 +424,10 @@ def build_optimizer_scheduler(model, cfg, steps_per_epoch):
     else:
         optimizer = torch.optim.Adam(params, lr=cfg.lr)
     max_lr = [cfg.max_lr, cfg.max_lr * scalar_mult] if scalar_params else cfg.max_lr
+    grad_accum_steps = max(1, int(getattr(cfg, "grad_accum_steps", 1)))
+    optimizer_steps_per_epoch = (int(steps_per_epoch) + grad_accum_steps - 1) // grad_accum_steps
     scheduler = OneCycleLR(
-        optimizer, max_lr=max_lr, total_steps=steps_per_epoch * cfg.epochs,
+        optimizer, max_lr=max_lr, total_steps=optimizer_steps_per_epoch * cfg.epochs,
         pct_start=cfg.pct_start, div_factor=10.0, final_div_factor=1000.0,
         anneal_strategy="cos", three_phase=False)
     return optimizer, scheduler

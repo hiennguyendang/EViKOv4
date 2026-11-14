@@ -372,4 +372,111 @@ DONE yêu cầu return code 0, manifest, metadata, best_acc.pt, test metrics, pr
 Output: `/network-volume/EViKO/output/3dino_image_densebus_followup_r1`
 <!-- END 3DINO DENSEBUS FOLLOW-UP R1 LIVE RESULTS -->
 
+<!-- BEGIN 20GB VITL SWIN CAMPAIGN RESULTS -->
+## 20GB Native 3DINO / ViT-L campaign (R1)
 
+> Updated: **2026-11-03 17:15:42 UTC** · Queue: **STOPPED** · Done 21/21 · Running 0 · Queued 0 · Blocked 0 · Failed 0.
+> Admission blockers: none. Metrics use the validation-Accuracy-selected checkpoint.
+
+| Run family | Run ID | Seed | Status | Epoch | Best val Accuracy | Test Accuracy | Test QWK | Macro AUC | Trainable params | Peak GPU allocated |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| Native 3DINO, no DenseBus + DA-VPT B2 | `3dino_no_densebus_davpt_b2_r1_seed42` | 42 | DONE | 30 | 66.87% | 66.81% | 0.820 | 89.57% | 2,918,485 | 7.51 GB |
+| Native 3DINO, no DenseBus + DA-VPT B2 | `3dino_no_densebus_davpt_b2_r1_seed43` | 43 | DONE | 25 | 65.15% | 64.98% | 0.801 | 88.07% | 2,918,485 | 7.51 GB |
+| Native 3DINO, no DenseBus + DA-VPT B2 | `3dino_no_densebus_davpt_b2_r1_seed44` | 44 | DONE | 30 | 66.99% | 67.60% | 0.831 | 89.50% | 2,918,485 | 7.51 GB |
+| Native 3DINO, no DenseBus + DA-VPT B2 | `3dino_no_densebus_davpt_b2_r1_seed45` | 45 | DONE | 30 | 64.66% | 67.11% | 0.819 | 89.42% | 2,918,485 | 7.51 GB |
+| Native 3DINO, no DenseBus + DA-VPT B2 | `3dino_no_densebus_davpt_b2_r1_seed46` | 46 | DONE | 30 | 65.89% | 67.54% | 0.825 | 89.52% | 2,918,485 | 7.51 GB |
+| Native 3DINO, DenseBus concat + DA-VPT A1 | `3dino_densebus_concat_davpt_a1_r1_seed42` | 42 | DONE | 30 | 65.77% | 66.81% | 0.809 | 89.20% | 3,508,309 | 7.78 GB |
+| Native 3DINO, DenseBus concat + DA-VPT A1 | `3dino_densebus_concat_davpt_a1_r1_seed43` | 43 | DONE | 30 | 66.13% | 66.01% | 0.814 | 88.95% | 3,508,309 | 7.78 GB |
+| Native 3DINO, DenseBus concat + DA-VPT A1 | `3dino_densebus_concat_davpt_a1_r1_seed44` | 44 | DONE | 30 | 67.12% | 66.93% | 0.808 | 89.15% | 3,508,309 | 7.78 GB |
+| Native 3DINO, DenseBus concat + DA-VPT A1 | `3dino_densebus_concat_davpt_a1_r1_seed45` | 45 | DONE | 30 | 67.12% | 66.75% | 0.818 | 89.70% | 3,508,309 | 7.78 GB |
+| Native 3DINO, DenseBus concat + DA-VPT A1 | `3dino_densebus_concat_davpt_a1_r1_seed46` | 46 | DONE | 30 | 65.40% | 65.22% | 0.811 | 89.21% | 3,508,309 | 7.78 GB |
+| Native 3DINO, DenseBus weighted-sum + DA-VPT A1 | `3dino_densebus_weighted_sum_davpt_a1_r1_seed42` | 42 | DONE | 30 | 67.61% | 67.11% | 0.817 | 89.18% | 2,919,637 | 7.51 GB |
+| Native 3DINO, DenseBus weighted-sum + DA-VPT A1 | `3dino_densebus_weighted_sum_davpt_a1_r1_seed43` | 43 | DONE | 30 | 66.26% | 66.93% | 0.813 | 89.08% | 2,919,637 | 7.51 GB |
+| Native 3DINO, DenseBus weighted-sum + DA-VPT A1 | `3dino_densebus_weighted_sum_davpt_a1_r1_seed44` | 44 | DONE | 30 | 66.13% | 67.18% | 0.815 | 89.30% | 2,919,637 | 7.51 GB |
+| Native 3DINO, DenseBus weighted-sum + DA-VPT A1 | `3dino_densebus_weighted_sum_davpt_a1_r1_seed45` | 45 | DONE | 25 | 64.05% | 65.04% | 0.780 | 88.43% | 2,919,637 | 7.51 GB |
+| Native 3DINO, DenseBus weighted-sum + DA-VPT A1 | `3dino_densebus_weighted_sum_davpt_a1_r1_seed46` | 46 | DONE | 30 | 66.75% | 67.11% | 0.821 | 89.38% | 2,919,637 | 7.51 GB |
+| ImageNet ViT-L, DenseBus concat | `vitl_densebus_concat_r1_seed42` | 42 | DONE | 30 | 65.77% | 66.44% | 0.816 | 88.90% | 3,385,429 | 7.70 GB |
+| ImageNet ViT-L, DenseBus concat + DA-VPT B2 | `vitl_densebus_concat_davpt_b2_r1_seed42` | 42 | DONE | 30 | 66.38% | 66.93% | 0.823 | 89.16% | 3,508,309 | 8.54 GB |
+| ImageNet ViT-L, DenseBus concat + vanilla DVPT | `vitl_densebus_concat_dvpt_vanilla_r1_seed42` | 42 | DONE | 30 | 65.64% | 67.30% | 0.823 | 88.99% | 4,495,973 | 10.01 GB |
+| ImageNet ViT-L, DenseBus weighted-sum | `vitl_densebus_weighted_sum_r1_seed42` | 42 | DONE | 30 | 66.01% | 65.71% | 0.815 | 88.71% | 2,796,757 | 7.43 GB |
+| ImageNet ViT-L, DenseBus weighted-sum + DA-VPT B2 | `vitl_densebus_weighted_sum_davpt_b2_r1_seed42` | 42 | DONE | 30 | 65.89% | 65.04% | 0.786 | 88.75% | 2,919,637 | 8.27 GB |
+| ImageNet ViT-L, DenseBus weighted-sum + vanilla DVPT | `vitl_densebus_weighted_sum_dvpt_vanilla_r1_seed42` | 42 | DONE | 30 | 66.50% | 65.71% | 0.812 | 88.81% | 3,907,301 | 9.73 GB |
+
+### Multi-seed mean ± sample SD
+
+> Metrics are the arithmetic mean ± sample standard deviation across seeds with test metrics. Accuracy, AUC and F1 SDs are in percentage points (pp); QWK is in its native scale. Weighted F1 is support-weighted within each seed. Parameter counts come from `meta.json`; a single completed seed has no estimable SD.
+
+| Run family | Seeds with test metrics | Test Accuracy (mean ± SD) | Test QWK (mean ± SD) | Macro AUC (mean ± SD) | Macro F1 (mean ± SD) | Weighted F1 (mean ± SD) | Trainable params |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Native 3DINO, no DenseBus + DA-VPT B2 | 5/5 | 66.81 ± 1.08 pp | 0.819 ± 0.011 | 89.21 ± 0.64 pp | 61.51 ± 1.67 pp | 64.16 ± 1.32 pp | 2,918,485 |
+| Native 3DINO, DenseBus concat + DA-VPT A1 | 5/5 | 66.34 ± 0.72 pp | 0.812 ± 0.004 | 89.24 ± 0.27 pp | 60.46 ± 1.47 pp | 62.72 ± 1.07 pp | 3,508,309 |
+| Native 3DINO, DenseBus weighted-sum + DA-VPT A1 | 5/5 | 66.67 ± 0.92 pp | 0.809 ± 0.017 | 89.08 ± 0.38 pp | 59.84 ± 3.42 pp | 62.58 ± 2.69 pp | 2,919,637 |
+
+Artifact root: `/network-volume/evk/output/20gb_vitl_swin_20261030`. Initial queue log: `/network-volume/evk/output/20gb_vitl_swin_20261030/campaign.master.stdout.log`. A1 continuation log: `/network-volume/evk/output/20gb_vitl_swin_20261030/a1_multiseed.master.stdout.log`.
+<!-- END 20GB VITL SWIN CAMPAIGN RESULTS -->
+
+<!-- BEGIN LOCAL ENSEMBLE META RESULTS -->
+## Local ensemble meta results (2026-11-08)
+
+Two matched R1 candidate families were evaluated with seeds 42-46: DenseNet121
+MoCo full fine-tuning and 3DINO DenseBus weighted sum + DA-VPT B2_c050. The
+method list, hyperparameters, and Top-5 shortlist were fixed from the seed-42
+validation grouped-CV ranking. Each learned recipe was fit on the full
+validation predictions from its matching model seed, then evaluated on that
+seed's test predictions. Values below are test mean +/- sample SD across five
+seeds; SD is seed-to-seed variability, not a patient-level confidence
+interval.
+
+| Method | Accuracy (%) | QWK (%) | Macro F1 (%) | Macro AUC (%) |
+|---|---:|---:|---:|---:|
+| DenseNet alone | 66.97 +/- 0.57 | 82.59 +/- 0.62 | 60.80 +/- 1.50 | 89.56 +/- 0.37 |
+| 3DINO Ours alone | 67.15 +/- 0.57 | 81.74 +/- 0.40 | 61.56 +/- 0.99 | 89.22 +/- 0.33 |
+| Hard vote | 67.80 +/- 0.45 | 82.70 +/- 0.64 | 61.21 +/- 0.53 | 80.19 +/- 0.64 |
+| Soft mean | 67.74 +/- 0.47 | 82.80 +/- 0.60 | 61.46 +/- 0.58 | 89.99 +/- 0.36 |
+| Soft median | 67.74 +/- 0.47 | 82.80 +/- 0.60 | 61.46 +/- 0.58 | 89.99 +/- 0.36 |
+| Weighted soft, refit per seed | 67.49 +/- 0.67 | 82.71 +/- 0.71 | 61.43 +/- 1.30 | 89.87 +/- 0.34 |
+| Weighted soft per class, post-hoc | 67.56 +/- 0.46 | 82.77 +/- 0.70 | 61.49 +/- 1.23 | 89.87 +/- 0.31 |
+| Logistic stacking | 67.26 +/- 0.28 | 81.15 +/- 0.35 | 54.87 +/- 1.03 | 90.09 +/- 0.21 |
+| MLP, hidden size 4, alpha 1 | 68.07 +/- 0.24 | 82.31 +/- 0.45 | 58.79 +/- 0.76 | 90.09 +/- 0.22 |
+| MLP, hidden size 8, alpha 10 | 67.54 +/- 0.45 | 81.50 +/- 0.53 | 56.94 +/- 1.19 | 90.12 +/- 0.22 |
+| Decision Tree, depth 2, leaf size 20 | 65.21 +/- 1.15 | 79.52 +/- 0.91 | 42.40 +/- 1.44 | 84.10 +/- 0.86 |
+| Random Forest, 64 trees, depth 3, leaf size 10 | 66.86 +/- 0.84 | 82.48 +/- 0.60 | 61.04 +/- 2.02 | 89.48 +/- 0.21 |
+| Extra Trees, 64 trees, depth 3, leaf size 10 | 67.68 +/- 0.46 | 81.83 +/- 0.63 | 57.80 +/- 1.35 | 89.95 +/- 0.25 |
+| HistGradientBoosting, 40 iterations, depth 2 | 67.51 +/- 0.44 | 82.90 +/- 0.39 | 62.17 +/- 0.90 | 89.86 +/- 0.22 |
+
+The scalar weighted-soft DenseNet / 3DINO weights by seed were `0.816974/0.183026`,
+`0.764286/0.235714`, `0.746585/0.253415`, `0.830718/0.169282`, and
+`0.743034/0.256966` for seeds 42 through 46, respectively. The four-unit MLP
+has the highest observed Accuracy in this predeclared evaluation; it was
+already in the validation-selected Top 5 at rank 4, so test results did not
+select it.
+
+The post-hoc weighted-soft-per-class method fits one DenseNet coefficient for
+each class (KL0 through KL4); the 3DINO coefficient is its complement:
+
+| Seed | KL0 | KL1 | KL2 | KL3 | KL4 |
+|---:|---:|---:|---:|---:|---:|
+| 42 | 0.863222 | 1.000000 | 0.851169 | 0.369144 | 0.691889 |
+| 43 | 1.000000 | 0.897136 | 0.607055 | 0.302718 | 1.000000 |
+| 44 | 0.893107 | 1.000000 | 0.743008 | 0.088110 | 1.000000 |
+| 45 | 1.000000 | 0.994375 | 0.748065 | 0.489076 | 0.528772 |
+| 46 | 0.932589 | 0.556377 | 0.645783 | 0.521547 | 1.000000 |
+
+This extra method was proposed after the earlier methods' test results had
+been inspected. Its test result is exploratory, it was not added to the
+validation-selected Top 5, and it must not be used as confirmatory evidence.
+Several per-class coefficients reach 0 or 1; with only 27 KL4 validation
+volumes, class-specific fitting may overfit. The corrected CPU run and its
+repeated grouped-CV results are under
+`output/local_ensemble_weighted_soft_per_class_20261108_v2/`. The first
+float32-objective attempt is marked invalid in its run manifest and is not
+included here.
+
+The component predictions were reused from the earlier GPU inference cache;
+the per-seed sklearn meta-learner fits ran on CPU. Checkpoint selection used
+validation Accuracy before this ensemble analysis, so results are conditional
+on those checkpoint choices. Test labels were not used to fit recipes or
+select methods.
+
+Full ensemble protocol and interpretation: `docs/now/ENSEMBLE_FULLFT_PEFT_OURS_PROTOCOL_20261107.md`, Sections 15-16. Main per-seed-refit results are under `output/local_ensemble_two_candidate_5seed_meta_per_seed_refit_20261108/`; class-wise results are under `output/local_ensemble_weighted_soft_per_class_20261108_v2/`.
+<!-- END LOCAL ENSEMBLE META RESULTS -->

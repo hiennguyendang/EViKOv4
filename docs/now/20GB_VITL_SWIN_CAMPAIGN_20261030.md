@@ -2,6 +2,24 @@
 
 Status: implementation and server handoff prepared on 2026-10-30.
 
+## Execution update — 2026-11-02
+
+The initial 19-run queue is revised as follows:
+
+- Do not run the six SuPreM Swin variants. The Swin preflight loaded only 126
+  of the encoder's 182 tensors, so the backbone did not meet the complete-load
+  requirement.
+- Let the already-running non-Swin campaign finish its admitted ViT-L runs.
+- Then run seeds 43–46 for both native 3DINO DenseBus + DA-VPT A1 variants:
+  `concat` and `weighted_sum`. Seed 42 is already complete for each variant.
+- Keep the existing batch-8 R1 settings. Report each A1 variant separately as
+  mean ± sample SD across completed seeds, including seed 42.
+
+The revised result table contains 21 run entries: five no-DenseBus B2 seeds,
+five A1 seeds for each DenseBus mix, and six ViT-L runs. The detached A1
+continuation waits for the current campaign lock before it launches, and the
+live results watcher records both groups as their test artifacts appear.
+
 This document is the run manifest for the next 20GB server campaign. It does
 not replace the source code or the actual run artifacts. For a completed run,
 the command, `meta.json`, logs, checkpoint provenance and test artifacts are
@@ -117,7 +135,11 @@ a claim of exact equivalence to every paper implementation.
 
 The checkpoint is `supervised_suprem_swinunetr_2100.pth`. The decoder is not
 used. The encoder has four stages with input/output channel widths
-`48→96→192→384→768` and the existing `(2,2,6,2)` block depths.
+`48→96→192→384→768` and `(2,2,2,2)` block depths, matching the checkpoint's
+`swinViT` encoder. The stage-level classifier reuses the Swin encoder
+implementation from `code/baselines/swin/src/model.py`; the SwinUNETR decoder
+is not instantiated. Preflight must confirm every frozen encoder parameter is
+loaded before the batch-8 memory admission.
 
 | Run name | DenseBus | Prompt |
 |---|---|---|

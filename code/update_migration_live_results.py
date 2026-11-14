@@ -9,6 +9,7 @@ EVK_LIVE_RESULTS_CSV is explicitly set.
 
 from __future__ import annotations
 
+import fcntl
 import csv
 import json
 import os
@@ -49,6 +50,12 @@ POST_PEFT_BEGIN = "<!-- BEGIN POST PEFT R1 QUEUE RESULTS -->"
 POST_PEFT_END = "<!-- END POST PEFT R1 QUEUE RESULTS -->"
 IMAGE_INSTANCE_BEGIN = "<!-- BEGIN 3DINO IMAGE INSTANCE R1 RESULTS -->"
 IMAGE_INSTANCE_END = "<!-- END 3DINO IMAGE INSTANCE R1 RESULTS -->"
+VITL_SWIN_CAMPAIGN_BEGIN = "<!-- BEGIN 20GB VITL SWIN CAMPAIGN RESULTS -->"
+VITL_SWIN_CAMPAIGN_END = "<!-- END 20GB VITL SWIN CAMPAIGN RESULTS -->"
+VITL_PEFT_CAMPAIGN_BEGIN = "<!-- BEGIN 20GB VITL PEFT R1 20261113 RESULTS -->"
+VITL_PEFT_CAMPAIGN_END = "<!-- END 20GB VITL PEFT R1 20261113 RESULTS -->"
+LOCAL_ENSEMBLE_BEGIN = "<!-- BEGIN LOCAL ENSEMBLE META RESULTS -->"
+LOCAL_ENSEMBLE_END = "<!-- END LOCAL ENSEMBLE META RESULTS -->"
 
 
 def preserve_marked_section(existing_text: str, begin: str, end: str, label: str) -> str:
@@ -529,23 +536,38 @@ def write_outputs(commands: str) -> None:
         f"- Nguồn baseline: `{display_path(BASELINE_ROOT / 'baselines')}/`; nguồn queue R1/legacy hiện tại: `{display_path(RUN_ROOT / 'ijepa_r1/ours')}/`.",
         "",
     ]
-    OUT_MD.parent.mkdir(parents=True, exist_ok=True)
-    temp_md = OUT_MD.with_name(f".{OUT_MD.name}.{os.getpid()}.tmp")
     content = "\n".join(lines)
-    if OUT_MD.is_file():
-        old_text = OUT_MD.read_text(encoding="utf-8")
-        preserved_blocks = [
-            preserve_80gb_section(old_text),
-            preserve_marked_section(old_text, POST_PEFT_BEGIN, POST_PEFT_END, "post-PEFT"),
-            preserve_marked_section(
-                old_text, IMAGE_INSTANCE_BEGIN, IMAGE_INSTANCE_END, "3DINO image-instance"
-            ),
-        ]
-        for preserved in preserved_blocks:
-            if preserved:
-                content = content.rstrip() + "\n\n" + preserved + "\n"
-    temp_md.write_text(content, encoding="utf-8")
-    os.replace(temp_md, OUT_MD)
+    OUT_MD.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = OUT_MD.with_suffix(OUT_MD.suffix + ".campaign.lock")
+    with lock_path.open("a+") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        temp_md = OUT_MD.with_name(f".{OUT_MD.name}.{os.getpid()}.tmp")
+        if OUT_MD.is_file():
+            old_text = OUT_MD.read_text(encoding="utf-8")
+            preserved_blocks = [
+                preserve_80gb_section(old_text),
+                preserve_marked_section(old_text, POST_PEFT_BEGIN, POST_PEFT_END, "post-PEFT"),
+                preserve_marked_section(
+                    old_text, IMAGE_INSTANCE_BEGIN, IMAGE_INSTANCE_END, "3DINO image-instance"
+                ),
+                preserve_marked_section(
+                    old_text, VITL_SWIN_CAMPAIGN_BEGIN, VITL_SWIN_CAMPAIGN_END,
+                    "20GB ViT-L/Swin campaign",
+                ),
+                preserve_marked_section(
+                    old_text, VITL_PEFT_CAMPAIGN_BEGIN, VITL_PEFT_CAMPAIGN_END,
+                    "20GB ViT-L PEFT R1 campaign",
+                ),
+                preserve_marked_section(
+                    old_text, LOCAL_ENSEMBLE_BEGIN, LOCAL_ENSEMBLE_END,
+                    "local ensemble meta results",
+                ),
+            ]
+            for preserved in preserved_blocks:
+                if preserved:
+                    content = content.rstrip() + "\n\n" + preserved + "\n"
+        temp_md.write_text(content, encoding="utf-8")
+        os.replace(temp_md, OUT_MD)
 
     if OUT_CSV is not None:
         fields = [

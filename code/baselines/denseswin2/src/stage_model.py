@@ -18,8 +18,35 @@ from .model import (
     ChannelAttention3D,
     QuickGELU,
     SpatialAttention3D,
-    create_swin_backbone,
 )
+from swin.src.model import SwinTransformer as SupremSwinViTEncoder
+
+
+def create_suprem_swin_encoder():
+    """Build the SuPreM SwinUNETR encoder used by the pretrained checkpoint.
+
+    The segmentation decoder is intentionally absent.  The encoder definition
+    is shared with the Swin baseline and uses the checkpoint's four 2-block
+    stages; it must not be replaced with the older denseswin2 (2,2,6,2) trunk.
+    """
+    return SupremSwinViTEncoder(
+        in_chans=1,
+        embed_dim=48,
+        window_size=(7, 7, 7),
+        patch_size=(2, 2, 2),
+        depths=(2, 2, 2, 2),
+        num_heads=(3, 6, 12, 24),
+        mlp_ratio=4.0,
+        qkv_bias=True,
+        drop_rate=0.0,
+        attn_drop_rate=0.0,
+        drop_path_rate=0.0,
+        norm_layer=nn.LayerNorm,
+        use_checkpoint=False,
+        spatial_dims=3,
+        downsample="merging",
+        use_v2=False,
+    )
 
 
 class StageDenseAdapter(nn.Module):
@@ -110,7 +137,7 @@ class StageSwinClassifier(nn.Module):
         if prompt_mode == "davpt" and num_prompts != 5:
             raise ValueError("stage-level DA-VPT B2 uses five prompts")
 
-        self.backbone = create_swin_backbone()
+        self.backbone = create_suprem_swin_encoder()
         self._load_suprem(pretrained_path)
         self.pretrained_path = str(pretrained_path)
         self.num_classes = int(num_classes)
@@ -172,6 +199,7 @@ class StageSwinClassifier(nn.Module):
         source = checkpoint.get("net", checkpoint.get("state_dict", checkpoint))
         target = self.backbone.state_dict()
         loaded = 0
+        loaded_target_keys = set()
         for key, value in source.items():
             candidates = [key]
             if "backbone.swinViT." in key:
@@ -180,16 +208,31 @@ class StageSwinClassifier(nn.Module):
             for candidate in candidates:
                 if candidate in target and tuple(target[candidate].shape) == tuple(value.shape):
                     target[candidate] = value
+                    loaded_target_keys.add(candidate)
                     loaded += 1
                     break
         if loaded < 100:
             raise RuntimeError(f"SuPreM checkpoint load is incomplete: matched {loaded} tensors")
+        parameter_names = set(dict(self.backbone.named_parameters()))
+        missing_parameters = sorted(parameter_names - loaded_target_keys)
+        if missing_parameters:
+            raise RuntimeError(
+                "SuPreM checkpoint does not cover the complete frozen encoder: "
+                f"loaded_tensors={loaded}/{len(target)} "
+                f"missing_parameters={len(missing_parameters)} "
+                f"sample={missing_parameters[:12]}"
+            )
         self.backbone.load_state_dict(target, strict=False)
         self.pretrain_load_audit = {
             "checkpoint": str(path),
             "loaded_tensor_count": int(loaded),
+            "target_state_tensor_count": len(target),
+            "missing_parameter_count": 0,
             "backbone_random_fallback": False,
-            "loader": "stage_level_denseswin2_shape_checked",
+            "encoder": "swin.src.model.SwinTransformer",
+            "block_depths": [2, 2, 2, 2],
+            "decoder_used": False,
+            "loader": "suprem_swinvit_shape_checked",
         }
 
     @staticmethod

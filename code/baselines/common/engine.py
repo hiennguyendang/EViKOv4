@@ -87,8 +87,16 @@ def _source_grad_norm(loss, parameters):
 
 
 def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
-                    epoch, num_classes, grad_clip=1.0, amp=False):
+                    epoch, num_classes, grad_clip=1.0, amp=False,
+                    grad_accum_steps=1):
     model.train()
+    grad_accum_steps = int(grad_accum_steps)
+    if grad_accum_steps < 1:
+        raise ValueError("grad_accum_steps must be >= 1")
+    if grad_accum_steps > 1 and getattr(model, "use_prompt_ml", False):
+        raise ValueError(
+            "gradient accumulation is disabled for batch-dependent DA-VPT metric loss"
+        )
     if hasattr(model, "reset_semantic_stats"):
         model.reset_semantic_stats()
     running, preds, labels = 0.0, [], []
@@ -98,10 +106,23 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
         "ml_patch_weighted": 0.0, "ml_cls_weighted": 0.0,
         "viapt_kl_weighted": 0.0,
     }
+    num_batches = len(loader)
+    if num_batches == 0:
+        raise ValueError("training loader is empty")
+    nominal_batch_size = int(loader.batch_size or 1)
+    dataset_size = len(loader.dataset)
+    optimizer.zero_grad(set_to_none=True)
+    seen_samples = 0
     pbar = tqdm(loader, desc=f"Epoch {epoch + 1} [TRAIN]", leave=False)
     for i, (batch, y) in enumerate(pbar):
         batch, y = batch.to(device), y.to(device)
-        optimizer.zero_grad(set_to_none=True)
+        group_start = (i // grad_accum_steps) * grad_accum_steps
+        group_end = min(group_start + grad_accum_steps, num_batches)
+        group_sample_count = min(group_end * nominal_batch_size, dataset_size) - (
+            group_start * nominal_batch_size
+        )
+        if group_sample_count < 1:
+            raise RuntimeError("gradient accumulation window has no samples")
         with _amp_ctx(amp, device):
             logits = model(batch)
             task_loss = _task_loss(criterion, logits, y)
@@ -140,16 +161,17 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
         )
         task_to_prompt = ml_to_prompt = ml_to_adapter = 0.0
         route_task_to_prompt = bool(getattr(model, "task_grad_to_prompt", True))
+        scaled_loss = loss * (batch.size(0) / group_sample_count)
         if getattr(model, "use_prompt_ml", False) and not route_task_to_prompt:
             # Gradient surgery: focal updates the ordinary model graph, then
             # only raw-prompt focal gradients are erased before ML backward.
-            task_loss.backward(retain_graph=True)
+            (task_loss * (batch.size(0) / group_sample_count)).backward(retain_graph=True)
             if i == 0:
                 task_to_prompt = _parameter_grad_norm(prompt_params)
                 ml_to_adapter = _source_grad_norm(ml_loss, adapter_params)
             for parameter in prompt_params:
                 parameter.grad = None
-            (ml_loss + viapt_kl).backward()
+            ((ml_loss + viapt_kl) * (batch.size(0) / group_sample_count)).backward()
             if i == 0:
                 ml_to_prompt = _parameter_grad_norm(prompt_params)
         else:
@@ -158,15 +180,19 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
                 if getattr(model, "use_prompt_ml", False):
                     ml_to_prompt = _source_grad_norm(ml_loss, prompt_params)
                     ml_to_adapter = _source_grad_norm(ml_loss, adapter_params)
-            loss.backward()
+            scaled_loss.backward()
         if i == 0 and dense_scalar_params:
             dense_scalar_grad = _parameter_grad_norm(dense_scalar_params)
-        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=grad_clip)
-        optimizer.step()
-        if scheduler is not None and not isinstance(
-                scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
-            scheduler.step()
+        optimizer_step = ((i + 1) % grad_accum_steps == 0) or (i + 1 == num_batches)
+        if optimizer_step:
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=grad_clip)
+            optimizer.step()
+            if scheduler is not None and not isinstance(
+                    scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
+                scheduler.step()
+            optimizer.zero_grad(set_to_none=True)
         running += loss.item() * batch.size(0)
+        seen_samples += batch.size(0)
         component_sums["task"] += task_loss.item() * batch.size(0)
         component_sums["ml_patch_raw"] += float(ml_components["patch_raw"].detach()) * batch.size(0)
         component_sums["ml_cls_raw"] += float(ml_components["cls_raw"].detach()) * batch.size(0)
@@ -194,7 +220,7 @@ def train_one_epoch(model, loader, criterion, optimizer, scheduler, device,
         probs = _class_probs(criterion, logits)
         preds.extend(_predictions(criterion, logits, probs).detach().cpu().numpy())
         labels.extend(y.detach().cpu().numpy())
-        pbar.set_postfix({"loss": f"{running / ((i + 1) * loader.batch_size):.4f}"})
+        pbar.set_postfix({"loss": f"{running / seen_samples:.4f}"})
     if hasattr(model, "refresh_prompt_mapping"):
         model.refresh_prompt_mapping()
     epoch_loss = running / len(loader.dataset)
@@ -259,9 +285,13 @@ def train(model, train_loader, val_loader, criterion, optimizer, scheduler,
         start_epoch = int(start_epoch_override)
 
     min_epochs = getattr(cfg, "min_epochs_before_early_stop", 25)
+    grad_accum_steps = int(getattr(cfg, "grad_accum_steps", 1))
+    optimizer_steps_per_epoch = (len(train_loader) + grad_accum_steps - 1) // grad_accum_steps
     logging.info(f"START TRAIN | epochs={cfg.epochs} patience={cfg.patience} "
                  f"min_epochs_before_early_stop={min_epochs} "
-                 f"metric={key} out={cfg.out_dir}")
+                 f"metric={key} train_bs={cfg.train_bs} "
+                 f"grad_accum_steps={grad_accum_steps} "
+                 f"optimizer_steps_per_epoch={optimizer_steps_per_epoch} out={cfg.out_dir}")
 
     for epoch in range(start_epoch, cfg.epochs):
         t0 = time.time()
@@ -273,7 +303,8 @@ def train(model, train_loader, val_loader, criterion, optimizer, scheduler,
             if schedule is not None:
                 logging.info("DenseBus scalar schedule E%d | %s", epoch + 1, schedule)
         tr_loss, tr_m = train_one_epoch(model, train_loader, criterion, optimizer,
-                                        scheduler, device, epoch, nc, cfg.grad_clip, amp)
+                                        scheduler, device, epoch, nc, cfg.grad_clip, amp,
+                                        grad_accum_steps=grad_accum_steps)
         va_loss, va_m = validate(model, val_loader, criterion, device, epoch, nc, amp)
 
         lr = optimizer.param_groups[0]["lr"]

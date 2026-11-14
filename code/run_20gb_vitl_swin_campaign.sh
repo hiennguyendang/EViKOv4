@@ -27,10 +27,20 @@ if ! mkdir "$LOCK" 2>/dev/null; then
   echo "BLOCKED_ADMISSION: campaign lock already exists: $LOCK" >&2
   exit 2
 fi
-trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+cleanup_lock() {
+  local owner=""
+  if [[ -r "$LOCK/pid" ]]; then
+    read -r owner < "$LOCK/pid"
+  fi
+  if [[ "$owner" == "pid=$$" ]]; then
+    rm -f "$LOCK/pid"
+    rmdir "$LOCK" 2>/dev/null || true
+  fi
+}
+trap cleanup_lock EXIT
 echo "pid=$$" > "$LOCK/pid"
 
-"$SCRIPT_DIR/preflight_20gb_vitl_swin_campaign.sh"
+bash "$SCRIPT_DIR/preflight_20gb_vitl_swin_campaign.sh"
 
 BASE=(
   --csv_path "$EVK_CSV"
@@ -103,6 +113,14 @@ require_vitl_preflight() {
   fi
 }
 
+require_swin_preflight() {
+  local manifest="$EVK_OUT_ROOT/swin_preflight/manifest.json"
+  if [[ "$ACTION" == "--execute" ]] && ! grep -Eq '"status"[[:space:]]*:[[:space:]]*"PASS"' "$manifest" 2>/dev/null; then
+    echo "BLOCKED_ADMISSION: run the complete SuPreM encoder checkpoint preflight first: $manifest" >&2
+    exit 2
+  fi
+}
+
 for seed in 42 43 44 45 46; do
   run_one native_3dino "3dino_no_densebus_davpt_b2_r1_seed${seed}" \
     densetransformer_3dino.train \
@@ -154,6 +172,7 @@ for mix in concat weighted_sum; do
     --validation_selected_only
 done
 
+require_swin_preflight
 for mix in concat weighted_sum; do
   run_one swin "swin_stage_densebus_${mix}_r1_seed42" denseswin2.stage_train \
     --pretrained_path "$EVK_SWIN" --seed 42 --dense_mix "$mix" \

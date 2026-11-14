@@ -1,0 +1,15 @@
+\section{Experimental Setup}
+\label{sec:experiments}
+
+\subsection{Training protocol and checkpoint selection}
+All reported runs use a physical training batch of eight volumes and an evaluation batch of four, without gradient accumulation, and BF16 automatic mixed precision. Models are trained for at most 30 epochs, with patience 10 and early stopping enabled from epoch 25. Optimization uses Adam with initial learning rate $10^{-4}$ and zero weight decay. OneCycleLR uses maximum learning rate $3\times10^{-4}$, $\texttt{pct\_start}=0.2$, initial and final division factors of 10 and 1,000, and a cosine schedule. Gradients are clipped at norm 1. Classification uses focal loss with $\gamma=1.2$. Seeds 42--46 are used for the multi-seed comparisons.
+
+Checkpoint selection is based on validation accuracy; test metrics are computed only for the selected checkpoint. Metrics for a model are taken from that same checkpoint rather than mixed across checkpoints. Compute groups used different DataLoader worker counts: the 20-GB runs used 4 training and 2 evaluation workers, while 80-GB full-fine-tuning and PEFT groups used 8/4 and 6/3, respectively. Since workers participate in random augmentation, these groups do not have identical augmentation streams and should not be interpreted as a perfectly controlled hardware-independent comparison. The GPU type, software versions, and exact MoCo pretraining recipe should be completed from the run manifests: \textbf{[compute and pretraining provenance to verify]}.
+
+\subsection{Comparison groups}
+Single-model experiments compare the proposed 3DINO adaptation with a no-adapter prompt control, a two-adapter model without DenseBus, weighted-sum DenseBus controls with and without metric-guided prompting, and vanilla dynamic prompts. Full fine-tuning baselines include 3DINO, ViT-L/16, and MoCo v2-style DenseNet121 and ResNet18. PEFT baselines include VPT-Deep, LoRA, AdaptFormer, DVPT, EVP, SSF, and ConvPass. The 2D-to-3D ViT-L/16 pilot consists of six configurations with seed 42 only; it is reported separately from the five-seed 3DINO experiments.
+
+\subsection{Evaluation metrics}
+We report accuracy, quadratic weighted kappa (QWK), macro one-vs-rest ROC-AUC, and macro F1. QWK accounts for the ordered distance between grades~\citep{cohen1960agreement}; ROC-AUC is computed from class probabilities~\citep{hanley1982meaning}. Trainable parameter counts are included where available. Multi-seed results are mean $\pm$ sample standard deviation across seeds, not patient-level confidence intervals. Per-class precision, recall, F1, support, and AUC, together with a checkpoint-matched confusion matrix and training curves, remain to be inserted after auditing the corresponding artifacts: \textbf{[class-wise metrics, confusion matrix, and learning curves pending audit]}.
+
+\paperplaceholder[3.5cm]{Training and validation loss, validation accuracy, and validation QWK for the primary EViKO configuration, plotted over epochs and summarized across seeds 42--46.}{Learning curves of the primary weighted-sum EViKO configuration.}

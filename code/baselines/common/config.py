@@ -47,6 +47,7 @@ class Config:
     epochs: int = 30
     stop_after_epoch: int = 0      # 0=full; >0 stops early while keeping epochs=30 scheduler
     train_bs: int = 8
+    grad_accum_steps: int = 1       # physical microbatches per optimizer update
     eval_bs: int = 4
     num_workers: int = 4
     lr: float = 1e-4
@@ -74,6 +75,8 @@ class Config:
     def __post_init__(self):
         if self.mode not in MODE_NUM_CLASSES:
             raise ValueError(f"mode '{self.mode}' không hợp lệ {list(MODE_NUM_CLASSES)}")
+        if self.grad_accum_steps < 1:
+            raise ValueError("grad_accum_steps must be >= 1")
         self.num_classes = MODE_NUM_CLASSES[self.mode]
 
 
@@ -104,6 +107,10 @@ def add_common_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument("--stop_after_epoch", type=int, default=d.stop_after_epoch,
                         help="stop after E while retaining the --epochs scheduler horizon")
     parser.add_argument("--train_bs", type=int, default=d.train_bs)
+    parser.add_argument(
+        "--grad_accum_steps", type=int, default=d.grad_accum_steps,
+        help="physical microbatches per optimizer step; default 1 preserves prior behavior",
+    )
     parser.add_argument("--eval_bs", type=int, default=d.eval_bs)
     parser.add_argument("--num_workers", type=int, default=d.num_workers)
     parser.add_argument("--lr", type=float, default=d.lr)
@@ -149,7 +156,9 @@ def config_from_args(args, **model_kwargs) -> Config:
         transfer_mode=getattr(args, "transfer_mode", "full"),
         unfreeze_last_n=getattr(args, "unfreeze_last_n", 1),
         epochs=args.epochs, stop_after_epoch=args.stop_after_epoch,
-        train_bs=args.train_bs, eval_bs=args.eval_bs,
+        train_bs=args.train_bs,
+        grad_accum_steps=getattr(args, "grad_accum_steps", 1),
+        eval_bs=args.eval_bs,
         num_workers=args.num_workers, lr=args.lr, max_lr=args.max_lr,
         pct_start=args.pct_start, patience=args.patience, grad_clip=args.grad_clip,
         min_epochs_before_early_stop=getattr(

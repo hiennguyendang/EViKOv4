@@ -2,15 +2,15 @@
 \label{chap:introduction}
 
 \section{Lý do chọn đề tài}
-Thoái hóa khớp gối không phải một thay đổi đơn lẻ mà là quá trình ảnh hưởng đến nhiều cấu trúc trong khớp, có thể kéo theo đau, hạn chế vận động và suy giảm chất lượng sống. Trong thực hành, mức độ thoái hóa thường được mô tả qua thang Kellgren--Lawrence (KL) trên X-quang~\cite{kellgren1957radiological,altman1986criteria}, còn MRI cho phép quan sát thể tích và nhiều mô mềm trong khớp~\cite{roemer2022imaging,peterfy2008oaiMRI}. Nói gọn: hai phương thức hình ảnh nhìn cùng một khớp nhưng không kể cùng một câu chuyện. Vì thế, khi dự đoán nhãn KL từ MRI, mô hình học mối liên hệ giữa hai loại bằng chứng chứ không đo trực tiếp mọi tổn thương MRI.
+Thoái hóa khớp gối đặt ra một câu hỏi tưởng như đơn giản: bệnh đang ở mức độ nào? Nhưng câu trả lời phụ thuộc vào thứ mà mô hình được nhìn thấy. Thang Kellgren--Lawrence (KL) mô tả dấu hiệu trên X-quang~\cite{kellgren1957radiological}; các tiêu chí chẩn đoán cũng được xây dựng quanh bằng chứng X-quang và lâm sàng~\cite{altman1986criteria}. MRI lại cho thấy thể tích và nhiều mô mềm trong khớp, như sụn, sụn chêm và tủy xương~\cite{roemer2022imaging,peterfy2008oaiMRI}. Vì vậy, dự đoán KL từ MRI không đơn thuần là nhận dạng một trong năm nhãn: mô hình phải học mối liên hệ giữa hai nguồn bằng chứng khác nhau, mà không thể xem chúng như hai cách đo thay thế cho nhau.
 
-Đã có những hướng dùng CNN 3D để phân loại thoái hóa khớp gối~\cite{guida2021knee3dcnn}, hoặc phát hiện và phân giai đoạn biến đổi hình thái ở sụn chêm và sụn bánh chè~\cite{pedoia2018cnn}. Những nghiên cứu khác dự đoán tiến triển trên X-quang~\cite{schiratti2021progression}, khả năng thay khớp gối~\cite{tolpadi2020tkr} hay phát hiện sớm bệnh~\cite{alexopoulos2023early}. Cũng có hướng khai thác nhiều góc nhìn MRI~\cite{berrimi2024multiview}, kết hợp MRI với X-quang và thông tin lâm sàng~\cite{guida2023multimodal}, hoặc dùng Transformer đa phương thức~\cite{panfilov2025multimodal}. Các kết quả này cho thấy MRI hữu ích cho nhiều mục tiêu lâm sàng; đồng thời, “cùng dùng MRI gối” chưa đủ để biến hai thí nghiệm thành phép so sánh trực tiếp: nhãn, cohort, split và mục tiêu dự đoán vẫn có thể khác.
+MRI còn là dữ liệu ba chiều thực sự. Mỗi lát cắt có vị trí và quan hệ với những lát bên cạnh; xử lý từng lát như ảnh độc lập có thể làm mất ngữ cảnh theo chiều sâu, trong khi đưa cả thể tích vào mạng lớn lại làm tăng chi phí tính toán. CNN 3D đã được khảo sát cho phân loại thoái hóa khớp gối~\cite{guida2021knee3dcnn} và phân tích tổn thương sụn, sụn chêm~\cite{pedoia2018cnn}. Những hướng khác dự đoán tiến triển~\cite{schiratti2021progression}, thay khớp~\cite{tolpadi2020tkr}, hoặc kết hợp nhiều góc nhìn MRI~\cite{berrimi2024multiview}. Chúng cho thấy tiềm năng của dữ liệu thể tích, nhưng khác nhau về cohort, nhãn và mục tiêu; do đó, không thể chỉ nhìn tên bài toán để xếp hạng trực tiếp các hệ thống.
 
-Một thể tích MRI còn tạo ra bài toán tính toán riêng. Nó gồm nhiều lát có liên hệ theo chiều sâu; tách lát thành các ảnh độc lập có thể làm đứt mối liên hệ đó, còn xử lý toàn bộ thể tích bằng mạng lớn lại đòi hỏi bộ nhớ đáng kể. Vision Transformer biểu diễn ảnh thành chuỗi patch và dùng attention để trao đổi thông tin toàn cục~\cite{dosovitskiy2021vit}, nhưng các backbone phổ biến thường được tiền huấn luyện trên ảnh 2D. I3D là một tiền lệ cho việc mở rộng bộ lọc 2D sang chiều thứ ba~\cite{carreira2017quo}; trong ảnh y khoa, UNETR~\cite{hatamizadeh2022unetr}, các hướng masked image modeling 3D~\cite{chen2023mim3d,tang2022swin3dssl} và 3DINO~\cite{xu2025generalizable3d} lần lượt cho thấy các cách xử lý hoặc học biểu diễn trực tiếp trên thể tích. Tuy vậy, backbone lớn khiến cập nhật toàn bộ tham số trên tập MRI có nhãn hữu hạn trở thành lựa chọn tốn kém.
+Vision Transformer mở ra một cách nhìn khác: patch token có thể trao đổi thông tin trên toàn thể tích, nhưng các backbone lớn thường được tiền huấn luyện trên ảnh 2D. Chuyển chúng sang MRI 3D đòi hỏi điều chỉnh cả patch embedding lẫn positional embedding; còn cập nhật toàn bộ backbone trên dữ liệu y khoa có nhãn hữu hạn vừa tốn tài nguyên, vừa làm cho ảnh hưởng của tiền huấn luyện và thích nghi khó tách rời. Ở chiều ngược lại, 3DINO học trực tiếp từ dữ liệu y khoa thể tích~\cite{xu2025generalizable3d}, nhưng việc khai thác backbone lớn bằng cách đóng băng phần chính và chỉ học các module thích nghi vẫn cần được thiết kế cẩn thận.
 
-Đồ án tiếp cận hai nút thắt này theo hướng thích nghi tham số hiệu quả (parameter-efficient fine-tuning, PEFT): giữ backbone tiền huấn luyện cố định, rồi học các thành phần nhỏ hơn gắn vào quá trình xử lý. AdaptFormer và ConvPass là hai hướng adapter cho Vision Transformer~\cite{chen2022adaptformer,jie2024convpass}; LoRA cập nhật trọng số qua các ma trận hạng thấp~\cite{hu2022lora}; còn Visual Prompt Tuning đưa các token học được vào chuỗi Transformer~\cite{jia2022vpt}. DA-VPT bổ sung metric guidance cho prompt~\cite{ren2025davpt}, trong khi DVPT tạo prompt động theo ảnh~\cite{he2025dvpt}. EViKO kết hợp adapter CNN 3D trước/sau attention, DenseBus truyền ngữ cảnh adapter và prompt thị giác có metric guidance. Những thành phần riêng lẻ đã có tiền lệ, nhưng cách phối hợp chúng trên MRI 3D vẫn cần được kiểm tra bằng đối chứng có kiểm soát.
+Đây là khoảng trống mà đồ án tập trung khảo sát. Các adapter CNN có thể bổ sung thiên kiến cục bộ cho đặc trưng 3D, prompt có thể điều chỉnh biểu diễn Transformer với ít tham số, còn DenseBus có thể truyền trạng thái adapter giữa các tầng. Tuy nhiên, việc ghép các thành phần này không tự động tạo thành một phương pháp hiệu quả: cần xác định cách adapter tác động trước và sau attention, cách tổng hợp lịch sử, và cách metric guidance tương tác với prompt. Song song đó, một phép chuyển ViT-L/16 từ 2D sang 3D cho phép đặt biểu diễn ảnh tự nhiên cạnh backbone y khoa 3D; ensemble trên nhiều nhóm learner kiểm tra một câu hỏi khác: liệu các mô hình có thực sự mắc những lỗi bổ sung cho nhau hay không?
 
-Đồ án còn giữ một câu hỏi mở rộng: nếu các mô hình nhìn dữ liệu theo những cách khác nhau, liệu lỗi của chúng có bổ sung cho nhau không? Ensemble learning xem xét khả năng cải thiện dự đoán bằng cách kết hợp nhiều learner~\cite{dietterich2000ensemble}; stacked generalization dùng meta-learner để học cách trộn đầu ra của chúng~\cite{wolpert1992stacked}. Thí nghiệm vì vậy kết hợp dự đoán từ CNN tiền huấn luyện, Transformer full fine-tuning, các phương pháp PEFT và EViKO bằng voting hoặc meta-learner. Ý tưởng này vẫn có thể thất bại nếu mọi mô hình cùng nhầm một mẫu; đây là giả thuyết cần kiểm tra, không phải kết luận có sẵn.
+Từ các vấn đề trên, đồ án xây dựng và đánh giá EViKO như một khung thích nghi tham số hiệu quả cho MRI gối, đồng thời kiểm tra hai hướng mở rộng về backbone 2D-to-3D và kết hợp dự đoán. Trọng tâm không phải giả định trước rằng một kiến trúc sẽ thắng, mà là đo riêng hiệu năng, số tham số, độ biến thiên giữa seed và khả năng bổ trợ trong giới hạn của dữ liệu hiện có.
 
 \section{Phát biểu bài toán}
 Mỗi mẫu đầu vào là một thể tích MRI gối DESS, biểu diễn bởi tensor $x$ có kích thước $D\times H\times W$. Mục tiêu là dự đoán nhãn KL $y\in\{0,\ldots,4\}$ cho thể tích đó. Với hàm phân loại $f_\theta$, dự đoán là lớp có xác suất lớn nhất:
@@ -20,26 +20,31 @@ Mỗi mẫu đầu vào là một thể tích MRI gối DESS, biểu diễn bở
 \end{equation}
 Đây là phân loại một nhãn cho mỗi thể tích, không phải phân đoạn cấu trúc hay định vị tổn thương. KL vốn là thang phân độ trên X-quang; trong đồ án, nhãn này được dùng làm đích giám sát cho MRI theo bộ dữ liệu đã cung cấp. Cách đặt bài toán đó cần được giữ rõ trong diễn giải: mô hình dự đoán nhãn KL từ MRI, không thay thế bác sĩ và cũng không khẳng định rằng MRI cùng X-quang đo cùng một đặc tính.
 
-\section{Câu hỏi nghiên cứu}
-Các thí nghiệm được tổ chức quanh ba câu hỏi:
-\begin{enumerate}
-  \item Có thể thích nghi một backbone ViT 3D tiền huấn luyện cho MRI gối bằng PEFT, đồng thời phối hợp adapter tích chập trước/sau attention, truyền thông tin adapter giữa các tầng và prompt có metric guidance như thế nào?
-  \item Có thể chuyển trọng số của ViT-L/16 tiền huấn luyện 2D sang đầu vào MRI 3D bằng cách điều chỉnh patch embedding và positional embedding, rồi đánh giá nó cạnh backbone 3DINO hay không?
-  \item Các mô hình Full Fine-Tuning, PEFT và EViKO có tạo ra những lỗi đủ khác nhau để việc kết hợp xác suất cải thiện kết quả hay không?
-\end{enumerate}
-
-\section{Mục tiêu}
-Từ các câu hỏi trên, đồ án đặt ra ba mục tiêu tương ứng với ba hướng đóng góp:
+\section{Mục tiêu nghiên cứu}
+Từ bài toán và khoảng trống nêu trên, đồ án đặt ra ba mục tiêu:
 \begin{itemize}
   \item xây dựng PEFT theo ngữ cảnh với hai adapter CNN 3D, DenseBus tổng có trọng số học được và prompt thị giác nhận biết phân phối có metric guidance;
   \item chuyển ViT-L/16 ImageNet-21k từ ảnh 2D sang MRI 3D bằng cách chuyển đổi patch embedding và positional embedding;
-  \item đánh giá tính bổ trợ giữa chín learner thuộc Full Fine-Tuning, PEFT và EViKO bằng voting và meta-learner, với lựa chọn cấu hình dựa trên validation.
+  \item đánh giá tính bổ trợ giữa chín learner thuộc Full Fine-Tuning, PEFT và EViKO bằng voting và meta-learner, với cấu hình ensemble được sàng lọc trên validation.
 \end{itemize}
+
+\section{Câu hỏi nghiên cứu}
+Các thí nghiệm được tổ chức quanh ba câu hỏi:
+\begin{enumerate}
+  \item Có thể thích nghi backbone ViT 3D tiền huấn luyện cho MRI gối bằng PEFT như thế nào khi phối hợp adapter tích chập trước/sau attention, truyền thông tin adapter giữa các tầng và prompt có metric guidance?
+  \item Có thể chuyển trọng số ViT-L/16 tiền huấn luyện 2D sang đầu vào MRI 3D bằng cách điều chỉnh patch embedding và positional embedding, rồi đánh giá bên cạnh backbone 3DINO hay không?
+  \item Các mô hình Full Fine-Tuning, PEFT và EViKO có tạo ra các kiểu lỗi đủ khác nhau để kết hợp dự đoán cải thiện kết quả hay không?
+\end{enumerate}
 
 \section{Phạm vi và giới hạn}
 Nghiên cứu sử dụng một bộ dữ liệu MRI gối DESS được chia thành train, validation và test, với năm nhãn KL. Các mô hình chính gồm backbone 3DINO tiền huấn luyện trên ảnh y khoa 3D, ViT-L/16 ImageNet-21k được chuyển từ 2D sang 3D, CNN tiền huấn luyện theo hướng MoCo v2 và một số baseline PEFT. Trọng tâm là phân loại thể tích; đồ án không xây dựng hệ thống phân đoạn, dự đoán diễn tiến bệnh hay đánh giá triển khai lâm sàng.
 
 Kết luận bị giới hạn bởi một cohort và một thiết lập thu thập. Các cấu hình ViT-L/16 chuyển từ 2D sang 3D hiện mới có một seed mỗi cấu hình. Ensemble khảo sát chín learner và 502 tổ hợp nhiều mô hình bằng tám phương pháp; validation chọn tối đa 80 cấu hình trong mỗi nhóm so sánh, sau đó các nhóm giao nhau được khử trùng lặp. Những cấu hình hiển thị trong bảng được xếp hạng hậu nghiệm trên test, nên cần được đọc như mô tả của shortlist đã khóa, không như một phép xác nhận độc lập. Không có external validation để kết luận mô hình sẽ giữ nguyên hiệu năng ở bệnh viện, máy MRI hoặc quần thể khác. Những thông tin chưa có trong hồ sơ, như mã phê duyệt đạo đức và đặc điểm nhân khẩu học, được để mở thay vì suy đoán.
+
+\section{Ý nghĩa nghiên cứu}
+Về phương pháp, đồ án đặt adapter tích chập 3D, DenseBus tổng có trọng số học được và prompt metric-guided vào cùng một pipeline PEFT trên backbone 3DINO đóng băng, rồi đối chiếu với các baseline và cấu hình thành phần. Nhánh ViT-L/16 bổ sung một khảo sát về cách chuyển biểu diễn ảnh 2D sang đầu vào thể tích 3D; thí nghiệm ensemble xem xét liệu những cách học khác nhau có bù trừ sai số cho nhau không. Các kết quả vì thế cung cấp một bức tranh nhiều chiều hơn một con số Accuracy đơn lẻ.
+
+Về ứng dụng, quy trình cho thấy cách tổ chức một đánh giá MRI 3D có kiểm soát tài nguyên, nhiều seed và đầu ra gồm xác suất, metric theo lớp cùng confusion matrix. Đây là cơ sở để nghiên cứu tiếp, không phải một công cụ chẩn đoán đã được kiểm chứng lâm sàng: dữ liệu đến từ một cohort, nhãn là KL liên kết với MRI, và chưa có external validation.
 
 \clearpage
 \section{Đóng góp}

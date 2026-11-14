@@ -86,6 +86,12 @@ def main():
                    help="on uses the required concat [CLS; P0; ...] Linear((M+1)D,5) head")
     p.add_argument("--dvpt_num_prompts", type=int, default=50)
     p.add_argument("--dvpt_latent_dim", type=int, default=20)
+    p.add_argument(
+        "--peft_mode", choices=["none", "adaptformer", "convpass"], default="none",
+        help="standard PEFT branch ported to the ImageNet-inflated ViT-L path",
+    )
+    p.add_argument("--adaptformer_down_dim", type=int, default=64)
+    p.add_argument("--convpass_dim", type=int, default=16)
     p.add_argument("--no_freeze_vit", action="store_true",
                    help="tắt freeze backbone ViT (mặc định freeze = PEFT)")
     p.add_argument(
@@ -100,6 +106,20 @@ def main():
     p.add_argument("--validation_selected_only", action="store_true")
     p.add_argument("--head_type", default="softmax", choices=["softmax", "coral", "corn"])
     args = p.parse_args()
+
+    if args.peft_mode != "none":
+        if (args.adapter_mode != "identity"
+                or args.pre_adapter_mode != "identity"
+                or args.post_adapter_mode != "identity"
+                or args.window != 0):
+            p.error(
+                "--peft_mode requires --adapter_mode identity, identity pre/post "
+                "adapters, and --window 0; this campaign isolates backbone PEFT"
+            )
+        if args.prompt_mode not in {"none", "davpt"}:
+            p.error("AdaptFormer/ConvPass hybrids in this path only support DA-VPT prompts")
+        if args.visual_prompt_strategy != "none" or args.full_finetune:
+            p.error("--peft_mode cannot be combined with visual prompts or full fine-tuning")
 
     if args.full_finetune:
         expected = (1024, 24, 16, 4096, 64)
@@ -160,6 +180,9 @@ def main():
         last_prompt_to_head=args.last_prompt_to_head == "on",
         dvpt_num_prompts=args.dvpt_num_prompts,
         dvpt_latent_dim=args.dvpt_latent_dim,
+        peft_mode=args.peft_mode,
+        adaptformer_down_dim=args.adaptformer_down_dim,
+        convpass_dim=args.convpass_dim,
         validation_selected_only=args.validation_selected_only,
         freeze_vit=False if args.full_finetune else not args.no_freeze_vit,
         full_finetune=args.full_finetune,

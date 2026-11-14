@@ -396,6 +396,67 @@ class DVPTShareMLP(nn.Module):
         return self.up(torch.cat([prompt_out, cls, patches], dim=1)) * self.prompt_gate
 
 
+class AdaptFormerAdapter(nn.Module):
+    """AdaptFormer residual branch ported from the native 3DINO PEFT path."""
+
+    def __init__(self, dim, down_dim=64):
+        super().__init__()
+        self.norm = nn.LayerNorm(dim)
+        self.down = nn.Linear(dim, down_dim)
+        self.act = nn.ReLU()
+        self.up = nn.Linear(down_dim, dim)
+        self.dropout = 0.0
+        self.scale = 1.0
+        nn.init.kaiming_uniform_(self.down.weight, a=math.sqrt(5))
+        nn.init.zeros_(self.down.bias)
+        nn.init.zeros_(self.up.weight)
+        nn.init.zeros_(self.up.bias)
+
+    def forward(self, x):
+        hidden = self.act(self.down(self.norm(x)))
+        hidden = F.dropout(hidden, p=self.dropout, training=self.training)
+        return self.up(hidden) * self.scale
+
+
+class ConvPassAdapter(nn.Module):
+    """3D ConvPass branch ported from the native 3DINO PEFT implementation."""
+
+    def __init__(self, dim, conv_dim, grid_size):
+        super().__init__()
+        self.grid_size = tuple(int(value) for value in grid_size)
+        self.conv_dim = int(conv_dim)
+        self.adapter_down = nn.Linear(dim, self.conv_dim)
+        self.adapter_conv = nn.Conv3d(self.conv_dim, self.conv_dim, kernel_size=3, padding=1)
+        self.adapter_up = nn.Linear(self.conv_dim, dim)
+        nn.init.xavier_uniform_(self.adapter_down.weight)
+        nn.init.zeros_(self.adapter_down.bias)
+        nn.init.xavier_uniform_(self.adapter_conv.weight)
+        nn.init.zeros_(self.adapter_conv.bias)
+        nn.init.zeros_(self.adapter_up.weight)
+        nn.init.zeros_(self.adapter_up.bias)
+        self.act = QuickGELU()
+        self.dropout = nn.Dropout(0.1)
+
+    def forward(self, x):
+        batch, tokens, _ = x.shape
+        expected = math.prod(self.grid_size)
+        if tokens != expected + 1:
+            raise ValueError(
+                f"ConvPass expected {expected + 1} CLS+patch tokens for grid "
+                f"{self.grid_size}, got {tokens}"
+            )
+        down = self.act(self.adapter_down(x))
+        gd, gh, gw = self.grid_size
+        patch = down[:, 1:].reshape(batch, gd, gh, gw, self.conv_dim)
+        patch = self.adapter_conv(patch.permute(0, 4, 1, 2, 3))
+        patch = patch.permute(0, 2, 3, 4, 1).reshape(batch, expected, self.conv_dim)
+        cls = down[:, :1].reshape(batch, 1, 1, 1, self.conv_dim)
+        cls = self.adapter_conv(cls.permute(0, 4, 1, 2, 3))
+        cls = cls.permute(0, 2, 3, 4, 1).reshape(batch, 1, self.conv_dim)
+        joined = torch.cat([cls, patch], dim=1)
+        return self.adapter_up(self.dropout(self.act(joined)))
+
+
 def semantic_proxy_anchor_loss(proxies, samples, labels, prompt_class_mask,
                                margin=0.1, alpha=32.0):
     """Proxy-Anchor where one prompt may represent a cluster of several classes."""
@@ -894,6 +955,9 @@ class UnifiedDenseTransformer(nn.Module):
         last_prompt_to_head: bool = False,
         dvpt_num_prompts: int = 50,
         dvpt_latent_dim: int = 20,
+        peft_mode: str = 'none',
+        adaptformer_down_dim: int = 64,
+        convpass_dim: int = 16,
     ):
         super().__init__()
 
@@ -966,6 +1030,16 @@ class UnifiedDenseTransformer(nn.Module):
 
         pre_mode = pre_adapter_mode if pre_adapter_mode is not None else adapter_mode
         post_mode = post_adapter_mode if post_adapter_mode is not None else adapter_mode
+        if peft_mode not in {'none', 'adaptformer', 'convpass'}:
+            raise ValueError(f"peft_mode must be none|adaptformer|convpass, got {peft_mode}")
+        if peft_mode != 'none' and (
+            pre_mode != 'identity' or post_mode != 'identity' or window != 0
+        ):
+            raise ValueError(
+                "the standalone AdaptFormer/ConvPass ports require identity EViKO "
+                "adapters and window=0"
+            )
+        self.peft_mode = peft_mode
 
         self.layers = nn.ModuleList([])
 
@@ -1012,6 +1086,25 @@ class UnifiedDenseTransformer(nn.Module):
             ff = FeedForward(dim, mlp_dim, dropout=dropout)
 
             self.layers.append(nn.ModuleList([pre_adapter, attn, post_adapter, ff]))
+
+        self.adaptformer_adapters = nn.ModuleList()
+        self.convpass_pre_adapters = nn.ModuleList()
+        self.convpass_post_adapters = nn.ModuleList()
+        if peft_mode == 'adaptformer':
+            if adaptformer_down_dim < 1:
+                raise ValueError("adaptformer_down_dim must be positive")
+            self.adaptformer_adapters = nn.ModuleList(
+                [AdaptFormerAdapter(dim, adaptformer_down_dim) for _ in range(depth)]
+            )
+        elif peft_mode == 'convpass':
+            if convpass_dim < 1:
+                raise ValueError("convpass_dim must be positive")
+            self.convpass_pre_adapters = nn.ModuleList(
+                [ConvPassAdapter(dim, convpass_dim, patch_size) for _ in range(depth)]
+            )
+            self.convpass_post_adapters = nn.ModuleList(
+                [ConvPassAdapter(dim, convpass_dim, patch_size) for _ in range(depth)]
+            )
 
         self.norm = nn.LayerNorm(dim)
         if prompt_mode == 'davpt':
@@ -1090,6 +1183,9 @@ class UnifiedDenseTransformer(nn.Module):
             'use_prompt_ml': self.use_prompt_ml,
             'ml_guidance_layers': self.ml_layers,
             'ml_pool': self.ml_pool,
+            'peft_mode': self.peft_mode,
+            'adaptformer_down_dim': int(adaptformer_down_dim),
+            'convpass_dim': int(convpass_dim),
         }
         self.adapters_disabled = pre_mode == 'identity' and post_mode == 'identity'
         if (pre_mode == 'identity') != (post_mode == 'identity'):
@@ -1279,11 +1375,15 @@ class UnifiedDenseTransformer(nn.Module):
             )
 
         for layer_idx, (pre_ad, attn, post_ad, ff) in enumerate(self.layers):
+            x_norm = (
+                attn.norm(x)
+                if (not self.adapters_disabled or self.peft_mode == 'convpass')
+                else None
+            )
             if self.adapters_disabled:
                 a_pre, up_pre = None, 0.0
             else:
                 # Pre-adapter branch
-                x_norm = attn.norm(x)
                 if self.dense_mix == 'weighted_sum' and self.pre_dense_self_logit is not None:
                     dense_pre, dense_pre_self = self._weighted_history_with_self(
                         prev_pre, layer_idx, self.pre_dense_W, self.pre_dense_self_logit
@@ -1302,6 +1402,9 @@ class UnifiedDenseTransformer(nn.Module):
 
                 if self.use_dense_connections and a_pre is not None:
                     prev_pre.append(a_pre)
+
+            if self.peft_mode == 'convpass':
+                up_pre = up_pre + self.convpass_pre_adapters[layer_idx](x_norm)
 
             # Attention. DVPT keeps its 50 prompt tokens in the sequence and
             # updates them after each block; DA-VPT keeps the existing raw
@@ -1335,6 +1438,11 @@ class UnifiedDenseTransformer(nn.Module):
                     self._ml_cache.append((attn, proxy, attn_out))
             x = x + attn_out + up_pre
 
+            adaptformer_out = (
+                self.adaptformer_adapters[layer_idx](x)
+                if self.peft_mode == 'adaptformer' else 0.0
+            )
+
             if dvpt_prompts is not None:
                 dvpt_update = self.dvpt_prompt_updates[layer_idx](
                     torch.cat([dvpt_prompts, x], dim=1)
@@ -1346,11 +1454,15 @@ class UnifiedDenseTransformer(nn.Module):
                 )
                 x = x + dvpt_update[:, self.dvpt_num_prompts:]
 
+            x_norm2 = (
+                ff.norm(x)
+                if (not self.adapters_disabled or self.peft_mode == 'convpass')
+                else None
+            )
             if self.adapters_disabled:
                 up_post = 0.0
             else:
                 # Post-adapter branch
-                x_norm2 = ff.norm(x)
                 if self.dense_mix == 'weighted_sum' and self.post_dense_self_logit is not None:
                     dense_post, dense_post_self = self._weighted_history_with_self(
                         prev_post, layer_idx, self.post_dense_W, self.post_dense_self_logit
@@ -1370,9 +1482,12 @@ class UnifiedDenseTransformer(nn.Module):
                 if self.use_dense_connections and a_post is not None:
                     prev_post.append(a_post)
 
+            if self.peft_mode == 'convpass':
+                up_post = up_post + self.convpass_post_adapters[layer_idx](x_norm2)
+
             # FFN
             ff_out = ff(x)
-            x = x + ff_out + up_post
+            x = x + ff_out + up_post + adaptformer_out
 
             if dvpt_prompts is not None:
                 dvpt_prompts = dvpt_prompts + ff(dvpt_prompts)
@@ -1475,6 +1590,9 @@ class UnifiedVisionTransformer(nn.Module):
         last_prompt_to_head=False,
         dvpt_num_prompts=50,
         dvpt_latent_dim=20,
+        peft_mode='none',
+        adaptformer_down_dim=64,
+        convpass_dim=16,
         head_type='softmax',
     ):
         super().__init__()
@@ -1613,6 +1731,9 @@ class UnifiedVisionTransformer(nn.Module):
             last_prompt_to_head=last_prompt_to_head,
             dvpt_num_prompts=dvpt_num_prompts,
             dvpt_latent_dim=dvpt_latent_dim,
+            peft_mode=peft_mode,
+            adaptformer_down_dim=adaptformer_down_dim,
+            convpass_dim=convpass_dim,
         )
 
         self.pool = pool
@@ -1687,6 +1808,12 @@ class UnifiedVisionTransformer(nn.Module):
         for layer in self.transformer.layers:
             for adapter in (layer[0], layer[2]):
                 parameters.extend(p for p in adapter.parameters() if p.requires_grad)
+        for module in (
+            self.transformer.adaptformer_adapters,
+            self.transformer.convpass_pre_adapters,
+            self.transformer.convpass_post_adapters,
+        ):
+            parameters.extend(p for p in module.parameters() if p.requires_grad)
         for parameter in (
             self.transformer.pre_dense_W,
             self.transformer.post_dense_W,
@@ -1717,6 +1844,7 @@ class UnifiedVisionTransformer(nn.Module):
             'depth_prompts', 'prompt_proj', 'depth_gate',
             'raw_prompts', 'prompt_gen', 'prompt_pool',
             'dvpt',
+            'adaptformer', 'convpass',
             'depth_embed', 'depth_conv', 'channel_adapter',
         ]
 
@@ -1769,6 +1897,9 @@ class UnifiedVisionTransformer(nn.Module):
                     self.transformer.prompt_pool.train()
                 if self.transformer.prompt_gen is not None:
                     self.transformer.prompt_gen.train()
+                self.transformer.adaptformer_adapters.train()
+                self.transformer.convpass_pre_adapters.train()
+                self.transformer.convpass_post_adapters.train()
 
                 for layer in self.transformer.layers:
                     if self._prompt_only_stage2:
@@ -1781,8 +1912,67 @@ class UnifiedVisionTransformer(nn.Module):
             super().train(False)
         return self
 
+    @staticmethod
+    def _convert_huggingface_vit_state(state, depth):
+        """Convert a bare Hugging Face ViT-L state dict to timm-style keys.
+
+        The conversion only renames tensors and concatenates the separate Q/K/V
+        projections in their original order. It does not alter checkpoint values.
+        """
+        converted = {}
+        used = set()
+
+        def take(key):
+            if key not in state:
+                raise RuntimeError(f"missing Hugging Face ViT checkpoint key: {key}")
+            used.add(key)
+            return state[key]
+
+        converted['cls_token'] = take('embeddings.cls_token')
+        converted['pos_embed'] = take('embeddings.position_embeddings')
+        converted['patch_embed.proj.weight'] = take('embeddings.patch_embeddings.projection.weight')
+        converted['patch_embed.proj.bias'] = take('embeddings.patch_embeddings.projection.bias')
+        converted['norm.weight'] = take('layernorm.weight')
+        converted['norm.bias'] = take('layernorm.bias')
+
+        for index in range(depth):
+            source = f'encoder.layer.{index}.'
+            target = f'blocks.{index}.'
+            for source_suffix, target_suffix in (
+                ('layernorm_before.weight', 'norm1.weight'),
+                ('layernorm_before.bias', 'norm1.bias'),
+                ('attention.output.dense.weight', 'attn.proj.weight'),
+                ('attention.output.dense.bias', 'attn.proj.bias'),
+                ('layernorm_after.weight', 'norm2.weight'),
+                ('layernorm_after.bias', 'norm2.bias'),
+                ('intermediate.dense.weight', 'mlp.fc1.weight'),
+                ('intermediate.dense.bias', 'mlp.fc1.bias'),
+                ('output.dense.weight', 'mlp.fc2.weight'),
+                ('output.dense.bias', 'mlp.fc2.bias'),
+            ):
+                converted[target + target_suffix] = take(source + source_suffix)
+            for parameter in ('weight', 'bias'):
+                projections = [
+                    take(source + f'attention.attention.{projection}.{parameter}')
+                    for projection in ('query', 'key', 'value')
+                ]
+                converted[target + f'attn.qkv.{parameter}'] = torch.cat(projections, dim=0)
+
+        pooler_keys = {'pooler.dense.weight', 'pooler.dense.bias'}
+        omitted = {
+            key: 'Hugging Face ViT pooler is unused by the CLS-token classifier'
+            for key in sorted(set(state) & pooler_keys)
+        }
+        unexpected = sorted(set(state) - used - pooler_keys)
+        if unexpected:
+            raise RuntimeError(
+                "unexpected keys in bare Hugging Face ViT checkpoint: "
+                f"{unexpected[:20]}"
+            )
+        return converted, omitted
+
     def load_pretrain(self, pretrain_path):
-        """Load and audit a bare timm ViT state dict before 2D→3D inflation.
+        """Load and audit a bare timm or Hugging Face ViT state dict.
 
         The DenseTransformer attention projection deliberately has no QKV bias,
         whereas timm ViT checkpoints do.  Those source-only biases are the one
@@ -1790,16 +1980,32 @@ class UnifiedVisionTransformer(nn.Module):
         must map to a shape-compatible target tensor.  Failing here is safer
         than silently training a randomly initialized ViT.
         """
-        jax_dict = torch.load(pretrain_path, map_location='cpu', weights_only=True)
-        if not isinstance(jax_dict, Mapping):
+        source_dict = torch.load(pretrain_path, map_location='cpu', weights_only=True)
+        if not isinstance(source_dict, Mapping):
             raise RuntimeError(
-                f"pretrained checkpoint must be a bare state_dict, got {type(jax_dict).__name__}"
+                f"pretrained checkpoint must be a bare state_dict, got {type(source_dict).__name__}"
             )
-        non_tensor = [key for key, value in jax_dict.items() if not isinstance(value, torch.Tensor)]
+        non_tensor = [key for key, value in source_dict.items() if not isinstance(value, torch.Tensor)]
         if non_tensor:
             raise RuntimeError(
                 "pretrained checkpoint must be a bare tensor state_dict; "
                 f"non-tensor top-level keys={non_tensor[:10]}"
+            )
+        source_key_count = len(source_dict)
+        source_omitted_keys = {}
+        if 'patch_embed.proj.weight' in source_dict:
+            jax_dict = dict(source_dict)
+            checkpoint_format = 'timm_bare_state_dict'
+        elif 'embeddings.patch_embeddings.projection.weight' in source_dict:
+            jax_dict, source_omitted_keys = self._convert_huggingface_vit_state(
+                source_dict, len(self.transformer.layers)
+            )
+            checkpoint_format = 'huggingface_vit_bare_state_dict'
+        else:
+            raise RuntimeError(
+                "unrecognized ViT checkpoint key layout; expected timm "
+                "patch_embed.proj.weight or Hugging Face "
+                "embeddings.patch_embeddings.projection.weight"
             )
 
         source_shapes = {key: tuple(value.shape) for key, value in jax_dict.items()}
@@ -1855,7 +2061,7 @@ class UnifiedVisionTransformer(nn.Module):
 
         new_dict = {}
         mapped_source_keys = {}
-        omitted_source_keys = {}
+        omitted_source_keys = dict(source_omitted_keys)
 
         def add_item(source_key, target_key, value):
             if target_key in new_dict:
@@ -2040,8 +2246,9 @@ class UnifiedVisionTransformer(nn.Module):
             )
 
         self.pretrain_load_audit = {
-            'checkpoint_format': 'bare_state_dict',
-            'source_key_count': len(jax_dict),
+            'checkpoint_format': checkpoint_format,
+            'source_key_count': source_key_count,
+            'converted_state_key_count': len(jax_dict),
             'mapped_source_key_count': len(mapped_source_keys),
             'loaded_target_key_count': len(mapped_source_keys),
             'required_backbone_target_key_count': len(required_targets),
@@ -2276,6 +2483,9 @@ _DEFAULTS = dict(
     last_prompt_to_head=False,
     dvpt_num_prompts=50,
     dvpt_latent_dim=20,
+    peft_mode='none',
+    adaptformer_down_dim=64,
+    convpass_dim=16,
     head_type='softmax',
 )
 
@@ -2302,7 +2512,8 @@ def build_model(cfg):
                 or bool(mk['use_prompt_ml']) or mk['head_type'] != 'softmax'
                 or mk['pos_embed_strategy'] != 'original'
                 or mk['patch_embed_strategy'] != 'center_weighted'
-                or mk['patch_rgb_reduce'] != 'sum' or mk['pool'] != 'cls'):
+                or mk['patch_rgb_reduce'] != 'sum' or mk['pool'] != 'cls'
+                or mk['peft_mode'] != 'none'):
             raise ValueError(
                 'ImageNet ViT-L full fine-tuning requires identity adapters, window=0, '
                 'center-weighted patch inflation, original positional embeddings, '
@@ -2367,6 +2578,9 @@ def build_model(cfg):
         last_prompt_to_head=mk['last_prompt_to_head'],
         dvpt_num_prompts=mk['dvpt_num_prompts'],
         dvpt_latent_dim=mk['dvpt_latent_dim'],
+            peft_mode=mk['peft_mode'],
+            adaptformer_down_dim=mk['adaptformer_down_dim'],
+            convpass_dim=mk['convpass_dim'],
         head_type=mk['head_type'],
     )
     if mk['head_type'] in {'coral', 'corn'}:
