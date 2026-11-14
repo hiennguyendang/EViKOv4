@@ -1,6 +1,6 @@
 # Handover notes for the EViKO specialized-project report
 
-Last updated: 2026-11-13
+Last updated: 2026-11-14
 
 This file is the working memory for future report-writing sessions. It records
 the user's preferences, current interpretation, verified experiment scope, and
@@ -28,6 +28,15 @@ open issues. It is not part of the rendered thesis.
   3D CNN adapters, weighted-sum DenseBus and DA-VPT visual prompting; (2)
   native 3DINO plus the 2D-to-3D ViT-L/16 transfer; (3) the completed
   nine-learner ensemble study.
+- The user wants Chapters 1 and 2 to read less mechanically, with a more
+  engaging academic narrative while keeping a research-report register. Use
+  light, precise turns of phrase; avoid slang and avoid making the text sound
+  like a paper abstract stitched together from citations.
+- The user requested at least 36 relevant cited papers and Crossref checks.
+  The expanded Chapters 1--2 now cite 45 distinct works. Eighteen records were
+  added after selecting relevant studies from the supplied EViKO/GAViKO
+  predecessor bibliographies and the 3DINO, DA-VPT, and related method papers.
+  Do not cite the discontinued EViKO/GAViKO papers themselves.
 - Keep figures and tables that are not yet sourced as visible placeholders.
   Use the predecessor papers only to identify relevant primary references and
   explain prior citation context; never cite the two predecessor papers
@@ -225,6 +234,18 @@ this discrepancy here.
 ## Corrections made to the thesis in this session
 
 - Set `main.tex` to the user's finalized Vietnamese title verbatim.
+- Expanded Chapters 1 and 2 with a more connected literature narrative: knee
+  OA labels versus MRI evidence; prior knee-MRI deep learning; ViT and 2D-to-3D
+  transfer; native 3D medical pretraining; PEFT/adapters/prompts; cross-layer
+  aggregation; MoCo-style CNN pretraining; ensemble and evaluation metrics.
+- Lightly edited Chapters 3--6 to carry the same more conversational academic
+  voice into the method, implementation, results, discussion, and conclusion.
+  Protocols, equations, metrics, tables, and stated limitations were preserved.
+- Extended `latex_dacn/.gitignore` so IDE-generated LaTeX auxiliary files stay
+  out of commits alongside the ignored `build/` directory.
+- Added 18 Crossref-checked references. Chapters 1--2 now cite 45 distinct
+  papers, and all bibliography entries are cited there. The cited predecessor
+  papers remain excluded.
 - Replaced all three Vietnamese contributions in the introduction with the
   user's approved wording. Added full research-paper English drafts and concise
   Vietnamese/English versions in this handoff file.
@@ -236,14 +257,18 @@ this discrepancy here.
   only two models.
 - The source includes placeholders for architecture/preprocessing diagrams,
   MRI examples, training curves, confusion matrix, and ensemble figures.
-- Rebuilt `main.pdf` successfully on 2026-11-13 (46 pages; build intermediates
-  remain under `build/`). Visual inspection confirmed the cover title, abstract,
-  and three-contribution page render legibly. The cover wraps the title over
-  six centered lines without clipping.
-- The latest build reports underfull cells in the ensemble table and template
-  warnings about Vietnamese hyphenation and duplicate page anchors. Inspect the
-  ensemble result pages during the next layout pass; these warnings did not
-  stop the PDF build.
+- Rebuilt `main.pdf` successfully on 2026-11-14 (51 pages; build intermediates
+  remain under `build/`). Chapters 1--2 now cite 45 distinct works, all found in
+  the bibliography; BibTeX and LaTeX report no unresolved citations. The
+  bibliography metadata for DualPrompt was checked against its Crossref DOI.
+- Visual inspection covered the cover, Chapters 1--6, and the reference-list
+  pages. The finalized title wraps cleanly; text, headings, citations, and page
+  breaks render legibly; the contribution list starts on a fresh page so its
+  heading is not stranded at the foot of the preceding page. No citation is
+  unresolved. Remaining log messages are template/toolchain warnings (`fancyhdr` with `memoir`, deprecated `addtodef`,
+  and missing Vietnamese hyphenation patterns), one overfull line in the
+  workload front matter, and underfull table cells; none affects the reviewed
+  chapters or reference list.
 
 ## Open items for later review
 

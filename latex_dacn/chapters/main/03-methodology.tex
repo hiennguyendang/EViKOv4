@@ -2,7 +2,7 @@
 \label{chap:methodology}
 
 \section{Tổng quan hướng tiếp cận}
-EViKO thích nghi một Vision Transformer tiền huấn luyện cho phân loại năm mức KL từ MRI gối bằng cách huấn luyện các thành phần PEFT trong khi giữ backbone cố định. Với backbone chính là 3DINO ViT-L/24, hai adapter CNN 3D điều chỉnh đặc trưng trước và sau attention; DenseBus tổng có trọng số học được truyền ngữ cảnh adapter giữa các tầng; prompt thị giác nhận biết phân phối được đưa vào attention và học cùng metric guidance theo nhãn KL. Đồ án so sánh phép tổng hợp DenseBus này với ghép nối lịch sử. Một hướng thực nghiệm riêng chuyển ViT-L/16 ImageNet-21k từ 2D sang 3D để đối chiếu backbone trên cùng bài toán. Sau cùng, vector xác suất từ các mô hình được kết hợp để đánh giá tính bổ trợ giữa các phương pháp.
+EViKO thích nghi Vision Transformer tiền huấn luyện để phân loại năm mức KL từ MRI gối, đồng thời giữ cố định phần backbone lớn. Trên 3DINO ViT-L/24, hai adapter CNN 3D hiệu chỉnh đặc trưng ở hai thời điểm: trước và sau attention. DenseBus đưa ngữ cảnh adapter từ các tầng trước đến tầng sau, còn prompt thị giác nhận biết phân phối học cùng metric guidance theo nhãn KL. Chúng tôi đối chiếu hai cách truyền lịch sử qua DenseBus: tổng có trọng số học được và ghép nối. Song song đó, ViT-L/16 ImageNet-21k được chuyển từ 2D sang 3D để mở rộng phép so sánh backbone. Cuối cùng, ta kiểm tra xem các mô hình có thực sự mắc những lỗi khác nhau hay không bằng cách kết hợp dự đoán của chúng.
 
 \placeholderfigure[4.4cm]{Sơ đồ pipeline tổng thể: MRI 3D, tiền xử lý, patch embedding, backbone đóng băng, adapter trước/sau, hai DenseBus riêng, deep prompt và đầu phân loại. Nên phân biệt backbone 3DINO với nhánh ViT-L/16 được chuyển từ 2D.}{fig:overall-method}
 
@@ -27,7 +27,7 @@ Mỗi mẫu là một thể tích MRI DESS lưu dưới dạng mảng 3D. Kích 
   \end{tabular}
 \end{table}
 
-Nhãn train bị lệch lớp: KL0 chiếm 39.75\%, KL1 18.18\%, KL2 26.22\%, KL3 12.92\% và KL4 2.93\%. Với batch tám thể tích lấy theo phân phối tự nhiên, KL4 thường vắng mặt trong một batch. Mục tiêu metric do đó phải được diễn giải trong bối cảnh các lớp dương hiếm, đặc biệt là KL4; việc nhân bản patch token từ cùng một volume không làm tăng số bệnh nhân độc lập trong batch.
+Nhãn train bị lệch lớp: KL0 chiếm 39.75\%, KL1 18.18\%, KL2 26.22\%, KL3 12.92\% và KL4 2.93\%. Với batch tám thể tích lấy theo phân phối tự nhiên, KL4 thường không xuất hiện trong từng batch. Vì vậy, metric guidance không thể mặc định rằng mỗi bước cập nhật đều nhìn thấy đủ cả năm grade. Việc lặp nhiều patch token từ một volume cũng không tạo thêm bệnh nhân độc lập để bù cho lớp hiếm.
 
 \placeholderfigure[3.8cm]{Ảnh minh họa một vài lát cắt từ MRI DESS, sắp theo KL0 đến KL4. Cần dùng mẫu đã được phép chia sẻ, ẩn thông tin nhận dạng và ghi rõ đây là ví dụ minh họa chứ không phải bằng chứng thống kê.}{fig:sample-volumes}
 
@@ -38,7 +38,7 @@ Với mỗi volume, nền được ước lượng bằng percentile thứ 20. T
 
 \section{Backbone và chuyển đổi 2D-to-3D}
 \subsection{Backbone 3DINO}
-3DINO là backbone Vision Transformer-Large được tiền huấn luyện tự giám sát trực tiếp trên dữ liệu y khoa 3D quy mô lớn \cite{xu2025generalizable3d}. Mô hình sử dụng embedding 1024 chiều, 24 block Transformer và 16 head attention. Trong đồ án, các tham số pretrained của backbone được đóng băng; các adapter, tham số DenseBus, deep prompt và đầu phân loại được học trên tập train.
+3DINO là backbone Vision Transformer-Large được tiền huấn luyện tự giám sát trực tiếp trên dữ liệu y khoa 3D quy mô lớn \cite{xu2025generalizable3d}. Mô hình có embedding 1024 chiều, 24 block Transformer và 16 head attention. Trong đồ án, backbone giữ nguyên trọng số pretrained; phần được học gồm hai adapter, các tham số DenseBus, deep prompt và đầu phân loại.
 
 \subsection{Inflate ViT-L/16 ImageNet-21k}
 ViT-L/16 ImageNet-21k có patch kernel 2D kích thước không gian $16\times16$ và ba kênh màu. Đầu vào MRI có một kênh. Trước khi mở rộng chiều sâu, bộ lọc RGB được tổng hợp bằng phép cộng theo kênh:
@@ -56,16 +56,16 @@ Với độ sâu kernel $D_k=12$, mỗi slice của kernel 3D được khởi t�
   W^{\mathrm{3D}}_{o,1,z,u,v}&=\gamma_z W^{\mathrm{gray}}_{o,u,v}.
   \label{eq:gaussian-inflation}
 \end{align}
-Phân bố này đặt trọng số lớn hơn ở các slice giữa kernel; tổng các hệ số theo chiều sâu bằng một. Kernel có kích thước $12\times16\times16$ và bước nhảy tương ứng tạo lưới $10\times10\times10$ patch từ volume $120\times160\times160$.
+Phân bố này ưu tiên các slice ở giữa kernel, trong khi tổng trọng số theo chiều sâu vẫn bằng một. Với kernel $12\times16\times16$ và bước nhảy tương ứng, volume $120\times160\times160$ được ánh xạ thành lưới $10\times10\times10$ patch.
 
-ViT-L ban đầu có một CLS positional embedding và một lưới patch 2D. Lưới patch 2D được đưa về dạng lưới ba chiều có trục sâu singleton, sau đó nội suy trilinear sang lưới $10\times10\times10$; positional embedding của CLS được giữ nguyên. Đây là phép nội suy vị trí theo cấu trúc tensor, không bổ sung thông tin giải phẫu theo chiều sâu từ dữ liệu tiền huấn luyện 2D.
+ViT-L ban đầu có một CLS positional embedding và một lưới patch 2D. Chúng tôi giữ nguyên embedding của CLS, còn lưới patch được xem như lưới ba chiều có trục sâu singleton rồi nội suy trilinear sang kích thước $10\times10\times10$. Bước này giúp positional embedding khớp với lưới thể tích; tự nó không thể tạo ra kiến thức giải phẫu theo chiều sâu mà quá trình tiền huấn luyện 2D chưa cung cấp.
 
 \placeholderfigure[4cm]{Sơ đồ chuyển đổi ViT-L/16: cộng bộ lọc RGB thành kernel một kênh, phân bố kernel theo 12 vị trí sâu bằng trọng số Gaussian chuẩn hóa, và nội suy positional embedding từ lưới 2D sang lưới 10×10×10.}{fig:inflate}
 
 \section{Hai adapter tích chập 3D}
-Với tầng $l$, đầu vào token được chuẩn hóa trước khi đi vào nhánh attention. Adapter trước attention nhận trạng thái hiện tại cùng lịch sử DenseBus tương ứng, giảm chiều xuống bottleneck, xử lý lưới patch bằng tích chập 3D và chú ý theo kênh, rồi chiếu ngược về chiều backbone. Đầu ra chiếu ngược được cộng vào nhánh Transformer như một residual.
+Hai adapter xử lý hai thời điểm khác nhau trong mỗi block. Trước attention, adapter nhận trạng thái hiện tại cùng ngữ cảnh DenseBus tương ứng, nén xuống bottleneck, xử lý lưới patch bằng tích chập 3D và chú ý theo kênh, rồi chiếu trở lại chiều backbone. Tín hiệu này đi vào luồng Transformer dưới dạng residual.
 
-Adapter sau attention xử lý biểu diễn sau nhánh attention và trước MLP. Adapter này dùng tích chập 3D cùng chú ý không gian để hiệu chỉnh cấu trúc lân cận. Hai adapter có lịch sử và phép tổng hợp DenseBus riêng. CLS được xử lý như token đặc biệt; các patch còn lại được ánh xạ về lưới 3D. Phần up-projection được khởi tạo gần đồng nhất với nhánh identity để việc thêm adapter không làm thay đổi đột ngột biểu diễn pretrained ở bước đầu.
+Adapter sau attention nhận biểu diễn đã qua nhánh attention nhưng chưa đi vào MLP. Tích chập 3D và chú ý không gian giúp nó hiệu chỉnh quan hệ lân cận. Hai adapter giữ lịch sử DenseBus riêng, thay vì trộn chung hai loại đặc trưng. CLS vẫn là token đặc biệt; chỉ các patch được sắp lại thành lưới 3D. Up-projection khởi tạo gần với nhánh identity để adapter mới không làm xáo trộn đột ngột biểu diễn pretrained ngay từ bước đầu.
 
 Thiết lập chính dùng bottleneck 16 chiều, một convolution kernel $3\times3\times3$, channel attention với tỷ lệ giảm 2, spatial attention kernel $7\times7\times7$, và dropout adapter 0.3. Các giá trị này mô tả cấu hình thực nghiệm chính, không phải kết luận rằng đây là lựa chọn tối ưu cho mọi backbone.
 
@@ -80,10 +80,10 @@ Gọi $a^{\mathrm{pre}}_j$ và $a^{\mathrm{post}}_j$ là đầu ra bottleneck c�
 \end{equation}
 trong đó $M$ là causal mask loại các vị trí hiện tại và tương lai. Nhánh sau attention có công thức tương tự với ma trận trọng số riêng. Ở tầng đầu tiên, lịch sử rỗng nên không có ngữ cảnh DenseBus.
 
-Ở lựa chọn ghép nối, các tensor lịch sử trong cửa sổ được nối theo chiều đặc trưng rồi đưa qua phép chiếu giảm chiều của adapter. Ghép nối giữ lại các tín hiệu tầng riêng trước phép chiếu nhưng làm tăng kích thước đầu vào; tổng có trọng số giữ kích thước bottleneck ổn định và học mức đóng góp tương đối của từng tầng. Cả hai phép tổng hợp đều chỉ truyền đặc trưng adapter, không thay thế các residual chính của backbone.
+Với phép ghép nối, các tensor lịch sử trong cửa sổ được nối theo chiều đặc trưng trước khi qua phép chiếu giảm chiều của adapter. Cách này giữ các tín hiệu tầng riêng cho đến bước chiếu, nhưng làm đầu vào lớn hơn. Tổng có trọng số gọn hơn: kích thước bottleneck không đổi, còn mức đóng góp của từng tầng được học. Dù chọn cách nào, DenseBus chỉ truyền đặc trưng adapter; các residual chính của backbone vẫn giữ nguyên.
 
 \section{Prompt thị giác nhận biết phân phối và metric guidance}
-Mỗi block có năm token prompt học được, được ghép với các token ảnh trước multi-head self-attention (MHSA). Prompt và token ảnh cùng đi qua các phép chiếu $Q,K,V$ của MHSA. Sau attention, đầu ra của các token ảnh tiếp tục qua backbone; prompt của block hiện tại không được đưa thẳng sang block kế tiếp. Đầu phân loại chính chỉ nhận biểu diễn CLS sau chuẩn hóa cuối, không ghép prompt vào vector phân loại.
+Mỗi block có năm token prompt học được và đưa chúng vào chuỗi ngay trước multi-head self-attention (MHSA). Prompt lẫn token ảnh cùng tham gia các phép chiếu $Q,K,V$; chúng không có một luồng attention tách biệt. Sau MHSA, token ảnh tiếp tục đi qua backbone còn prompt của block đó được bỏ đi, không truyền thẳng sang block kế tiếp. Đầu phân loại vẫn đọc CLS sau chuẩn hóa cuối, chứ không nối prompt vào vector phân loại.
 
 Mục tiêu phân loại dùng focal loss. Metric guidance theo hướng DA-VPT dùng một hàm kiểu Proxy-Anchor để so sánh phép chiếu $Q$ của prompt với hai biểu diễn lấy từ đầu ra nhánh MHSA: trung bình các patch token và token CLS. Với năm prompt và năm lớp, ánh xạ prompt--lớp là một-một theo chỉ số lớp. Gọi $P_Q$ là các proxy prompt sau phép chiếu $Q$, $A_{\mathrm{patch}}$ là trung bình đầu ra patch và $A_{\mathrm{CLS}}$ là đầu ra CLS của MHSA; mục tiêu của mô hình là:
 \begin{equation}
@@ -95,12 +95,12 @@ Mục tiêu phân loại dùng focal loss. Metric guidance theo hướng DA-VPT 
 \end{equation}
 trong đó $\mathcal{L}_{\mathrm{PA}}$ là biến thể Proxy-Anchor có xét ánh xạ lớp của prompt \cite{kim2020proxyanchor}; $y$ là nhãn KL của volume. Năm prompt được ánh xạ một-một với năm grade. Metric terms được áp dụng ở block cuối trong cấu hình nhiều seed chính, với $\beta=\lambda=0.05$, margin $0.1$ và hệ số co giãn $32$. Focal loss dùng $\gamma=1.2$ để giảm ảnh hưởng của các ví dụ dễ \cite{lin2020focal}. Đây là cấu hình metric-guided deep prompt của đồ án, lấy cảm hứng từ DA-VPT nhưng không tái lập nguyên xi toàn bộ phương pháp và giao thức của bài báo.
 
-Các prompt ở đây học từ dữ liệu train và loss metric; chúng không phải nhãn sinh ra từ một bộ định vị tổn thương. Vì batch vật lý nhỏ và phân bố lớp lệch, mỗi bước cập nhật có thể không chứa đủ đại diện của năm lớp. Đây là giới hạn quan trọng khi diễn giải hiệu quả của metric guidance.
+Các prompt học từ dữ liệu train và mục tiêu metric; chúng không phải nhãn do một bộ định vị tổn thương tạo ra. Cần nhớ thêm một giới hạn thực tế: batch vật lý nhỏ và nhãn lệch lớp khiến một bước cập nhật có thể thiếu một vài grade. Vì thế, hiệu quả của metric guidance cần được đọc cùng bối cảnh lấy mẫu này.
 
 \section{Đầu phân loại và các biến thể đối chứng}
 Đầu phân loại chính dùng vector CLS sau chuẩn hóa cuối cùng để tạo logits cho năm lớp. Các đối chứng thay đổi một thành phần tại một thời điểm: bỏ DenseBus nhưng giữ adapter; bỏ metric loss nhưng giữ prompt; bỏ prompt; hoặc thay phương thức tổng hợp DenseBus. Một nhánh vanilla DVPT với 50 prompt là phương pháp prompt khác, không dùng chung các prompt metric-guided nói trên.
 
-Các đối chứng giúp trả lời những câu hỏi khác nhau. So sánh có/không DenseBus kiểm tra lịch sử adapter; so sánh concat/weighted sum kiểm tra cách nén lịch sử; so sánh có/không metric loss kiểm tra tín hiệu metric trên prompt. Tuy nhiên, chênh lệch giữa các thí nghiệm không tự động là quan hệ nhân quả nếu seed, backbone hoặc pipeline khác nhau.
+Mỗi đối chứng tháo hoặc thay một mắt xích để soi một câu hỏi riêng: có DenseBus hay không kiểm tra tác dụng của lịch sử adapter; concat so với weighted sum kiểm tra cách gộp lịch sử; bật hay tắt metric loss kiểm tra tín hiệu metric trên prompt. Nhưng một khác biệt giữa hai hàng kết quả chưa tự nó chứng minh nguyên nhân, nhất là khi seed, backbone hoặc pipeline không trùng nhau.
 
 \section{Mô hình ensemble}
 Với $M$ thành phần và vector xác suất năm lớp $p_m(x)$, hard voting lấy lớp có số phiếu lớn nhất. Soft mean tính:
@@ -119,8 +119,8 @@ Stacking đưa các vector xác suất ghép nối vào bộ phân loại meta:
   \hat{y}=g\left([p_1(x),p_2(x),\ldots,p_M(x)]\right).
   \label{eq:stacking}
 \end{equation}
-Nghiên cứu ensemble dùng chín learner: DenseNet121 và ResNet18 tiền huấn luyện bằng MoCo rồi fine-tune toàn bộ, 3DINO và ViT-L/16 fine-tune toàn bộ, bốn baseline PEFT trên 3DINO (AdaptFormer, ConvPass, DVPT và DA-VPT), cùng một cấu hình của nhóm gồm 3DINO, DenseBus weighted sum và DA-VPT. Các learner có dự đoán cho năm seed 42--46. Với mỗi seed, validation predictions được đánh giá bằng patient-grouped stratified 4-fold cross-validation lặp năm lần; cùng một bộ fold được dùng cho tất cả cấu hình trong lượt lặp.
+Nghiên cứu ensemble dùng chín learner: DenseNet121 và ResNet18 tiền huấn luyện bằng MoCo rồi fine-tune toàn bộ; 3DINO và ViT-L/16 fine-tune toàn bộ; bốn baseline PEFT trên 3DINO (AdaptFormer, ConvPass, DVPT và DA-VPT); cùng một cấu hình của nhóm gồm 3DINO, DenseBus weighted sum và DA-VPT. Mỗi learner có dự đoán cho năm seed 42--46. Ở từng seed, validation predictions được đánh giá bằng patient-grouped stratified 4-fold cross-validation lặp năm lần; cùng một bộ fold được dùng cho mọi cấu hình trong mỗi lượt lặp để phép so sánh không phải đổi fold giữa chừng.
 
-Phạm vi tìm kiếm gồm các tổ hợp có từ hai learner trở lên. Từ chín learner có $2^9-1-9=502$ tổ hợp nhiều mô hình; kết hợp với tám phương pháp (hard vote, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest) tạo thành 4\,016 cấu hình. Thí nghiệm được tổ chức thành Full Fine-Tuning-only, PEFT-only và hybrid. Vì một bảng xếp hạng toàn cục theo validation Accuracy sẽ chủ yếu giữ các hybrid, shortlist được cân bằng qua năm nhóm: Full Fine-Tuning-only, PEFT-only không có cấu hình của nhóm, PEFT-only có cấu hình của nhóm, hybrid không có cấu hình của nhóm và hybrid cho phép cấu hình đó. Mỗi nhóm chọn tối đa 80 cấu hình bằng validation; các nhóm có phần giao nhau nên các cấu hình trùng được khử trước khi đánh giá test.
+Phạm vi tìm kiếm chỉ gồm tổ hợp từ hai learner trở lên. Chín learner tạo ra $2^9-1-9=502$ tổ hợp nhiều mô hình; áp dụng tám phương pháp (hard vote, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest) cho tổng cộng 4\,016 cấu hình. Chúng tôi chia phép tìm kiếm thành Full Fine-Tuning-only, PEFT-only và hybrid. Nếu chỉ lấy một bảng xếp hạng validation Accuracy toàn cục, hybrid có thể lấn át các nhóm còn lại; vì vậy shortlist được chọn riêng trong năm pool so sánh. Mỗi pool giữ tối đa 80 cấu hình theo validation, sau đó các cấu hình trùng giữa các pool được khử trước khi đánh giá test.
 
-Test không dùng để chọn mô hình thành phần hoặc cấu hình validation shortlist. Trong phần trình bày, ba cấu hình có Accuracy test cao nhất trong mỗi nhóm được đưa ra để mô tả; việc xếp hạng ba cấu hình này theo test chỉ là phân tích hậu nghiệm và không được dùng làm quy tắc chọn mô hình cuối. Tất cả trọng số weighted-soft và tham số meta-learner được fit từ validation predictions của seed tương ứng.
+Test không tham gia chọn learner thành phần hay shortlist validation. Để bảng dễ đọc, mỗi nhóm hiển thị ba cấu hình có Accuracy test cao nhất trong danh sách đã khóa. Thứ hạng này chỉ là mô tả hậu nghiệm, không phải quy tắc chọn mô hình cuối. Mọi trọng số weighted-soft và tham số meta-learner đều được fit từ validation predictions của đúng seed tương ứng.

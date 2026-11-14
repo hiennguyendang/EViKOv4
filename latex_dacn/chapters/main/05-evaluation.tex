@@ -3,7 +3,7 @@
 
 \section{Thiết lập thực nghiệm}
 \subsection{Dữ liệu và phân bố lớp}
-Các thí nghiệm chính dùng 8\,149 thể tích MRI, với 5\,698 mẫu train, 815 validation và 1\,636 test. Phân bố lớp train được trình bày trong \Cref{tab:train-classes}. Phân bố lớp validation và test cần được chèn từ split manifest đã khóa; bản thảo không suy ra những con số này từ phân bố train.
+Các thí nghiệm chính dùng 8\,149 thể tích MRI: 5\,698 mẫu train, 815 validation và 1\,636 test. \Cref{tab:train-classes} cho thấy phân bố nhãn trong train. Với validation và test, chúng tôi chờ split manifest đã khóa thay vì suy ra số liệu từ phân bố train; hai split đó cần được báo cáo theo dữ liệu thực tế của chính chúng.
 
 \begin{table}[htbp]
   \centering
@@ -32,7 +32,7 @@ Trong mọi thí nghiệm được báo cáo, checkpoint được chọn theo Ac
 
 \section{Kết quả mô hình đơn}
 \subsection{So sánh DenseBus và deep prompt trên 3DINO}
-\Cref{tab:3dino-main} tổng hợp các cấu hình có kết quả nhiều seed. Kết hợp DenseBus concat và deep prompt metric-guided đạt Accuracy $67.24\pm0.40\%$, QWK $82.07\pm0.47\%$ và macro AUC $89.46\pm0.26\%$. Cấu hình weighted-sum cùng prompt đạt $67.16\pm0.54\%$ Accuracy. Không nên diễn giải chênh lệch 0.08 điểm phần trăm giữa hai phép trộn như một ưu thế chắc chắn; độ chênh nhỏ hơn độ phân tán giữa seed.
+\Cref{tab:3dino-main} đặt cạnh nhau các cấu hình đã có nhiều seed. DenseBus concat cùng deep prompt metric-guided đạt Accuracy $67.24\pm0.40\%$, QWK $82.07\pm0.47\%$ và macro AUC $89.46\pm0.26\%$; cấu hình weighted sum cùng prompt đạt Accuracy $67.16\pm0.54\%$. Hai kết quả khá sát nhau. Chênh lệch 0.08 điểm phần trăm chưa đủ để gọi một phép trộn là bên thắng, nhất là khi độ phân tán giữa seed lớn hơn khoảng cách ấy.
 
 \begin{table}[htbp]
   \centering
@@ -60,10 +60,10 @@ Trong mọi thí nghiệm được báo cáo, checkpoint được chọn theo Ac
   \end{tabularx}
 \end{table}
 
-Các CNN MoCo là baseline mạnh và có vai trò thiết yếu. ResNet là kiến trúc residual CNN \cite{he2016resnet}, còn DenseNet kết nối đặc trưng xuyên tầng \cite{huang2017densenet}; cả hai đạt Accuracy trung bình gần với cấu hình 3DINO có metric-guided prompt. Bởi vậy, kết quả không ủng hộ một tuyên bố rằng backbone Transformer luôn vượt CNN. Hệ thống đề xuất đem lại một điểm số cạnh tranh trên cùng bài toán, nhưng ưu thế nhỏ về Accuracy cần được xem cùng QWK, AUC, độ biến thiên và giao thức chọn checkpoint.
+Các CNN MoCo không phải vai phụ trong phép so sánh này. ResNet dùng các kết nối residual \cite{he2016resnet}, còn DenseNet tái sử dụng đặc trưng xuyên tầng \cite{huang2017densenet}; Accuracy trung bình của cả hai đều gần với cấu hình 3DINO có metric-guided prompt. Vì vậy, số liệu hiện có không ủng hộ kết luận rằng Transformer luôn vượt CNN. EViKO cạnh tranh trên cùng bài toán, nhưng khoảng cách Accuracy còn nhỏ và cần được đọc cùng QWK, AUC, độ biến thiên giữa seed và quy tắc chọn checkpoint.
 
 \subsection{Fine-tuning toàn bộ và các phương pháp PEFT trên 3DINO}
-Để đặt thiết kế của đồ án cạnh các lựa chọn thích nghi khác, \Cref{tab:peft-baselines} tổng hợp các kết quả năm seed của fine-tuning toàn bộ trên 3DINO và ViT-L/16, cùng các phương pháp PEFT trên backbone 3DINO ViT-L/24. Các phương pháp PEFT trong bảng giữ backbone đóng băng; fine-tuning toàn bộ được đưa vào làm mốc cập nhật tất cả tham số. CNN MoCo v2-style được trình bày riêng trong bảng trước vì sử dụng backbone và quy trình tiền huấn luyện khác.
+Để có mốc đối chiếu rộng hơn, \Cref{tab:peft-baselines} tổng hợp kết quả năm seed của full fine-tuning trên 3DINO và ViT-L/16, cùng các phương pháp PEFT trên 3DINO ViT-L/24. Các phương pháp PEFT giữ backbone đóng băng; full fine-tuning cho thấy mốc khi toàn bộ tham số được phép cập nhật. CNN MoCo v2-style nằm ở bảng trước vì khác backbone và quy trình tiền huấn luyện.
 
 \begin{table}[htbp]
   \centering
@@ -88,10 +88,10 @@ Các CNN MoCo là baseline mạnh và có vai trò thiết yếu. ResNet là ki�
   \end{tabularx}
 \end{table}
 
-Trong các baseline PEFT có đủ năm seed, AdaptFormer và ConvPass đạt Accuracy trung bình cao nhất, lần lượt $66.12\%$ và $66.04\%$. Cấu hình 3DINO + DenseBus concat + metric-guided prompt trong \Cref{tab:3dino-main} đạt $67.24\%$ với khoảng 3.51 triệu tham số trainable. Hàng EVP trong bảng dùng bộ tạo prompt kết hợp đặc trưng patch và đặc trưng ảnh miền tần số; đây là cấu hình đối chứng được đánh giá trong đồ án. Các chênh lệch là quan sát giữa các thí nghiệm; diễn giải cần tính đến khác biệt số worker giữa nhóm PEFT trên máy 80 GB và nhóm DenseBus trên máy 20 GB, vì worker tham gia tạo augmentation. Bảng không đủ cơ sở để quy toàn bộ khoảng cách cho kiến trúc.
+Trong các baseline PEFT đủ năm seed, AdaptFormer và ConvPass có Accuracy trung bình cao nhất, lần lượt $66.12\%$ và $66.04\%$. Cấu hình 3DINO + DenseBus concat + metric-guided prompt đạt $67.24\%$ với khoảng 3.51 triệu tham số trainable. Hàng EVP dùng bộ tạo prompt nhận cả đặc trưng patch lẫn đặc trưng ảnh miền tần số; đây là biến thể được đánh giá trong đồ án. Các khoảng cách trong bảng là quan sát giữa các thí nghiệm, không phải phép đo riêng tác động kiến trúc: nhóm PEFT chạy trên máy 80 GB và nhóm DenseBus trên máy 20 GB có số worker khác nhau, mà worker lại tham gia augmentation.
 
 \subsection{Chuyển ViT-L ImageNet-21k sang 3D}
-Mỗi cấu hình ViT-L/16 PEFT trong nhóm thí nghiệm sáu cấu hình hiện có một seed. Bảng này vì vậy chỉ thể hiện kết quả pilot, không có độ lệch chuẩn và không cho phép so sánh độ ổn định với hàng năm seed của 3DINO.
+Mỗi cấu hình ViT-L/16 PEFT trong nhóm sáu cấu hình hiện chỉ có một seed. Vì thế, bảng dưới đây là kết quả pilot: chưa có độ lệch chuẩn và chưa thể đặt độ ổn định của chúng ngang hàng với các cấu hình 3DINO năm seed.
 
 \begin{table}[htbp]
   \centering
@@ -113,7 +113,7 @@ Mỗi cấu hình ViT-L/16 PEFT trong nhóm thí nghiệm sáu cấu hình hiệ
   \end{tabularx}
 \end{table}
 
-Trong nhóm pilot, concat + vanilla dynamic prompt có Accuracy cao nhất là 67.30\%; concat + metric-guided prompt đạt 66.93\%. Weighted-sum kết hợp metric-guided prompt thấp hơn ở seed này. Do các hàng chỉ có một seed và thiết lập backbone khác với 3DINO, đây là tín hiệu để định hướng chạy tiếp, không phải kết luận rằng một prompt hoặc backbone tốt hơn.
+Trong pilot này, concat + vanilla dynamic prompt đứng đầu về Accuracy với $67.30\%$, tiếp đến là concat + metric-guided prompt với $66.93\%$. Weighted sum + metric-guided prompt thấp hơn ở seed này. Một seed và một backbone khác chưa đủ để phân xử prompt hay backbone nào tốt hơn; các con số trước mắt chỉ giúp chọn hướng cần chạy thêm.
 
 \subsection{Các kết quả theo lớp}
 Chênh lệch giữa Accuracy và các metric macro cho thấy cần xem kết quả theo từng mức KL, đặc biệt là lớp hiếm. Các số precision, recall, F1, support và AUC từng lớp chưa được tổng hợp vào một bảng đã kiểm tra xuyên suốt đúng các checkpoint được báo cáo; do đó để trống ở bản nháp này.
@@ -140,12 +140,12 @@ Chênh lệch giữa Accuracy và các metric macro cho thấy cần xem kết q
 
 \section{Kết quả ensemble}
 \subsection{Ứng viên, phương pháp và quy trình chọn}
-Thí nghiệm này kiểm tra động cơ của contribution ensemble: các họ mô hình được huấn luyện theo cách khác nhau có thể mắc lỗi trên các mẫu khác nhau, nên kết hợp xác suất của chúng có thể cải thiện dự đoán. Pool cuối gồm chín learner: DenseNet121 và ResNet18 được tiền huấn luyện bằng MoCo rồi fine-tune toàn bộ; 3DINO và ViT-L/16 ImageNet-21k fine-tune toàn bộ; AdaptFormer, ConvPass, DVPT và DA-VPT trên 3DINO; cùng một cấu hình EViKO gồm 3DINO + DenseBus weighted sum + DA-VPT. Các checkpoint thành phần được ghép theo cùng seed trong dải 42--46.
+Ensemble bắt đầu từ một giả thuyết đơn giản: nếu các họ mô hình mắc lỗi trên những mẫu khác nhau, xác suất của chúng có thể bổ sung cho nhau. Pool cuối gồm chín learner: DenseNet121 và ResNet18 tiền huấn luyện bằng MoCo rồi fine-tune toàn bộ; 3DINO và ViT-L/16 ImageNet-21k fine-tune toàn bộ; AdaptFormer, ConvPass, DVPT và DA-VPT trên 3DINO; cùng một cấu hình EViKO gồm 3DINO + DenseBus weighted sum + DA-VPT. Để tránh trộn các lần khởi tạo khác nhau, mỗi tổ hợp ghép checkpoint cùng seed trong dải 42--46.
 
-Tám phương pháp ensemble gồm hard voting, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest. Chỉ xét tổ hợp từ hai learner trở lên: $2^9-1-9=502$ tổ hợp, tương ứng 4\,016 tổ hợp-phương pháp. Tìm kiếm được tổ chức theo Full Fine-Tuning-only, PEFT-only và hybrid. Dự đoán validation được chấm bằng patient-grouped stratified 4-fold cross-validation với năm lần lặp trên năm seed. Vì xếp hạng toàn cục theo Accuracy sẽ ưu tiên quá nhiều cấu hình hybrid, mỗi trong năm nhóm so sánh chọn tối đa 80 cấu hình theo validation Accuracy: Full Fine-Tuning-only; PEFT-only không có cấu hình của nhóm; PEFT-only có cấu hình của nhóm; hybrid không có cấu hình của nhóm; và hybrid có một pool cho phép cấu hình của nhóm. Các nhóm giao nhau; sau khi khử cấu hình trùng, 305 cấu hình được đánh giá trên test qua năm seed.
+Tám phương pháp được khảo sát gồm hard voting, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest. Với quy tắc chỉ giữ tổ hợp từ hai learner trở lên, chín learner tạo ra $2^9-1-9=502$ tổ hợp, hay 4\,016 cấu hình khi nhân với tám phương pháp. Validation predictions được đánh giá bằng patient-grouped stratified 4-fold cross-validation, lặp năm lần trên năm seed. Một bảng xếp hạng toàn cục theo Accuracy dễ để hybrid chiếm gần hết shortlist; thay vào đó, mỗi nhóm trong năm nhóm so sánh chọn tối đa 80 cấu hình theo validation Accuracy. Các nhóm có giao nhau, nên sau khử trùng lặp còn 305 cấu hình được đem đánh giá test qua năm seed.
 
 \subsection{Ba cấu hình có Accuracy test cao nhất trong mỗi nhóm}
-Bảng dưới đây hiển thị ba cấu hình có Accuracy test trung bình cao nhất trong từng Top-80 đã được chọn bằng validation. Các con số là mean $\pm$ sample SD trên năm seed; QWK, macro AUC và macro F1 được ghi theo phần trăm. Xếp hạng theo test chỉ dùng để trình bày các cấu hình trong danh sách đã khóa, không dùng để chọn mô hình cuối. Vì vậy, đây là mô tả hậu nghiệm của shortlist chứ không phải đánh giá độc lập cho một cấu hình mới.
+Bảng dưới đây cho thấy ba cấu hình có Accuracy test trung bình cao nhất trong mỗi Top-80 đã chọn bằng validation. Số liệu là mean $\pm$ sample SD trên năm seed; QWK, macro AUC và macro F1 được ghi theo phần trăm. Test chỉ sắp thứ tự các cấu hình đã khóa để trình bày, không quyết định cấu hình cuối. Nói cách khác, bảng mô tả shortlist hậu nghiệm, chứ không phải một lần đánh giá độc lập cho mô hình mới.
 
 \begin{table}[p]
   \centering
@@ -176,7 +176,7 @@ Bảng dưới đây hiển thị ba cấu hình có Accuracy test trung bình c
   \end{tabularx}
 \end{table}
 
-Trong nhóm PEFT có Ours, cấu hình weighted-soft ở hạng ba gồm AdaptFormer, ConvPass, DVPT và cấu hình của nhóm. Trọng số học trên validation có mean $\pm$ sample SD lần lượt là $0.314\pm0.156$, $0.181\pm0.211$, $0.057\pm0.076$ và $0.447\pm0.196$. Trọng số của cấu hình Ours là lớn nhất trong tổ hợp này và dương qua các seed; nó cho thấy mô hình có thể bổ sung cho các baseline trong phép trộn cụ thể này, nhưng không chứng minh quan hệ nhân quả. Accuracy của Best Ours đơn lẻ là $67.14\%$ theo kết quả đã báo cáo. Nhóm PEFT có Ours đạt $67.84\%$ ở hàng đứng đầu, chỉ cao hơn nhóm Full-FT-only ở mức mô tả ($67.62\%$); không có kiểm định ghép cặp hay kết luận ý nghĩa thống kê.
+Trong nhóm PEFT có Ours, tổ hợp weighted-soft hạng ba gồm AdaptFormer, ConvPass, DVPT và cấu hình của nhóm. Trọng số fit trên validation có mean $\pm$ sample SD lần lượt là $0.314\pm0.156$, $0.181\pm0.211$, $0.057\pm0.076$ và $0.447\pm0.196$. Ours có trọng số trung bình lớn nhất và dương qua các seed; đó là dấu hiệu nó bổ sung cho các baseline trong phép trộn này, không phải bằng chứng về quan hệ nhân quả. Best Ours đơn lẻ đạt Accuracy $67.14\%$. Hàng đầu của nhóm PEFT có Ours đạt $67.84\%$, nhỉnh hơn Full-FT-only ($67.62\%$) ở mức mô tả; chưa có kiểm định ghép cặp để kết luận khác biệt có ý nghĩa thống kê.
 
 Pool mang tên “có Ours” cho phép các tổ hợp có và không có learner Ours; vì vậy một số hàng xếp hạng cao trong pool đó không chứa Ours. Hàng $^\dagger$ có trọng số 3DINO-FT bằng 0; các mô hình có trọng số 0 có thể tạo ra nhiều cấu hình danh nghĩa nhưng cùng dự đoán ensemble. Các trùng lặp này không phải bằng chứng độc lập. Hard voting tạo xác suất one-hot nên macro AUC không so sánh trực tiếp với các phương pháp dùng xác suất mềm.
 

@@ -7,6 +7,7 @@ The bibliography was selected for direct relevance to the current work:
 - PEFT and prompt learning: VPT; LoRA; AdaptFormer; ConvPass; DA-VPT; DVPT; EVP; SSF; CBAM.
 - Cross-layer information flow and CNN baselines: DenseNet; DenseFormer; ResNet; MoCo.
 - Metric learning and prediction combination: Proxy Anchor; Cohen's agreement coefficient; Hanley & McNeil; Dietterich; Wolpert.
+- Additional knee-MRI, volumetric-pretraining, prompting, and medical-Transformer context was selected from reference lists in the supplied predecessor and method papers. The predecessor papers themselves remain excluded.
 
 ## Crossref checks
 
@@ -37,6 +38,26 @@ The DOI-bearing records below were checked through the Crossref works API for ti
 | he2020moco | 10.1109/CVPR42600.2020.00975 |
 | he2016resnet | 10.1109/CVPR.2016.90 |
 | woo2018cbam | 10.1007/978-3-030-01234-2_1 |
+| altman1986criteria | 10.1002/art.1780290816 |
+| hunter2011moaks | 10.1016/j.joca.2011.05.004 |
+| schiratti2021progression | 10.1186/s13075-021-02634-4 |
+| berrimi2024multiview | 10.1016/j.compmedimag.2024.102371 |
+| panfilov2025multimodal | 10.1109/JBHI.2025.3536170 |
+| caron2021dino | 10.1109/ICCV48922.2021.00951 |
+| he2022mae | 10.1109/CVPR52688.2022.01553 |
+| tang2022swin3dssl | 10.1109/CVPR52688.2022.02007 |
+| deng2009imagenet | 10.1109/CVPR.2009.5206848 |
+| kornblith2019transfer | 10.1109/CVPR.2019.00277 |
+| guida2023multimodal | 10.1007/s00521-023-08214-8 |
+| alexopoulos2023early | 10.1016/j.ostima.2023.100112 |
+| tolpadi2020tkr | 10.1038/s41598-020-63395-9 |
+| chen2023mim3d | 10.1109/WACV56688.2023.00201 |
+| wang2022l2p | 10.1109/CVPR52688.2022.00024 |
+| wang2022dualprompt | 10.1007/978-3-031-19809-0_36 |
+| hatamizadeh2022unetr | 10.1109/WACV51458.2022.00181 |
+| pedoia2018cnn | 10.1002/jmri.26246 |
+
+The report currently contains 45 distinct bibliography records, and all 45 are cited in Chapters 1--2. The 18 additions above were selected for relevance to knee MRI/OA, volumetric medical imaging, 2D-to-3D/3D Transformer context, self-supervised pretraining, or prompt learning. For `pedoia2018cnn`, Crossref records online publication in 2018 and print publication in 2019; the BibTeX year follows the 2019 volume 49, issue 2 citation.
 
 Crossref confirms the DenseNet CVPR 2017 page range as 2261--2269; the earlier draft had an incorrect range and has been corrected. The SSF record confirms pages 109--123. ConvPass is indexed with both the ECAI 2024 event and the *Frontiers in Artificial Intelligence and Applications* series (IOS Press); the BibTeX entry retains both fields. DenseFormer metadata uses the NeurIPS 2024 record, not an unrelated paper with the same name. The 2D-to-3D I3D paper uses DOI 10.1109/CVPR.2017.502 and pages 4724--4733.
 
