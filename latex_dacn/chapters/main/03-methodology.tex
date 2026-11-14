@@ -2,7 +2,7 @@
 \label{chap:methodology}
 
 \section{Tổng quan hướng tiếp cận}
-EViKO thích nghi Vision Transformer tiền huấn luyện để phân loại năm mức KL từ MRI gối, đồng thời giữ cố định phần backbone lớn. Trên 3DINO ViT-L/24, hai adapter CNN 3D hiệu chỉnh đặc trưng ở hai thời điểm: trước và sau attention. DenseBus đưa ngữ cảnh adapter từ các tầng trước đến tầng sau, còn prompt thị giác nhận biết phân phối học cùng metric guidance theo nhãn KL. Chúng tôi đối chiếu hai cách truyền lịch sử qua DenseBus: tổng có trọng số học được và ghép nối. Song song đó, ViT-L/16 ImageNet-21k được chuyển từ 2D sang 3D để mở rộng phép so sánh backbone. Cuối cùng, ta kiểm tra xem các mô hình có thực sự mắc những lỗi khác nhau hay không bằng cách kết hợp dự đoán của chúng.
+EViKO thích nghi Vision Transformer tiền huấn luyện để phân loại năm mức KL từ MRI gối, đồng thời giữ cố định phần backbone lớn. Trên 3DINO ViT-L/24, hai adapter CNN 3D hiệu chỉnh đặc trưng ở hai thời điểm: trước và sau attention. DenseBus dùng tổng có trọng số học được để đưa ngữ cảnh adapter từ các tầng trước đến tầng sau, còn prompt thị giác nhận biết phân phối học cùng metric guidance theo nhãn KL. Song song đó, ViT-L/16 ImageNet-21k được chuyển từ 2D sang 3D để mở rộng phép so sánh backbone. Cuối cùng, ta kiểm tra xem các mô hình có thực sự mắc những lỗi khác nhau hay không bằng cách kết hợp dự đoán của chúng.
 
 \placeholderfigure[4.4cm]{Sơ đồ pipeline tổng thể: MRI 3D, tiền xử lý, patch embedding, backbone đóng băng, adapter trước/sau, hai DenseBus riêng, deep prompt và đầu phân loại. Nên phân biệt backbone 3DINO với nhánh ViT-L/16 được chuyển từ 2D.}{fig:overall-method}
 
@@ -38,7 +38,7 @@ Với mỗi volume, nền được ước lượng bằng percentile thứ 20. T
 
 \section{Backbone và chuyển đổi 2D-to-3D}
 \subsection{Backbone 3DINO}
-3DINO là backbone Vision Transformer-Large được tiền huấn luyện tự giám sát trực tiếp trên dữ liệu y khoa 3D quy mô lớn \cite{xu2025generalizable3d}. Mô hình có embedding 1024 chiều, 24 block Transformer và 16 head attention. Trong đồ án, backbone giữ nguyên trọng số pretrained; phần được học gồm hai adapter, các tham số DenseBus, deep prompt và đầu phân loại.
+3DINO là backbone Vision Transformer-Large được tiền huấn luyện tự giám sát trực tiếp trên dữ liệu y khoa 3D quy mô lớn~\cite{xu2025generalizable3d}. Mô hình có embedding 1024 chiều, 24 block Transformer và 16 head attention. Trong đồ án, backbone giữ nguyên trọng số pretrained; phần được học gồm hai adapter, các tham số DenseBus, deep prompt và đầu phân loại.
 
 \subsection{Inflate ViT-L/16 ImageNet-21k}
 ViT-L/16 ImageNet-21k có patch kernel 2D kích thước không gian $16\times16$ và ba kênh màu. Đầu vào MRI có một kênh. Trước khi mở rộng chiều sâu, bộ lọc RGB được tổng hợp bằng phép cộng theo kênh:
@@ -80,12 +80,12 @@ Gọi $a^{\mathrm{pre}}_j$ và $a^{\mathrm{post}}_j$ là đầu ra bottleneck c�
 \end{equation}
 trong đó $M$ là causal mask loại các vị trí hiện tại và tương lai. Nhánh sau attention có công thức tương tự với ma trận trọng số riêng. Ở tầng đầu tiên, lịch sử rỗng nên không có ngữ cảnh DenseBus.
 
-Với phép ghép nối, các tensor lịch sử trong cửa sổ được nối theo chiều đặc trưng trước khi qua phép chiếu giảm chiều của adapter. Cách này giữ các tín hiệu tầng riêng cho đến bước chiếu, nhưng làm đầu vào lớn hơn. Tổng có trọng số gọn hơn: kích thước bottleneck không đổi, còn mức đóng góp của từng tầng được học. Dù chọn cách nào, DenseBus chỉ truyền đặc trưng adapter; các residual chính của backbone vẫn giữ nguyên.
+Các trọng số được chuẩn hóa bằng softmax trên những tầng quá khứ hợp lệ, nên tổng đóng góp bằng một và không truy cập thông tin từ tầng hiện tại hoặc tầng tương lai. Kích thước biểu diễn bottleneck không đổi theo số tầng lịch sử. DenseBus chỉ truyền đặc trưng adapter; các residual chính của backbone vẫn giữ nguyên.
 
 \section{Prompt thị giác nhận biết phân phối và metric guidance}
 Mỗi block có năm token prompt học được và đưa chúng vào chuỗi ngay trước multi-head self-attention (MHSA). Prompt lẫn token ảnh cùng tham gia các phép chiếu $Q,K,V$; chúng không có một luồng attention tách biệt. Sau MHSA, token ảnh tiếp tục đi qua backbone còn prompt của block đó được bỏ đi, không truyền thẳng sang block kế tiếp. Đầu phân loại vẫn đọc CLS sau chuẩn hóa cuối, chứ không nối prompt vào vector phân loại.
 
-Mục tiêu phân loại dùng focal loss. Metric guidance theo hướng DA-VPT dùng một hàm kiểu Proxy-Anchor để so sánh phép chiếu $Q$ của prompt với hai biểu diễn lấy từ đầu ra nhánh MHSA: trung bình các patch token và token CLS. Với năm prompt và năm lớp, ánh xạ prompt--lớp là một-một theo chỉ số lớp. Gọi $P_Q$ là các proxy prompt sau phép chiếu $Q$, $A_{\mathrm{patch}}$ là trung bình đầu ra patch và $A_{\mathrm{CLS}}$ là đầu ra CLS của MHSA; mục tiêu của mô hình là:
+Mục tiêu phân loại dùng focal loss. Metric guidance lấy cảm hứng từ DA-VPT~\cite{ren2025davpt} và dùng một hàm kiểu Proxy-Anchor để so sánh phép chiếu $Q$ của prompt với hai biểu diễn lấy từ đầu ra nhánh MHSA: trung bình các patch token và token CLS. Với năm prompt và năm lớp, ánh xạ prompt--lớp là một-một theo chỉ số lớp. Gọi $P_Q$ là các proxy prompt sau phép chiếu $Q$, $A_{\mathrm{patch}}$ là trung bình đầu ra patch và $A_{\mathrm{CLS}}$ là đầu ra CLS của MHSA; mục tiêu của mô hình là:
 \begin{equation}
   \mathcal{L} =
   \mathcal{L}_{\mathrm{focal}}+
@@ -93,14 +93,14 @@ Mục tiêu phân loại dùng focal loss. Metric guidance theo hướng DA-VPT 
   \lambda\mathcal{L}_{\mathrm{PA}}(P_Q,A_{\mathrm{CLS}},y),
   \label{eq:full-loss}
 \end{equation}
-trong đó $\mathcal{L}_{\mathrm{PA}}$ là biến thể Proxy-Anchor có xét ánh xạ lớp của prompt \cite{kim2020proxyanchor}; $y$ là nhãn KL của volume. Năm prompt được ánh xạ một-một với năm grade. Metric terms được áp dụng ở block cuối trong cấu hình nhiều seed chính, với $\beta=\lambda=0.05$, margin $0.1$ và hệ số co giãn $32$. Focal loss dùng $\gamma=1.2$ để giảm ảnh hưởng của các ví dụ dễ \cite{lin2020focal}. Đây là cấu hình metric-guided deep prompt của đồ án, lấy cảm hứng từ DA-VPT nhưng không tái lập nguyên xi toàn bộ phương pháp và giao thức của bài báo.
+trong đó $\mathcal{L}_{\mathrm{PA}}$ là biến thể Proxy-Anchor có xét ánh xạ lớp của prompt~\cite{kim2020proxyanchor}; $y$ là nhãn KL của volume. Năm prompt được ánh xạ một-một với năm grade. Metric terms được áp dụng ở block cuối trong cấu hình nhiều seed chính, với $\beta=\lambda=0.05$, margin $0.1$ và hệ số co giãn $32$. Focal loss dùng $\gamma=1.2$ để giảm ảnh hưởng của các ví dụ dễ~\cite{lin2020focal}. Đây là cấu hình metric-guided deep prompt của đồ án, lấy cảm hứng từ DA-VPT nhưng không tái lập nguyên xi toàn bộ phương pháp và giao thức của bài báo.
 
 Các prompt học từ dữ liệu train và mục tiêu metric; chúng không phải nhãn do một bộ định vị tổn thương tạo ra. Cần nhớ thêm một giới hạn thực tế: batch vật lý nhỏ và nhãn lệch lớp khiến một bước cập nhật có thể thiếu một vài grade. Vì thế, hiệu quả của metric guidance cần được đọc cùng bối cảnh lấy mẫu này.
 
 \section{Đầu phân loại và các biến thể đối chứng}
-Đầu phân loại chính dùng vector CLS sau chuẩn hóa cuối cùng để tạo logits cho năm lớp. Các đối chứng thay đổi một thành phần tại một thời điểm: bỏ DenseBus nhưng giữ adapter; bỏ metric loss nhưng giữ prompt; bỏ prompt; hoặc thay phương thức tổng hợp DenseBus. Một nhánh vanilla DVPT với 50 prompt là phương pháp prompt khác, không dùng chung các prompt metric-guided nói trên.
+Đầu phân loại chính dùng vector CLS sau chuẩn hóa cuối cùng để tạo logits cho năm lớp. Các đối chứng thay đổi một thành phần tại một thời điểm: bỏ DenseBus nhưng giữ adapter; bỏ metric loss nhưng giữ prompt; hoặc bỏ prompt. Một nhánh vanilla DVPT với 50 prompt là phương pháp prompt khác, không dùng chung các prompt metric-guided nói trên.
 
-Mỗi đối chứng tháo hoặc thay một mắt xích để soi một câu hỏi riêng: có DenseBus hay không kiểm tra tác dụng của lịch sử adapter; concat so với weighted sum kiểm tra cách gộp lịch sử; bật hay tắt metric loss kiểm tra tín hiệu metric trên prompt. Nhưng một khác biệt giữa hai hàng kết quả chưa tự nó chứng minh nguyên nhân, nhất là khi seed, backbone hoặc pipeline không trùng nhau.
+Mỗi đối chứng tháo một mắt xích để soi câu hỏi riêng: có hay không DenseBus kiểm tra tác dụng của lịch sử adapter; bật hay tắt metric loss kiểm tra tín hiệu metric trên prompt; giữ hoặc bỏ prompt kiểm tra vai trò của nhánh prompt. Một khác biệt giữa hai hàng kết quả chưa tự nó chứng minh nguyên nhân, nhất là khi seed, backbone hoặc pipeline không trùng nhau.
 
 \section{Mô hình ensemble}
 Với $M$ thành phần và vector xác suất năm lớp $p_m(x)$, hard voting lấy lớp có số phiếu lớn nhất. Soft mean tính:

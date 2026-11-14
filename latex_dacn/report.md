@@ -32,6 +32,19 @@ open issues. It is not part of the rendered thesis.
   engaging academic narrative while keeping a research-report register. Use
   light, precise turns of phrase; avoid slang and avoid making the text sound
   like a paper abstract stitched together from citations.
+- Citation typography is controlled by the HCMUT template (`natbib` renders
+  superscript citations); citation placement in a sentence is controlled by
+  the location of each `\cite{...}` command. Put each citation immediately
+  after the specific work or claim it supports, especially when discussing
+  several papers in one paragraph. Do not collect unrelated citations at the
+  end of a long sentence.
+- Present DenseBus weighted sum as the primary design and report configuration.
+  Mention DenseBus concat only in experimental result comparison tables and
+  the analysis directly interpreting those comparisons. Omit it from the
+  background description of the proposed method, methodology narrative,
+  objectives, conclusion, and non-result parameter tables. When comparison is
+  necessary, lead with weighted sum and report the measured differences
+  accurately; do not imply that it scored higher when it did not.
 - The user requested at least 36 relevant cited papers and Crossref checks.
   The expanded Chapters 1--2 now cite 45 distinct works. Eighteen records were
   added after selecting relevant studies from the supplied EViKO/GAViKO

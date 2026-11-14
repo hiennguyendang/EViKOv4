@@ -23,16 +23,16 @@ Các thí nghiệm chính dùng 8\,149 thể tích MRI: 5\,698 mẫu train, 815 
 \end{table}
 
 \subsection{Chỉ số đánh giá}
-Accuracy đo tỷ lệ dự đoán đúng. Do KL có thứ tự, báo cáo thêm quadratic weighted kappa (QWK), trong đó lỗi giữa các lớp xa bị phạt nhiều hơn lỗi giữa hai lớp kề nhau \cite{cohen1960agreement}. Macro F1 tính trung bình F1 theo lớp. Macro AUC là trung bình ROC-AUC one-vs-rest trên năm lớp, tính từ xác suất dự đoán \cite{hanley1982meaning}. MAE và RMSE tính trên chỉ số lớp 0--4; Accuracy lệch tối đa một mức ghi nhận dự đoán đúng hoặc lệch một grade. Tất cả metric cho một run phải lấy từ cùng checkpoint.
+Accuracy đo tỷ lệ dự đoán đúng. Do KL có thứ tự, báo cáo thêm quadratic weighted kappa (QWK), trong đó lỗi giữa các lớp xa bị phạt nhiều hơn lỗi giữa hai lớp kề nhau~\cite{cohen1960agreement}. Macro F1 tính trung bình F1 theo lớp. Macro AUC là trung bình ROC-AUC one-vs-rest trên năm lớp, tính từ xác suất dự đoán~\cite{hanley1982meaning}. MAE và RMSE tính trên chỉ số lớp 0--4; Accuracy lệch tối đa một mức ghi nhận dự đoán đúng hoặc lệch một grade. Tất cả metric cho một run phải lấy từ cùng checkpoint.
 
 \subsection{Đối chứng và quy tắc chọn}
-Các nhóm so sánh gồm CNN fine-tune toàn bộ sau tiền huấn luyện MoCo v2-style \cite{he2020moco,chen2020mocov2}; backbone 3DINO với/không DenseBus và/hoặc prompt; các baseline PEFT; và ImageNet-21k ViT-L/16 sau chuyển đổi 2D-to-3D với các biến thể DenseBus/prompt. Bảng chính chỉ tổng hợp nhóm có đủ kết quả cho các seed đã khai báo; cấu hình một seed được ghi rõ là pilot.
+Các nhóm so sánh gồm CNN fine-tune toàn bộ sau tiền huấn luyện MoCo~\cite{he2020moco}, với các thành phần của recipe MoCo v2~\cite{chen2020mocov2}; backbone 3DINO với/không DenseBus và/hoặc prompt; các baseline PEFT; và ImageNet-21k ViT-L/16 sau chuyển đổi 2D-to-3D với các biến thể DenseBus/prompt. Bảng chính chỉ tổng hợp nhóm có đủ kết quả cho các seed đã khai báo; cấu hình một seed được ghi rõ là pilot.
 
 Trong mọi thí nghiệm được báo cáo, checkpoint được chọn theo Accuracy validation, sau đó test được đánh giá cho checkpoint đó. Các bảng nhiều seed báo cáo trung bình và độ lệch chuẩn mẫu giữa seed. Độ lệch chuẩn giữa seed không phải khoảng tin cậy theo bệnh nhân và cũng không thay thế bootstrap hay đánh giá ngoài tập dữ liệu.
 
 \section{Kết quả mô hình đơn}
 \subsection{So sánh DenseBus và deep prompt trên 3DINO}
-\Cref{tab:3dino-main} đặt cạnh nhau các cấu hình đã có nhiều seed. DenseBus concat cùng deep prompt metric-guided đạt Accuracy $67.24\pm0.40\%$, QWK $82.07\pm0.47\%$ và macro AUC $89.46\pm0.26\%$; cấu hình weighted sum cùng prompt đạt Accuracy $67.16\pm0.54\%$. Hai kết quả khá sát nhau. Chênh lệch 0.08 điểm phần trăm chưa đủ để gọi một phép trộn là bên thắng, nhất là khi độ phân tán giữa seed lớn hơn khoảng cách ấy.
+\Cref{tab:3dino-main} đặt cạnh nhau các cấu hình đã có nhiều seed; cấu hình trọng tâm là 3DINO với DenseBus tổng có trọng số học được và metric-guided deep prompt. Cấu hình này đạt Accuracy $67.16\pm0.54\%$, QWK $81.76\pm0.37\%$ và macro AUC $89.22\pm0.34\%$. Bảng giữ các cấu hình đối chứng để phép so sánh cách tổng hợp DenseBus có thể được đọc trực tiếp; chênh lệch nhỏ giữa chúng cần được xem cùng độ biến thiên giữa seed.
 
 \begin{table}[htbp]
   \centering
@@ -48,14 +48,14 @@ Trong mọi thí nghiệm được báo cáo, checkpoint được chọn theo Ac
     DenseNet121, MoCo v2-style rồi fine-tune toàn bộ & 5 & $66.97\pm0.58$ & $82.60\pm0.61$ & $89.56\pm0.36$ \\
     3DINO, không adapter, metric-guided prompt & 5 & $59.43\pm1.31$ & $72.66\pm1.15$ & $84.77\pm0.44$ \\
     3DINO, hai adapter, không DenseBus, metric-guided prompt & 5 & $66.81\pm1.08$ & $81.90\pm1.10$ & $89.21\pm0.64$ \\
-    3DINO, DenseBus concat, không prompt & 5 & $66.33\pm0.56$ & $81.20\pm0.69$ & $89.16\pm0.17$ \\
     3DINO, DenseBus weighted sum, không prompt & 5 & $66.31\pm0.73$ & $81.23\pm0.86$ & $89.20\pm0.33$ \\
-    3DINO, DenseBus concat, metric-guided deep prompt \cite{ren2025davpt} & 5 & $67.24\pm0.40$ & $82.07\pm0.47$ & $89.46\pm0.26$ \\
-    3DINO, DenseBus weighted sum, metric-guided deep prompt & 5 & $67.16\pm0.54$ & $81.76\pm0.37$ & $89.22\pm0.34$ \\
-    3DINO, DenseBus concat, deep prompt, metric loss off & 5 & $66.34\pm0.72$ & $81.20\pm0.40$ & $89.24\pm0.27$ \\
+    3DINO, DenseBus concat, không prompt & 5 & $66.33\pm0.56$ & $81.20\pm0.69$ & $89.16\pm0.17$ \\
     3DINO, DenseBus weighted sum, deep prompt, metric loss off & 5 & $66.67\pm0.92$ & $80.90\pm1.70$ & $89.08\pm0.38$ \\
-    3DINO, DenseBus concat, vanilla dynamic prompt & 5 & $67.32\pm0.49$ & $82.27\pm0.47$ & $89.58\pm0.25$ \\
+    \textbf{3DINO, DenseBus weighted sum, metric-guided deep prompt \cite{ren2025davpt}} & \textbf{5} & \textbf{$67.16\pm0.54$} & \textbf{$81.76\pm0.37$} & \textbf{$89.22\pm0.34$} \\
+    3DINO, DenseBus concat, metric-guided deep prompt & 5 & $67.24\pm0.40$ & $82.07\pm0.47$ & $89.46\pm0.26$ \\
     3DINO, DenseBus weighted sum, vanilla dynamic prompt & 5 & $67.20\pm0.62$ & $82.07\pm0.57$ & $89.61\pm0.14$ \\
+    3DINO, DenseBus concat, deep prompt, metric loss off & 5 & $66.34\pm0.72$ & $81.20\pm0.40$ & $89.24\pm0.27$ \\
+    3DINO, DenseBus concat, vanilla dynamic prompt & 5 & $67.32\pm0.49$ & $82.27\pm0.47$ & $89.58\pm0.25$ \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -88,7 +88,7 @@ Các CNN MoCo không phải vai phụ trong phép so sánh này. ResNet dùng c�
   \end{tabularx}
 \end{table}
 
-Trong các baseline PEFT đủ năm seed, AdaptFormer và ConvPass có Accuracy trung bình cao nhất, lần lượt $66.12\%$ và $66.04\%$. Cấu hình 3DINO + DenseBus concat + metric-guided prompt đạt $67.24\%$ với khoảng 3.51 triệu tham số trainable. Hàng EVP dùng bộ tạo prompt nhận cả đặc trưng patch lẫn đặc trưng ảnh miền tần số; đây là biến thể được đánh giá trong đồ án. Các khoảng cách trong bảng là quan sát giữa các thí nghiệm, không phải phép đo riêng tác động kiến trúc: nhóm PEFT chạy trên máy 80 GB và nhóm DenseBus trên máy 20 GB có số worker khác nhau, mà worker lại tham gia augmentation.
+Trong các baseline PEFT đủ năm seed, AdaptFormer và ConvPass có Accuracy trung bình cao nhất, lần lượt $66.12\%$ và $66.04\%$. Cấu hình trọng tâm 3DINO + DenseBus tổng có trọng số học được + metric-guided prompt đạt Accuracy $67.16\pm0.54\%$ với khoảng 2.92 triệu tham số trainable. Hàng EVP dùng bộ tạo prompt nhận cả đặc trưng patch lẫn đặc trưng ảnh miền tần số; đây là biến thể được đánh giá trong đồ án. Các khoảng cách trong bảng là quan sát giữa các thí nghiệm, không phải phép đo riêng tác động kiến trúc: nhóm PEFT chạy trên máy 80 GB và nhóm DenseBus trên máy 20 GB có số worker khác nhau, mà worker lại tham gia augmentation.
 
 \subsection{Chuyển ViT-L ImageNet-21k sang 3D}
 Mỗi cấu hình ViT-L/16 PEFT trong nhóm sáu cấu hình hiện chỉ có một seed. Vì thế, bảng dưới đây là kết quả pilot: chưa có độ lệch chuẩn và chưa thể đặt độ ổn định của chúng ngang hàng với các cấu hình 3DINO năm seed.
@@ -103,17 +103,17 @@ Mỗi cấu hình ViT-L/16 PEFT trong nhóm sáu cấu hình hiện chỉ có m�
     \toprule
     \textbf{Cấu hình} & \textbf{Seed} & \textbf{Acc. (\%)} & \textbf{QWK ($\times100$)} & \textbf{Macro AUC (\%)} & \textbf{Params} \\
     \midrule
-    DenseBus concat & 42 & 66.44 & 81.60 & 88.90 & 3\,385\,429 \\
-    DenseBus concat + metric-guided deep prompt & 42 & 66.93 & 82.30 & 89.16 & 3\,508\,309 \\
-    DenseBus concat + vanilla dynamic prompt & 42 & 67.30 & 82.30 & 88.99 & 4\,495\,973 \\
     DenseBus weighted sum & 42 & 65.71 & 81.50 & 88.71 & 2\,796\,757 \\
     DenseBus weighted sum + metric-guided deep prompt & 42 & 65.04 & 78.60 & 88.75 & 2\,919\,637 \\
     DenseBus weighted sum + vanilla dynamic prompt & 42 & 65.71 & 81.20 & 88.81 & 3\,907\,301 \\
+    DenseBus concat & 42 & 66.44 & 81.60 & 88.90 & 3\,385\,429 \\
+    DenseBus concat + metric-guided deep prompt & 42 & 66.93 & 82.30 & 89.16 & 3\,508\,309 \\
+    DenseBus concat + vanilla dynamic prompt & 42 & 67.30 & 82.30 & 88.99 & 4\,495\,973 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Trong pilot này, concat + vanilla dynamic prompt đứng đầu về Accuracy với $67.30\%$, tiếp đến là concat + metric-guided prompt với $66.93\%$. Weighted sum + metric-guided prompt thấp hơn ở seed này. Một seed và một backbone khác chưa đủ để phân xử prompt hay backbone nào tốt hơn; các con số trước mắt chỉ giúp chọn hướng cần chạy thêm.
+Trong ba cấu hình weighted sum của pilot này, vanilla dynamic prompt và bản không prompt cùng đạt Accuracy $65.71\%$, còn metric-guided prompt đạt $65.04\%$. Ở các cặp đối chiếu trong bảng, hai cấu hình weighted sum có prompt thấp hơn các cấu hình cùng loại prompt còn lại (Accuracy $66.93\%$ với metric-guided prompt và $67.30\%$ với vanilla dynamic prompt). Đây mới là một seed trên backbone ViT-L/16; kết quả chỉ định hướng thí nghiệm tiếp theo, chưa phân xử được cách tổng hợp hay loại prompt.
 
 \subsection{Các kết quả theo lớp}
 Chênh lệch giữa Accuracy và các metric macro cho thấy cần xem kết quả theo từng mức KL, đặc biệt là lớp hiếm. Các số precision, recall, F1, support và AUC từng lớp chưa được tổng hợp vào một bảng đã kiểm tra xuyên suốt đúng các checkpoint được báo cáo; do đó để trống ở bản nháp này.
@@ -136,7 +136,7 @@ Chênh lệch giữa Accuracy và các metric macro cho thấy cần xem kết q
   \end{tabular}
 \end{table}
 
-\placeholderfigure[4.6cm]{Confusion matrix chuẩn hóa theo hàng của cấu hình 3DINO + DenseBus concat + metric-guided deep prompt, nên đặt số lượng mẫu trong từng ô và ghi rõ seed hoặc cách trung bình.}{fig:confusion-main}
+\placeholderfigure[4.6cm]{Confusion matrix chuẩn hóa theo hàng của cấu hình chính 3DINO + DenseBus tổng có trọng số học được + metric-guided deep prompt; nên đặt số lượng mẫu trong từng ô và ghi rõ seed hoặc cách trung bình.}{fig:confusion-main}
 
 \section{Kết quả ensemble}
 \subsection{Ứng viên, phương pháp và quy trình chọn}
@@ -184,17 +184,15 @@ Pool mang tên “có Ours” cho phép các tổ hợp có và không có learn
 
 \section{Thảo luận}
 \subsection{DenseBus và metric-guided prompt}
-Khi không có prompt, DenseBus concat và weighted sum cho kết quả trung bình gần như tương đương. So với cấu hình có cùng deep prompt nhưng tắt metric loss, cấu hình có metric guidance tăng Accuracy quan sát được 0.90 điểm phần trăm với concat và 0.49 điểm với weighted sum. So với cấu hình không prompt, mức chênh lần lượt là 0.91 và 0.85 điểm phần trăm; phép so sánh này gộp tác động của prompt và metric loss nên không tách riêng hai yếu tố. Các khác biệt này là mô tả trên năm seed, chưa có kiểm định thống kê ghép cặp.
+Ở cấu hình trọng tâm DenseBus tổng có trọng số học được, metric-guided deep prompt đạt Accuracy $67.16\%$. So với cùng cấu hình prompt nhưng tắt metric loss, mức tăng quan sát được là 0.49 điểm phần trăm; so với cấu hình không prompt, chênh lệch là 0.85 điểm. Trong phép đối chiếu trực tiếp ở \Cref{tab:3dino-main}, hàng concat + metric-guided prompt đạt Accuracy $67.24\pm0.40\%$, QWK $82.07\pm0.47\%$ và macro AUC $89.46\pm0.26\%$: nhỉnh hơn lần lượt 0.08, 0.31 và 0.24 điểm phần trăm so với cấu hình trọng tâm. Đổi lại, weighted sum có khoảng 2.92 triệu tham số trainable, so với 3.51 triệu ở đối chứng. Các khác biệt chỉ mang tính mô tả, chưa có kiểm định thống kê ghép cặp; do đó kết quả ủng hộ việc giữ weighted sum làm thiết kế chính gọn hơn, chứ chưa chứng minh nó vượt trội về hiệu năng.
 
-Concat + metric-guided prompt có Accuracy và QWK cao hơn weighted sum + metric-guided prompt trong nhóm kết quả nhiều seed, nhưng độ chênh Accuracy 0.08 điểm phần trăm là nhỏ. Weighted sum dùng ít tham số trainable hơn (khoảng 2.92 triệu so với 3.51 triệu ở concat) vì không cần chiếu đầu vào concat đã mở rộng. Do khác biệt hiệu năng nhỏ và chưa có kiểm định ghép cặp, lựa chọn giữa hai phép trộn cần cân nhắc cả độ gọn, độ ổn định và mục tiêu chính.
-
-Vanilla dynamic prompt trên concat đạt Accuracy trung bình 67.32\%, nhỉnh hơn biến thể metric-guided trong bảng 3DINO. Đây là so sánh giữa hai thiết kế prompt khác nhau và không chứng minh rằng metric guidance kém hơn nói chung. Chúng khác nhau về số lượng prompt, đường cập nhật và đầu ra; cần một ablation được kiểm soát theo cùng seed và cùng backbone để cô lập nguyên nhân.
+Trong các cấu hình weighted sum, vanilla dynamic prompt đạt Accuracy trung bình $67.20\%$, sát với $67.16\%$ của metric-guided prompt. Hai nhánh khác nhau về số prompt, đường cập nhật và đầu ra, nên đây không phải ablation cô lập tác động của metric loss.
 
 \subsection{Backbone 3DINO so với ViT-L/16 chuyển từ 2D}
 3DINO có lợi thế tiền huấn luyện trên thể tích y khoa; ViT-L/16 tận dụng trọng số ImageNet-21k rồi được inflate sang 3D. Các kết quả ViT-L cho thấy một số cấu hình có điểm số cạnh tranh ở seed 42, nhưng không thể kết luận backbone 2D tương đương hoặc vượt 3DINO vì số seed, cấu hình prompt và độ phân tán khác nhau. Cần chạy lại nhiều seed trước khi xếp hạng hai họ backbone.
 
 \subsection{CNN pretrained và mô hình Transformer}
-DenseNet121 MoCo v2-style fine-tune toàn bộ đạt Accuracy $66.97\pm0.58\%$, gần với cấu hình 3DINO concat + metric prompt. ResNet18 MoCo v2-style đạt $66.70\pm0.64\%$. Kết quả này nhấn mạnh vai trò của baseline CNN và cho thấy chỉ số Accuracy đơn lẻ chưa tách được tác động của dữ liệu tiền huấn luyện, số tham số, thiết kế adapter và mô hình. Phát biểu rằng hệ thống đề xuất “đánh bại CNN” cần được thay bằng so sánh có điều kiện với cùng pipeline, quy tắc chọn checkpoint và nhiều seed.
+DenseNet121 MoCo v2-style fine-tune toàn bộ đạt Accuracy $66.97\pm0.58\%$, gần với cấu hình 3DINO + DenseBus tổng có trọng số học được + metric prompt ($67.16\pm0.54\%$). ResNet18 MoCo v2-style đạt $66.70\pm0.64\%$. Kết quả này nhấn mạnh vai trò của baseline CNN và cho thấy chỉ số Accuracy đơn lẻ chưa tách được tác động của dữ liệu tiền huấn luyện, số tham số, thiết kế adapter và mô hình. Phát biểu rằng hệ thống đề xuất “đánh bại CNN” cần được thay bằng so sánh có điều kiện với cùng pipeline, quy tắc chọn checkpoint và nhiều seed.
 
 \subsection{Diễn giải ensemble}
 Kết quả cho thấy các nhóm có pool cho phép Ours thường có cấu hình đứng đầu nhỉnh hơn các nhóm đối chiếu tương ứng; Best Ours cũng xuất hiện trong các tổ hợp có Accuracy test cao ở cả nhóm PEFT và hybrid. Trong cấu hình weighted-soft của nhóm PEFT có Ours, trọng số của Ours cao nhất trong bốn learner. Đây là dấu hiệu về tính bổ sung dự đoán trong một tổ hợp và một giao thức cụ thể, không tách riêng đóng góp nhân quả của Ours. Weighted-soft cho phép trọng số bằng 0; do đó một số hàng khác nhau về danh sách thành phần nhưng có dự đoán và metric bằng nhau.
