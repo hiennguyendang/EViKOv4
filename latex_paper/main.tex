@@ -1,13 +1,13 @@
 % Wiley New Journal Design v5 manuscript for Computational Intelligence.
 % Compile with XeLaTeX, then BibTeX, followed by two XeLaTeX passes.
-\documentclass[AMA,STIX1COL]{dependency/WileyNJDv5}
+\documentclass[AMA,STIX2COL]{dependency/WileyNJDv5}
 
 % Wiley's embedded appendix code processes class options a second time and
 % re-adds these valid options to LaTeX's unused-option list. Clear them after
 % the class has finished loading, before the begin-document warning is issued.
 \makeatletter
 \@expandtwoargs\@removeelement{AMA}\@unusedoptionlist\@unusedoptionlist
-\@expandtwoargs\@removeelement{STIX1COL}\@unusedoptionlist\@unusedoptionlist
+\@expandtwoargs\@removeelement{STIX2COL}\@unusedoptionlist\@unusedoptionlist
 \makeatother
 
 % The AMA bibliography uses 8.5 pt text; allow Computer Modern to scale to the
@@ -88,8 +88,32 @@
 % Keep each non-floating table and its caption together across page breaks.
 \newenvironment{paperTableBlock}{\par\noindent\begin{minipage}{\textwidth}}{\end{minipage}\par}
 
-% The manuscript is compiled in one-column mode; preserve existing wide-block
-% markup without invoking cuted's two-column-only strip environment.
+% Draft-only figure box used until the authors supply final artwork.
+\newcommand{\paperplaceholder}[3][3.5cm]{%
+  \begin{figure}[!htbp]
+    \centering
+    \fbox{\begin{minipage}[c][#1][c]{0.93\linewidth}
+      \centering\small\textbf{Figure placeholder}\par\medskip
+      #2
+    \end{minipage}}
+    \caption{#3}
+  \end{figure}%
+}
+
+% Wide placeholder for figures that explain the complete model or transfer path.
+\newcommand{\paperplaceholderwide}[3][3.5cm]{%
+  \begin{figure*}[!t]
+    \centering
+    \fbox{\begin{minipage}[c][#1][c]{0.96\textwidth}
+      \centering\small\textbf{Figure placeholder}\par\medskip
+      #2
+    \end{minipage}}
+    \caption{#3}
+  \end{figure*}%
+}
+
+% Preserve the one-column strip fallback; in two-column mode, keep Wiley's
+% native wide-strip environment from cuted.
 \makeatletter
 \if@twocolumn\else
   \renewenvironment{strip}{\begin{center}}{\end{center}}
@@ -109,14 +133,16 @@
 \authormark{Phan et al.}
 \titlemark{EViKO: An Efficient Adaptive Vision Transformer for MRI-Based Knee Osteoarthritis Grading}
 
-\address[1]{\orgname{Ho Chi Minh City University of Technology (HCMUT)},
+\address{\orgname{Ho Chi Minh City University of Technology (HCMUT)},
   \orgaddress{\city{Ho Chi Minh City}, \country{Vietnam}}}
-\address[2]{\orgname{Vietnam National University Ho Chi Minh City (VNU-HCM)},
+\address{\orgname{Vietnam National University Ho Chi Minh City (VNU-HCM)},
   \orgaddress{\city{Ho Chi Minh City}, \country{Vietnam}}}
 % \address[3]{\orgname{Ho Chi Minh City Open University},
 %   \orgaddress{\city{Ho Chi Minh City}, \country{Vietnam}}}
 
-% \corres{Corresponding author: Vuong M. Ngo.\\\textbf{ORCID IDs:} Hien D. Nguyen (\href{https://orcid.org/0009-0006-9330-5760}{0009-0006-9330-5760}); Hoang T.H. Cao (\href{https://orcid.org/0009-0005-9726-6001}{0009-0005-9726-6001}); Vuong M. Ngo (\href{https://orcid.org/0000-0002-8793-0504}{0000-00<PASSWORD>-8793-<PASSWORD>}). \email{vuong.nm@ou.edu.vn or vuong.cs@gmail.com}}
+\corres{Corresponding author: Tho T. Quan. \email{qttho@hcmut.edu.vn}}
+
+% \\\textbf{ORCID IDs:} Hien D. Nguyen (\href{https://orcid.org/0009-0006-9330-5760}{0009-0006-9330-5760}); Hoang T.H. Cao (\href{https://orcid.org/0009-0005-9726-6001}{0009-0005-9726-6001}); Vuong M. Ngo (\href{https://orcid.org/0000-0002-8793-0504}{0000-00<PASSWORD>-8793-<PASSWORD>}).
 
 \abstract[Abstract]{\input{contents/0-abstract-njd}}
 
@@ -133,7 +159,7 @@
 \input{contents/7-conclusion}
 \input{contents/8-more-information}
 
-\bibliography{refs/cas-refs}
+\bibliography{refs/eviko-refs}
 
 \input{contents/9-appendix}
 

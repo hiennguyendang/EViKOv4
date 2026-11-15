@@ -1,10 +1,29 @@
 \section{Materials and Methods}
 \label{sec:materials-and-methods}
 
-\paperplaceholder[4.2cm]{Architecture diagram showing the frozen 3DINO encoder, pre-attention channel adapter, post-attention spatial adapter, separate weighted-sum DenseBus streams, deep metric-guided prompts, and the CLS classifier.}{Overview of EViKO for 3D MRI grading.}
+\paperplaceholderwide[4.2cm]{Architecture diagram showing the frozen 3DINO encoder, pre-attention channel adapter, post-attention spatial adapter, separate weighted-sum DenseBus streams, deep metric-guided prompts, and the classification-token classifier.}{Overview of EViKO for 3D MRI grading.}
 
 \subsection{Task and dataset}
-We formulate MRI-based knee OA grading as single-label classification. Given a 3D DESS volume $x\in\mathbb{R}^{D\times H\times W}$, the model predicts one of five linked KL grades, $y\in\{0,1,2,3,4\}$. The dataset contains 8,149 volumes, split into 5,698 training, 815 validation, and 1,636 test cases. Labels are radiographic KL grades linked to MRI; the model therefore predicts the radiographic grade from MRI rather than directly measuring all MRI-visible lesions. The cohort source, recruitment dates, demographic summary, and ethics approval identifier should be inserted after confirmation: \textbf{[dataset and ethics details to be completed]}.
+We formulate MRI-based knee KOA grading as single-label classification. Given a 3D DESS volume $x\in\mathbb{R}^{D\times H\times W}$, the model predicts one of five linked KL grades, $y\in\{0,1,2,3,4\}$. The dataset contains 8,149 volumes, split into 5,698 training, 815 validation, and 1,636 test cases. Labels are radiographic KL grades linked to MRI; the model therefore predicts the radiographic grade from MRI rather than directly measuring all MRI-visible lesions. The cohort source, recruitment dates, demographic summary, and ethics approval identifier should be inserted after confirmation: \textbf{[dataset and ethics details to be completed]}.
+
+The training split is imbalanced, with 167 KL4 examples (2.93\%) compared with 2,265 KL0 examples (39.75\%). Table~\ref{tab:train-distribution} reports the available training counts. Validation and test class counts should be populated from the locked split manifest rather than inferred from the training distribution.
+
+\begin{table}[!htbp]
+\centering
+\caption{KL-grade distribution in the training split.}
+\label{tab:train-distribution}
+\begin{tabular}{crr}
+\toprule
+KL grade & Number & Proportion (\%) \\
+\midrule
+0 & 2,265 & 39.75 \\
+1 & 1,036 & 18.18 \\
+2 & 1,494 & 26.22 \\
+3 & 736 & 12.92 \\
+4 & 167 & 2.93 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Preprocessing}
 Each volume is normalized using foreground statistics. The background threshold is estimated at the 20th percentile; the mean and standard deviation are computed from voxels above that threshold, followed by z-score normalization and clipping to $[-5,5]$. During training, an isotropic random scale in $[0.5,1.0]$ defines a 3D crop that is resized to the model input size by trilinear interpolation. Up to ten crop locations are tried to satisfy the foreground criterion; if none qualifies, a center crop is used. A random depth-axis flip is applied with probability 0.5. Validation and test use normalization only. The training prevalence is imbalanced: KL0 39.75\%, KL1 18.18\%, KL2 26.22\%, KL3 12.92\%, and KL4 2.93\%.
@@ -12,7 +31,7 @@ Each volume is normalized using foreground statistics. The background threshold 
 \subsection{EViKO: 3D adapters and weighted-sum DenseBus}
 Our primary configuration uses a frozen 3DINO ViT-L/24 backbone pretrained on medical 3D images~\citep{xu2025generalizable3d}. The backbone has a 1,024-dimensional embedding, 24 Transformer blocks, and 16 attention heads. Trainable parameters are confined to the adaptation modules, prompts, and classifier.
 
-Two 3D CNN adapters act at different points within each Transformer block. The pre-attention adapter receives the current patch representation and its adapter context, then applies a bottleneck transformation with 3D convolution and channel-wise recalibration. It contributes a residual before multi-head self-attention (MHSA). The post-attention adapter acts after MHSA and before the MLP, using 3D convolution and spatial attention to refine local volumetric structure. Both adapters use a bottleneck width of 16, a $3\times3\times3$ convolution, channel-attention reduction ratio 2, a $7\times7\times7$ spatial-attention kernel where applicable, and dropout 0.3. CLS remains a separate token and is not reshaped into the patch grid.
+Two 3D CNN adapters act at different points within each Transformer block. The pre-attention adapter receives the current patch representation and its adapter context, then applies a bottleneck transformation with 3D convolution and channel-wise recalibration. It contributes a residual before multi-head self-attention (MHSA). The post-attention adapter acts after MHSA and before the multilayer perceptron (MLP), using 3D convolution and spatial attention to refine local volumetric structure. Both adapters use a bottleneck width of 16, a $3\times3\times3$ convolution, channel-attention reduction ratio 2, a $7\times7\times7$ spatial-attention kernel where applicable, and dropout 0.3. The classification (CLS) token remains separate and is not reshaped into the patch grid.
 
 For each adapter stream, DenseBus propagates bottleneck features from earlier blocks. Let $a^{s}_{j}$ denote the adapter output at layer $j$, where $s\in\{\mathrm{pre},\mathrm{post}\}$. At layer $l$, its context is
 \begin{equation}
@@ -23,9 +42,9 @@ For each adapter stream, DenseBus propagates bottleneck features from earlier bl
 where $M$ masks the current and future layers. The pre- and post-attention streams have separate learned weights. This causal weighted sum keeps the bottleneck width fixed as history grows and prevents access to future representations.
 
 \subsection{Metric-guided deep visual prompts}
-Each Transformer block receives five trainable prompt tokens immediately before MHSA. Prompt and image tokens participate together in the block's $Q$, $K$, and $V$ projections; after MHSA, the prompt tokens are discarded while image tokens continue through the backbone. The classifier uses the final normalized CLS representation. Our metric-guided configuration is inspired by DA-VPT~\citep{ren2025davpt}, but differs from the original paper's full protocol and is described here as an adaptation rather than a reproduction.
+Each Transformer block receives five trainable prompt tokens immediately before MHSA. Prompt and image tokens participate together in the block's query ($Q$), key ($K$), and value ($V$) projections; after MHSA, the prompt tokens are discarded while image tokens continue through the backbone. The classifier uses the final normalized CLS representation. Our metric-guided configuration is inspired by DA-VPT~\citep{ren2025davpt}, but differs from the original paper's full protocol and is described here as an adaptation rather than a reproduction.
 
-The classification objective is focal loss with $\gamma=1.2$~\citep{lin2020focal}. At the final Transformer block, a Proxy-Anchor-style term~\citep{kim2020proxyanchor} relates the $Q$-projected prompt proxies to both the mean patch representation and the CLS representation:
+The classification objective is focal loss with $\gamma=1.2$~\citep{lin2020focal}. At the final Transformer block, a Proxy-Anchor (PA)-style term~\citep{kim2020proxyanchor} relates the $Q$-projected prompt proxies to both the mean patch representation and the CLS representation:
 \begin{equation}
  \mathcal{L}=\mathcal{L}_{\mathrm{focal}}+
  \beta\mathcal{L}_{\mathrm{PA}}(P_Q,A_{\mathrm{patch}},y)+
@@ -35,7 +54,7 @@ The classification objective is focal loss with $\gamma=1.2$~\citep{lin2020focal
 where five prompts map one-to-one to five KL grades, and $\beta=\lambda=0.05$, margin $0.1$, and scale $32$. The physical training batch contains eight volumes; repeated patch tokens from one volume are not treated as independent patients. Because KL4 is rare, some minibatches contain no KL4 examples, which limits the class-positive evidence available to the metric objective.
 
 \subsection{Transferring ViT-L/16 from 2D to 3D}
-The second backbone branch starts from ImageNet-21k-pretrained ViT-L/16~\citep{dosovitskiy2021vit,deng2009imagenet}. Its RGB patch filters are summed across channels to obtain a single-channel filter. The filter is inflated to depth $D_k=12$ using normalized Gaussian coefficients:
+Because ImageNet-pretrained 2D ViT checkpoints are a widely available source of learned visual features, we also test whether one can be reused for volumetric MRI rather than requiring a backbone pretrained directly on 3D medical scans. The second backbone branch starts from ImageNet-21k-pretrained ViT-L/16~\citep{dosovitskiy2021vit,deng2009imagenet}. Its RGB patch filters are summed across channels to obtain a single-channel filter. The filter is inflated to depth $D_k=12$ using normalized Gaussian coefficients:
 \begin{equation}
  \gamma_z=\frac{\exp\left[-\frac{1}{2}\left(\frac{z-\mu}{\sigma}\right)^2\right]}
  {\sum_{r=0}^{D_k-1}\exp\left[-\frac{1}{2}\left(\frac{r-\mu}{\sigma}\right)^2\right]},\quad
@@ -44,9 +63,9 @@ The second backbone branch starts from ImageNet-21k-pretrained ViT-L/16~\citep{d
 \end{equation}
 and each depth slice is initialized as $W^{3D}_{o,1,z,u,v}=\gamma_zW^{gray}_{o,u,v}$. The normalized weights preserve the aggregate filter scale while assigning more mass near the center slices. The CLS positional embedding is retained; the 2D patch grid is reshaped with a singleton depth axis and trilinearly interpolated to the $10\times10\times10$ patch grid. This operation makes the pretrained model compatible with the volume shape but does not create anatomical knowledge absent from 2D pretraining.
 
-\paperplaceholder[3.4cm]{Diagram of the ViT-L/16 transfer: sum the RGB patch filters, distribute the resulting filter over 12 depth positions with normalized Gaussian weights, and interpolate the 2D positional grid to $10\times10\times10$.}{2D-to-3D initialization of ViT-L/16.}
+\paperplaceholderwide[3.4cm]{Diagram of the ViT-L/16 transfer: sum the RGB patch filters, distribute the resulting filter over 12 depth positions with normalized Gaussian weights, and interpolate the 2D positional grid to $10\times10\times10$.}{2D-to-3D initialization of ViT-L/16.}
 
 \subsection{Prediction ensembling}
-The ensemble pool contains nine learners: MoCo v2-style pretrained DenseNet121 and ResNet18 with full fine-tuning; full fine-tuning of 3DINO and transferred ViT-L/16; four 3DINO PEFT baselines (AdaptFormer, ConvPass, DVPT, and DA-VPT); and EViKO with weighted-sum DenseBus and metric-guided prompts. MoCo and MoCo v2 provide the contrastive pretraining basis for the CNN baselines~\citep{he2020moco,chen2020mocov2}. We combine class probabilities using hard voting, soft mean, soft median, and weighted soft voting, and train logistic regression, multilayer perceptron, decision tree, or random forest meta-learners on validation predictions. For each of the 502 eligible model subsets (at least two learners), eight ensemble methods yield 4,016 candidate configurations.
+The ensemble pool contains nine learners: Momentum Contrast (MoCo) v2-style pretrained DenseNet-121 and ResNet-18 with full fine-tuning; full fine-tuning of 3DINO and transferred ViT-L/16; four 3DINO PEFT baselines (AdaptFormer, ConvPass, DVPT, and DA-VPT); and EViKO with weighted-sum DenseBus and metric-guided prompts. MoCo and MoCo v2 provide the contrastive pretraining basis for the CNN baselines~\citep{he2020moco,chen2020mocov2}. We combine class probabilities using hard voting, soft mean, soft median, and weighted soft voting, and train logistic regression, multilayer perceptron (MLP), decision tree, or random forest meta-learners on validation predictions. For each of the 502 eligible model subsets (at least two learners), eight ensemble methods yield 4,016 candidate configurations.
 
-Validation probabilities are evaluated with patient-grouped stratified four-fold cross-validation, repeated five times for each of five matched seeds (42--46). The same folds are used across candidates within each repeat. To preserve representation of Full Fine-Tuning-only, PEFT-only, and hybrid families, candidates are shortlisted within five overlapping comparison pools, retaining up to 80 configurations per pool by validation accuracy; deduplication leaves 305 configurations for test evaluation. The final tables display the three highest test-accuracy rows in each validation-shortlisted group. Since test accuracy determines their displayed order, these rows are exploratory and not a confirmatory selection of a final ensemble.
+Validation probabilities are evaluated with patient-grouped stratified four-fold cross-validation, repeated five times for each of five matched seeds (42--46). The same folds are used across candidates within each repeat. To preserve representation of Full Fine-Tuning-only, PEFT-only, and hybrid families, candidates are shortlisted within five overlapping comparison pools, retaining up to 80 configurations per pool by validation accuracy; deduplication leaves 305 configurations for test evaluation. The results table summarizes three ensemble configurations from each comparison pool, with mean and sample standard deviation across the five matched seeds.

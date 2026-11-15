@@ -4,12 +4,12 @@
 \section{Yêu cầu của pipeline thực nghiệm}
 Pipeline phục vụ ba hướng của EViKO: PEFT trên backbone 3DINO, ViT-L/16 sau chuyển đổi 2D-to-3D, và ensemble gồm chín learner. Một lượt chạy bắt đầu từ volume MRI cùng nhãn KL, dựng backbone và module thích nghi, rồi huấn luyện trên train và theo dõi validation. Sau khi chọn checkpoint theo quy tắc đã định, evaluator mới chạy test. Ngoài metric tổng, hệ thống lưu xác suất từng lớp để tính AUC và dùng lại cho ensemble, cùng dự đoán, nhãn thật, confusion matrix, metric theo lớp và đường cong huấn luyện.
 
-Pipeline còn phải vừa với GPU 20 GB, lưu đủ cấu hình và nguồn gốc từng lần chạy, chỉ dùng một tiến trình huấn luyện GPU tại một thời điểm trên máy này, và hỗ trợ tổng hợp nhiều seed. Một kết quả thiếu provenance của checkpoint hoặc không khớp pipeline đã khai báo sẽ không được gộp vào nhóm chính.
+Pipeline còn phải vừa với bộ xử lý đồ họa (GPU - Graphics Processing Unit) 20 GB, lưu đủ cấu hình và nguồn gốc từng lần chạy, chỉ dùng một tiến trình huấn luyện GPU tại một thời điểm trên máy này, và hỗ trợ tổng hợp nhiều seed. Một kết quả thiếu provenance của checkpoint hoặc không khớp pipeline đã khai báo sẽ không được gộp vào nhóm chính.
 
 \section{Các thành phần hệ thống}
 Hệ thống được tổ chức theo các thành phần logic sau:
 \begin{enumerate}
-  \item \textbf{Bộ đọc dữ liệu:} đọc volume MRI và nhãn, áp dụng transform phù hợp cho train hoặc đánh giá, đồng thời giữ định danh mẫu để căn chỉnh dự đoán.
+  \item \textbf{Bộ đọc dữ liệu:} đọc volume MRI và nhãn, áp dụng transform phù hợp cho train hoặc đánh giá, đồng thời giữ mã định danh (ID - Identifier) của mẫu để căn chỉnh dự đoán.
   \item \textbf{Bộ tạo backbone:} nạp trọng số pretrained cho 3DINO hoặc ViT-L/16 đã chuyển sang 3D; kiểm tra các tensor cần thiết đã được nạp.
   \item \textbf{Module thích nghi:} chứa hai adapter tích chập, phép tổng hợp DenseBus, prompt và các thành phần PEFT tùy cấu hình.
   \item \textbf{Engine huấn luyện:} tính loss, cập nhật tham số trainable, theo dõi Accuracy validation, lưu checkpoint và đường cong học.
@@ -20,9 +20,9 @@ Hệ thống được tổ chức theo các thành phần logic sau:
 \placeholderfigure[4cm]{Sơ đồ các module phần mềm: bộ đọc dữ liệu, bộ dựng backbone, module PEFT, engine huấn luyện, evaluator và bộ phân tích ensemble. Không đưa tên thư mục nội bộ hoặc đường dẫn máy chủ vào hình.}{fig:software-components}
 
 \section{Giao thức huấn luyện}
-Các thí nghiệm chính dùng pipeline tiền xử lý ở Chương 3. Trên máy GPU khoảng 20 GB, train dùng batch vật lý 8, đánh giá dùng batch 4, bật BF16 AMP, với 4 worker train và 2 worker đánh giá; không dùng gradient accumulation. Mỗi run có tối đa 30 epoch và patience 10; early stopping chỉ bắt đầu từ epoch 25. Những con số này là giao thức dùng để đối chiếu các run trong báo cáo.
+Các thí nghiệm chính dùng pipeline tiền xử lý ở Chương 3. Trên máy GPU khoảng 20 GB, train dùng batch vật lý 8, đánh giá dùng batch 4, bật chế độ độ chính xác hỗn hợp tự động (AMP - Automatic Mixed Precision) với định dạng dấu phẩy động brain floating-point 16 (BF16 - Brain Floating Point 16), dùng 4 worker train và 2 worker đánh giá; không dùng gradient accumulation. Mỗi run có tối đa 30 epoch và patience 10; early stopping chỉ bắt đầu từ epoch 25. Những con số này là giao thức dùng để đối chiếu các run trong báo cáo.
 
-Optimizer là Adam với learning rate ban đầu $10^{-4}$ và weight decay bằng 0. OneCycleLR dùng learning rate cực đại $3\times10^{-4}$, $pct\_start=0.2$, hệ số chia ban đầu 10, hệ số chia cuối 1000 và lịch cosine. Gradient được clip ở norm 1. Loss phân loại chính là focal loss với $\gamma=1.2$. Seed 42 là seed mặc định; các nhóm được báo cáo nhiều seed dùng 42--46.
+Optimizer là Adam với tốc độ học (LR - Learning Rate) ban đầu $10^{-4}$ và weight decay bằng 0. OneCycleLR dùng tốc độ học cực đại $3\times10^{-4}$, $pct\_start=0.2$, hệ số chia ban đầu 10, hệ số chia cuối 1000 và lịch cosine. Gradient được clip ở norm 1. Loss phân loại chính là focal loss với $\gamma=1.2$. Seed 42 là seed mặc định; các nhóm được báo cáo nhiều seed dùng 42--46.
 
 Checkpoint chính được chọn theo Accuracy validation. Test được chạy trên checkpoint đã chọn và không dùng để chọn epoch. Hệ thống có thể lưu thêm checkpoint theo QWK để phục vụ phân tích, nhưng metric của một dòng báo cáo phải lấy từ cùng một checkpoint đã chọn, không trộn Accuracy của checkpoint này với AUC hoặc QWK của checkpoint khác.
 
@@ -50,7 +50,7 @@ Checkpoint chính được chọn theo Accuracy validation. Test được chạy
 \end{table}
 
 \section{Tài nguyên và khả năng tái lập}
-Các thí nghiệm 20 GB chạy trên phân vùng GPU H100 MIG với quota CPU bốn lõi. Backbone 3DINO được đóng băng; tùy cách trộn DenseBus, một mô hình PEFT có khoảng 2.9--3.5 triệu tham số trainable. Batch 8 đã hoàn tất ở các cấu hình được báo cáo. Một số baseline full fine-tuning và PEFT được chạy trên GPU 80 GB: nhóm full fine-tuning dùng 8 worker train/4 worker đánh giá, nhóm PEFT dùng 6/3, còn các run 20 GB dùng 4/2. Chi tiết worker này đáng giữ lại khi đọc kết quả: worker có RNG riêng và tham gia augmentation, nên đổi số worker có thể đổi chuỗi biến đổi ngẫu nhiên. Các nhóm vì thế cùng giải một bài toán nhưng không có chuỗi augmentation hoàn toàn đồng nhất.
+Các thí nghiệm 20 GB chạy trên cơ chế chia GPU H100 thành nhiều phân vùng độc lập (MIG - Multi-Instance GPU), với hạn mức bốn lõi bộ xử lý trung tâm (CPU - Central Processing Unit). Backbone 3DINO được đóng băng; tùy cách trộn DenseBus, một mô hình PEFT có khoảng 2.9--3.5 triệu tham số trainable. Batch 8 đã hoàn tất ở các cấu hình được báo cáo. Một số baseline full fine-tuning và PEFT được chạy trên GPU 80 GB: nhóm full fine-tuning dùng 8 worker train/4 worker đánh giá, nhóm PEFT dùng 6/3, còn các run 20 GB dùng 4/2. Chi tiết worker này đáng giữ lại khi đọc kết quả: mỗi worker có bộ sinh số ngẫu nhiên (RNG - Random Number Generator) riêng và tham gia augmentation, nên đổi số worker có thể đổi chuỗi biến đổi ngẫu nhiên. Các nhóm vì thế cùng giải một bài toán nhưng không có chuỗi augmentation hoàn toàn đồng nhất.
 
 Muốn tái lập, cần khóa seed, split, transform, số worker, batch, precision, scheduler, checkpoint pretrained và phiên bản mã nguồn. Worker DataLoader cũng được giữ cố định trong từng nhóm vì chúng tham gia tạo augmentation. Tuy vậy, ghi cùng seed không bảo đảm kết quả bit-exact trên mọi driver và GPU; mỗi lần chạy vẫn cần lưu lệnh, cấu hình, hash dữ liệu/checkpoint, metadata, log theo epoch và các tệp kết quả.
 
@@ -59,7 +59,7 @@ Metric-guided loss phụ thuộc các mẫu cùng xuất hiện trong batch, nê
 \section{Đánh giá và tệp kết quả}
 Sau khi chọn checkpoint, evaluator lưu:
 \begin{itemize}
-  \item metric tổng trên checkpoint đã chọn: Accuracy, QWK, macro AUC, macro F1, MAE, RMSE và Accuracy lệch tối đa một mức;
+  \item metric tổng trên checkpoint đã chọn: Accuracy, QWK, macro AUC, macro F1, sai số tuyệt đối trung bình (MAE - Mean Absolute Error), căn bậc hai sai số bình phương trung bình (RMSE - Root Mean Squared Error) và Accuracy lệch tối đa một mức;
   \item dự đoán lớp, nhãn thật, xác suất năm lớp và ID mẫu;
   \item confusion matrix, metric theo từng lớp và AUC theo lớp khi xác định được;
   \item đường cong train/validation theo epoch, checkpoint và metadata cấu hình;

@@ -1,4 +1,144 @@
-﻿\section{Experimental Results}
+\section{Experimental Results}
 \label{sec:results}
 
-Draft results below.
+\subsection{Single-model results on 3DINO}
+Table~\ref{tab:3dino-results} summarizes the five-seed results for CNN baselines and 3DINO adaptation controls. The primary EViKO setting is the weighted-sum DenseBus with metric-guided deep prompting. It achieves 67.16$\pm$0.54\% accuracy, 81.76$\pm$0.37\% QWK, and 89.22$\pm$0.34\% macro AUC, with 2,919,637 trainable parameters. DenseNet-121 and ResNet-18 remain strong baselines, with mean accuracies of 66.97\% and 66.70\%, respectively.
+
+\begin{table*}[!t]
+\centering
+\caption{Five-seed test results for CNN baselines and 3DINO adaptation controls. Values are mean $\pm$ sample SD; QWK and macro AUC are percentages.}
+\label{tab:3dino-results}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c r r r}
+\toprule
+Configuration & Seeds & Accuracy (\%) & QWK (\%) & Macro AUC (\%) \\
+\midrule
+ResNet-18, MoCo v2-style pretraining + full fine-tuning & 5 & $66.70\pm0.64$ & $82.18\pm0.75$ & $89.47\pm0.14$ \\
+DenseNet-121, MoCo v2-style pretraining + full fine-tuning & 5 & $66.97\pm0.58$ & $82.60\pm0.61$ & $89.56\pm0.36$ \\
+3DINO, no adapter, metric-guided prompt & 5 & $59.43\pm1.31$ & $72.66\pm1.15$ & $84.77\pm0.44$ \\
+3DINO, two adapters, no DenseBus, metric-guided prompt & 5 & $66.81\pm1.08$ & $81.90\pm1.10$ & $89.21\pm0.64$ \\
+3DINO, weighted-sum DenseBus, no prompt & 5 & $66.31\pm0.73$ & $81.23\pm0.86$ & $89.20\pm0.33$ \\
+3DINO, concat DenseBus, no prompt & 5 & $66.33\pm0.56$ & $81.20\pm0.69$ & $89.16\pm0.17$ \\
+3DINO, weighted-sum DenseBus, deep prompt, metric loss off & 5 & $66.67\pm0.92$ & $80.90\pm1.70$ & $89.08\pm0.38$ \\
+\textbf{3DINO, weighted-sum DenseBus, metric-guided deep prompt} & \textbf{5} & \textbf{$67.16\pm0.54$} & \textbf{$81.76\pm0.37$} & \textbf{$89.22\pm0.34$} \\
+3DINO, concat DenseBus, metric-guided deep prompt & 5 & $67.24\pm0.40$ & $82.07\pm0.47$ & $89.46\pm0.26$ \\
+3DINO, weighted-sum DenseBus, vanilla dynamic prompt & 5 & $67.20\pm0.62$ & $82.07\pm0.57$ & $89.61\pm0.14$ \\
+3DINO, concat DenseBus, deep prompt, metric loss off & 5 & $66.34\pm0.72$ & $81.20\pm0.40$ & $89.24\pm0.27$ \\
+3DINO, concat DenseBus, vanilla dynamic prompt & 5 & $67.32\pm0.49$ & $82.27\pm0.47$ & $89.58\pm0.25$ \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+The primary configuration is competitive with the MoCo v2-style CNN baselines under the reported protocol. This comparison does not isolate architecture from pretraining data, parameter count, compute group, or augmentation-worker differences. Within 3DINO experiments, the weighted-sum setting without prompts reaches 66.31\% accuracy; adding deep prompts without metric loss reaches 66.67\%, and the metric-guided version reaches 67.16\%. These are descriptive seed averages and do not establish statistical significance.
+
+\subsection{PEFT baselines}
+Table~\ref{tab:peft-results} compares five-seed PEFT baselines on 3DINO ViT-L/24. AdaptFormer and ConvPass have the highest mean accuracy among the listed baselines, at 66.12\% and 66.04\%. EViKO reaches 67.16\% with approximately 2.92 million trainable parameters. Differences in compute group and augmentation streams mean this is an empirical comparison, not a fully controlled causal test of module design.
+
+\begin{table*}[!t]
+\centering
+\caption{Five-seed test results for PEFT baselines on 3DINO ViT-L/24.}
+\label{tab:peft-results}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c r r r r}
+\toprule
+Method & Seeds & Accuracy (\%) & QWK (\%) & Macro AUC (\%) & Trainable parameters \\
+\midrule
+VPT-Deep~\citep{jia2022vpt} & 5 & $59.13\pm0.84$ & $72.25\pm1.75$ & $84.44\pm0.64$ & 83,973 \\
+LoRA on $Q,V$~\citep{hu2022lora} & 5 & $63.31\pm0.64$ & $78.65\pm0.88$ & $87.78\pm0.47$ & 398,341 \\
+AdaptFormer~\citep{chen2022adaptformer} & 5 & $66.12\pm0.26$ & $80.95\pm0.63$ & $89.05\pm0.31$ & 3,226,117 \\
+DVPT~\citep{he2025dvpt} & 5 & $63.90\pm0.55$ & $78.52\pm0.74$ & $88.15\pm0.24$ & 1,115,645 \\
+EVP with FFT input~\citep{liu2023evp} & 5 & $61.44\pm0.50$ & $74.83\pm0.71$ & $85.93\pm0.36$ & 2,896,389 \\
+SSF~\citep{lian2022ssf} & 5 & $61.32\pm0.75$ & $76.10\pm0.41$ & $86.21\pm0.12$ & 549,893 \\
+ConvPass~\citep{jie2024convpass} & 5 & $66.04\pm1.12$ & $80.61\pm1.46$ & $88.82\pm0.68$ & 1,960,453 \\
+EViKO, weighted-sum DenseBus + metric-guided prompts & 5 & $67.16\pm0.54$ & $81.76\pm0.37$ & $89.22\pm0.34$ & 2,919,637 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{ViT-L/16 transfer pilot}
+Each ViT-L/16 PEFT configuration has one seed, so these results are pilots rather than estimates of run-to-run variability. Table~\ref{tab:vitl-results} shows all six configurations. Among the weighted-sum variants, the no-prompt and vanilla dynamic-prompt settings both reach 65.71\% accuracy, while the metric-guided prompt reaches 65.04\%. The paired aggregation comparison is reported in the table; one seed is insufficient to infer a general advantage for either transfer or prompt design.
+
+\begin{table*}[!t]
+\centering
+\caption{Seed-42 pilot results for ImageNet-21k ViT-L/16 transferred to 3D MRI.}
+\label{tab:vitl-results}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c r r r r}
+\toprule
+Configuration & Seed & Accuracy (\%) & QWK (\%) & Macro AUC (\%) & Trainable parameters \\
+\midrule
+Weighted-sum DenseBus & 42 & 65.71 & 81.50 & 88.71 & 2,796,757 \\
+Weighted sum + metric-guided deep prompt & 42 & 65.04 & 78.60 & 88.75 & 2,919,637 \\
+Weighted sum + vanilla dynamic prompt & 42 & 65.71 & 81.20 & 88.81 & 3,907,301 \\
+Concat DenseBus & 42 & 66.44 & 81.60 & 88.90 & 3,385,429 \\
+Concat + metric-guided deep prompt & 42 & 66.93 & 82.30 & 89.16 & 3,508,309 \\
+Concat + vanilla dynamic prompt & 42 & 67.30 & 82.30 & 88.99 & 4,495,973 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Class-wise performance and error profile}
+Aggregate scores do not show which grades account for correct or incorrect predictions, a relevant limitation for an imbalanced five-class task. The checkpoint-matched per-class precision, recall, F1, support, and one-vs-rest AUC have not yet been audited together for the reported five-seed EViKO models. They are therefore left as explicit placeholders rather than reconstructed from different checkpoints.
+
+\begin{table}[!htbp]
+\centering
+\caption{Per-class test metrics for the primary EViKO configuration. Values must be populated from the same validation-selected checkpoints used for the aggregate results.}
+\label{tab:per-class-results}
+\scriptsize
+\begin{tabular}{crrrrr}
+\toprule
+KL grade & Support & Precision & Recall & F1 & AUC (OvR) \\
+\midrule
+0 & -- & -- & -- & -- & -- \\
+1 & -- & -- & -- & -- & -- \\
+2 & -- & -- & -- & -- & -- \\
+3 & -- & -- & -- & -- & -- \\
+4 & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paperplaceholderwide[4.0cm]{Checkpoint-matched confusion matrix for EViKO, preferably showing the pooled five-seed counts or one matrix per seed. State the aggregation rule and show both counts and row-normalized proportions.}{Confusion matrix for the primary EViKO configuration.}
+
+\subsection{Ensemble search across model families}
+The ensemble experiment asks whether learners with different representations and adaptation strategies make complementary errors. A single-model accuracy score cannot show whether learners fail on the same cases, so combining these predictions tests whether their differences carry useful information. Its nine candidates comprise MoCo v2-style DenseNet-121 and ResNet-18 with full fine-tuning; full-fine-tuned 3DINO and ImageNet-21k ViT-L/16; four 3DINO PEFT methods (AdaptFormer, ConvPass, DVPT, and DA-VPT); and EViKO with weighted-sum DenseBus and metric-guided prompts. For each candidate subset containing at least two learners, we evaluate hard voting, soft mean, soft median, weighted soft voting, logistic regression, an MLP, a decision tree, and a random forest. This yields 502 subsets and 4,016 subset-method configurations.
+
+Ensemble tuning uses the validation predictions from matched candidate seeds 42--46. For each seed, patient-grouped stratified four-fold cross-validation is repeated five times; all candidate configurations use the same folds within a repeat. To compare Full-FT-only, PEFT-only, and hybrid families without allowing one family to dominate the validation shortlist, configurations are retained within five overlapping pools: Full-FT-only, PEFT without EViKO, PEFT with EViKO allowed, hybrid without EViKO, and hybrid with EViKO allowed. Up to 80 configurations are retained per pool, and deduplication leaves 305 configurations for test evaluation. The table summarizes three configurations from each pool, with metrics reported as mean and sample standard deviation across the five matched seeds.
+
+\begin{table*}[!t]
+\centering
+\caption{Ensemble configurations across five comparison pools. Values are mean $\pm$ sample SD across five matched seeds.}
+\label{tab:ensemble-pools}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\textwidth}{p{2.0cm}X rrrr}
+\toprule
+Pool & Method and members & Accuracy (\%) & QWK (\%) & Macro AUC (\%) & Macro F1 (\%) \\
+\midrule
+Full-FT & Hard vote: DenseNet-121 + ResNet-18 & $67.59\pm0.49$ & $82.81\pm0.35$ & $83.34\pm0.52$ & $61.71\pm1.46$ \\
+Full-FT & Soft mean: DenseNet-121 + ResNet-18 & $67.62\pm0.46$ & $82.85\pm0.32$ & $89.88\pm0.17$ & $61.90\pm1.35$ \\
+Full-FT & Soft median: DenseNet-121 + ResNet-18 & $67.62\pm0.46$ & $82.85\pm0.32$ & $89.88\pm0.17$ & $61.90\pm1.35$ \\
+PEFT only & Hard vote: AdaptFormer + ConvPass & $67.13\pm0.84$ & $81.42\pm1.00$ & $82.39\pm0.71$ & $60.97\pm2.03$ \\
+PEFT only & Weighted soft: AdaptFormer + ConvPass + DVPT & $67.05\pm0.74$ & $81.39\pm0.97$ & $89.45\pm0.31$ & $61.04\pm1.57$ \\
+PEFT only & Weighted soft: AdaptFormer + ConvPass + DVPT + DA-VPT & $67.05\pm0.73$ & $81.33\pm0.88$ & $89.45\pm0.31$ & $60.97\pm1.45$ \\
+PEFT pool$^*$ & Hard vote: AdaptFormer + ConvPass + EViKO & $67.84\pm0.62$ & $82.09\pm0.66$ & $83.22\pm0.55$ & $61.86\pm1.28$ \\
+PEFT pool$^*$ & Soft mean: AdaptFormer + ConvPass + EViKO & $67.78\pm0.43$ & $82.09\pm0.75$ & $89.63\pm0.28$ & $61.44\pm1.31$ \\
+PEFT pool$^*$ & Weighted soft: AdaptFormer + ConvPass + DVPT + EViKO & $67.68\pm0.58$ & $82.09\pm0.41$ & $89.69\pm0.24$ & $61.56\pm1.39$ \\
+Hybrid only & Soft median: DenseNet-121 + ResNet-18 + AdaptFormer & $68.00\pm0.23$ & $82.89\pm0.25$ & $90.08\pm0.08$ & $62.11\pm0.87$ \\
+Hybrid only & Weighted soft: DenseNet-121 + AdaptFormer & $67.71\pm0.87$ & $82.86\pm0.51$ & $89.93\pm0.17$ & $61.74\pm0.85$ \\
+Hybrid only & Weighted soft: DenseNet-121 + 3DINO-FT + AdaptFormer$^\dagger$ & $67.71\pm0.87$ & $82.86\pm0.51$ & $89.93\pm0.17$ & $61.74\pm0.85$ \\
+Hybrid pool$^*$ & Hard vote: DenseNet-121 + ResNet-18 + AdaptFormer + EViKO & $68.22\pm0.61$ & $82.83\pm0.39$ & $85.04\pm0.46$ & $62.07\pm0.64$ \\
+Hybrid pool$^*$ & Soft mean: DenseNet-121 + ResNet-18 + AdaptFormer + EViKO & $68.29\pm0.49$ & $83.06\pm0.21$ & $90.17\pm0.12$ & $62.46\pm0.31$ \\
+Hybrid pool$^*$ & Soft median: DenseNet-121 + ResNet-18 + AdaptFormer & $68.00\pm0.23$ & $82.89\pm0.25$ & $90.08\pm0.08$ & $62.11\pm0.87$ \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+\noindent\begin{minipage}{\linewidth}\scriptsize $^*$ EViKO is permitted but not required in these pools. $^\dagger$ The 3DINO-FT member has zero fitted weight in this row. Hard-vote AUC is computed from one-hot outputs and is not directly comparable to probability-based AUC.\end{minipage}
+\end{table*}
+
+The soft-mean combination of DenseNet-121, ResNet-18, AdaptFormer, and EViKO obtains 68.29\% test accuracy. For comparison, the DenseNet-121--ResNet-18 soft-mean Full-FT combination obtains 67.62\%, while the DenseNet-121--ResNet-18--AdaptFormer soft-median hybrid obtains 68.00\%. These observed differences do not establish statistical significance: no paired confidence interval or independent external test cohort is available. The zero-weight member marked in the table also illustrates why a listed candidate set does not guarantee that every learner contributes to its final probabilities.
+
+In the PEFT-pool weighted-soft combination containing AdaptFormer, ConvPass, DVPT, and EViKO, the mean fitted weights across seeds are $0.314\pm0.156$, $0.181\pm0.211$, $0.057\pm0.076$, and $0.447\pm0.196$, respectively. EViKO has the largest mean weight in this particular combination, which is consistent with complementarity under this validation-fitting procedure. It is not a causal attribution of the ensemble's gain, nor evidence that the same weights would transfer unchanged to another cohort.

@@ -1,6 +1,6 @@
 # Handover notes for the EViKO specialized-project report
 
-Last updated: 2026-11-14
+Last updated: 2026-11-16
 
 This file is the working memory for future report-writing sessions. It records
 the user's preferences, current interpretation, verified experiment scope, and
@@ -38,6 +38,15 @@ open issues. It is not part of the rendered thesis.
   after the specific work or claim it supports, especially when discussing
   several papers in one paragraph. Do not collect unrelated citations at the
   end of a long sentence.
+- In experimental descriptions, result prose, tables, and ensemble members,
+  name the evaluated CNN baselines **DenseNet-121** and **ResNet-18**. Use
+  unnumbered DenseNet/ResNet only for the architecture families or their
+  original papers. The user-edited Vietnamese Introduction and protected
+  abstract must not be changed during terminology cleanup.
+- Keep `latex_dacn` and `latex_paper` as separate LaTeX projects because they
+  use different languages and templates. Synchronize their research narrative,
+  terminology, citations, and supported results without merging their source
+  trees.
 - Present DenseBus weighted sum as the primary design and report configuration.
   Mention DenseBus concat only in experimental result comparison tables and
   the analysis directly interpreting those comparisons. Omit it from the
@@ -299,3 +308,18 @@ this discrepancy here.
 6. Rebuild the PDF after each material edit. Keep all intermediate files in
    `latex_dacn/build/` and verify no unresolved citations or visible layout
    defects.
+
+## 2026-11-16 synchronization note
+
+- The user revised `chapters/main/01-introduction.tex`; treat that file as
+  user-owned and do not edit its Introduction content. The paper Introduction
+  was translated from its current rationale and contributions, and the matching
+  WHO 2023 citation was added to the paper bibliography.
+- The two LaTeX projects keep their separate templates and source trees. Keep
+  their research narrative, terminology, citations, and supported results in
+  sync.
+- In experiment descriptions, result prose, tables, and ensemble members, use
+  DenseNet-121 and ResNet-18 for the evaluated CNN baselines. Generic
+  DenseNet/ResNet remains appropriate for architecture-family discussion.
+- The protected abstract, title, declaration, and acknowledgements were not
+  edited.

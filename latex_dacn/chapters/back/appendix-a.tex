@@ -40,15 +40,15 @@ Bảng này cho thấy độ phân tán giữa năm lần khởi tạo của 3DI
 \end{table}
 
 \section{Phân tích ensemble pilot trên một cặp mô hình}
-Các bảng trong phần này lưu kết quả của pilot DenseNet--3DINO trước thí nghiệm ensemble đa họ gồm chín learner ở Chương 5. Đây là phân tích lịch sử bổ sung, không phải phạm vi cuối của đóng góp ensemble. Các trọng số được fit riêng trên validation cho từng seed; test không dùng để fit trọng số.
+Các bảng trong phần này lưu kết quả của pilot DenseNet-121--3DINO trước thí nghiệm ensemble đa họ gồm chín learner ở Chương 5. Đây là phân tích lịch sử bổ sung, không phải phạm vi cuối của đóng góp ensemble. Các trọng số được fit riêng trên validation cho từng seed; test không dùng để fit trọng số.
 
 \begin{table}[htbp]
   \centering
-    \caption{Trọng số scalar của DenseNet và 3DINO fit lại trên validation tương ứng với từng seed.}
+    \caption{Trọng số scalar của DenseNet-121 và 3DINO fit lại trên validation tương ứng với từng seed.}
   \label{tab:ensemble-weights}
   \begin{tabular}{crr}
     \toprule
-    \textbf{Seed} & \textbf{DenseNet} & \textbf{3DINO} \\
+    \textbf{Seed} & \textbf{DenseNet-121} & \textbf{3DINO} \\
     \midrule
     42 & 0.816974 & 0.183026 \\
     43 & 0.764286 & 0.235714 \\
@@ -64,7 +64,7 @@ Các trọng số dưới đây được fit riêng cho từng lớp bằng vali
 
 \begin{table}[htbp]
   \centering
-  \caption{Trọng số DenseNet trong weighted-soft theo lớp, fit trên toàn bộ validation cho từng cặp seed.}
+  \caption{Trọng số DenseNet-121 trong weighted-soft theo lớp, fit trên toàn bộ validation cho từng cặp seed.}
   \label{tab:ensemble-class-weights}
   \small
   \begin{tabular}{crrrrr}

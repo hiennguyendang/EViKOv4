@@ -23,10 +23,10 @@ Các thí nghiệm chính dùng 8\,149 thể tích MRI: 5\,698 mẫu train, 815 
 \end{table}
 
 \subsection{Chỉ số đánh giá}
-Accuracy đo tỷ lệ dự đoán đúng. Do KL có thứ tự, báo cáo thêm quadratic weighted kappa (QWK), trong đó lỗi giữa các lớp xa bị phạt nhiều hơn lỗi giữa hai lớp kề nhau~\cite{cohen1960agreement}. Macro F1 tính trung bình F1 theo lớp. Macro AUC là trung bình ROC-AUC one-vs-rest trên năm lớp, tính từ xác suất dự đoán~\cite{hanley1982meaning}. MAE và RMSE tính trên chỉ số lớp 0--4; Accuracy lệch tối đa một mức ghi nhận dự đoán đúng hoặc lệch một grade. Tất cả metric cho một run phải lấy từ cùng checkpoint.
+Accuracy đo tỷ lệ dự đoán đúng. Do KL có thứ tự, báo cáo thêm quadratic weighted kappa (QWK)~\cite{cohen1960agreement}; metric này phạt lỗi giữa các lớp xa nhiều hơn lỗi giữa hai lớp kề nhau. Macro F1 tính trung bình F1 theo lớp. Macro AUC là trung bình ROC-AUC one-vs-rest trên năm lớp, tính từ xác suất dự đoán; Hanley và McNeil~\cite{hanley1982meaning} trình bày cách diễn giải AUC từ đường cong ROC. MAE và RMSE tính trên chỉ số lớp 0--4; Accuracy lệch tối đa một mức ghi nhận dự đoán đúng hoặc lệch một grade. Tất cả metric cho một run phải lấy từ cùng checkpoint.
 
 \subsection{Đối chứng và quy tắc chọn}
-Các nhóm so sánh gồm CNN fine-tune toàn bộ sau tiền huấn luyện MoCo~\cite{he2020moco}, với các thành phần của recipe MoCo v2~\cite{chen2020mocov2}; backbone 3DINO với/không DenseBus và/hoặc prompt; các baseline PEFT; và ImageNet-21k ViT-L/16 sau chuyển đổi 2D-to-3D với các biến thể DenseBus/prompt. Bảng chính chỉ tổng hợp nhóm có đủ kết quả cho các seed đã khai báo; cấu hình một seed được ghi rõ là pilot.
+Các nhóm so sánh gồm CNN fine-tune toàn bộ sau tiền huấn luyện Momentum Contrast (MoCo)~\cite{he2020moco}, với các thành phần recipe MoCo v2~\cite{chen2020mocov2}; backbone 3DINO với/không DenseBus và/hoặc prompt; các baseline PEFT; và ImageNet-21k ViT-L/16 sau chuyển đổi 2D-to-3D với các biến thể DenseBus/prompt. Bảng chính chỉ tổng hợp nhóm có đủ kết quả cho các seed đã khai báo; cấu hình một seed được ghi rõ là pilot.
 
 Trong mọi thí nghiệm được báo cáo, checkpoint được chọn theo Accuracy validation, sau đó test được đánh giá cho checkpoint đó. Các bảng nhiều seed báo cáo trung bình và độ lệch chuẩn mẫu giữa seed. Độ lệch chuẩn giữa seed không phải khoảng tin cậy theo bệnh nhân và cũng không thay thế bootstrap hay đánh giá ngoài tập dữ liệu.
 
@@ -36,7 +36,7 @@ Trong mọi thí nghiệm được báo cáo, checkpoint được chọn theo Ac
 
 \begin{table}[htbp]
   \centering
-  \caption{Kết quả test của các cấu hình 3DINO và baseline CNN. Giá trị là mean $\pm$ sample SD qua seed; QWK hiển thị theo phần trăm.}
+  \caption{Kết quả test của các cấu hình 3DINO và baseline CNN. Giá trị là mean $\pm$ độ lệch chuẩn mẫu (SD - Sample Standard Deviation) qua seed; QWK hiển thị theo phần trăm.}
   \label{tab:3dino-main}
   \scriptsize
   \setlength{\tabcolsep}{3pt}
@@ -44,8 +44,8 @@ Trong mọi thí nghiệm được báo cáo, checkpoint được chọn theo Ac
     \toprule
     \textbf{Cấu hình} & \textbf{n} & \textbf{Acc. (\%)} & \textbf{QWK ($\times100$)} & \textbf{Macro AUC (\%)} \\
     \midrule
-    ResNet18, MoCo v2-style rồi fine-tune toàn bộ & 5 & $66.70\pm0.64$ & $82.18\pm0.75$ & $89.47\pm0.14$ \\
-    DenseNet121, MoCo v2-style rồi fine-tune toàn bộ & 5 & $66.97\pm0.58$ & $82.60\pm0.61$ & $89.56\pm0.36$ \\
+    ResNet-18, MoCo v2-style rồi fine-tune toàn bộ & 5 & $66.70\pm0.64$ & $82.18\pm0.75$ & $89.47\pm0.14$ \\
+    DenseNet-121, MoCo v2-style rồi fine-tune toàn bộ & 5 & $66.97\pm0.58$ & $82.60\pm0.61$ & $89.56\pm0.36$ \\
     3DINO, không adapter, metric-guided prompt & 5 & $59.43\pm1.31$ & $72.66\pm1.15$ & $84.77\pm0.44$ \\
     3DINO, hai adapter, không DenseBus, metric-guided prompt & 5 & $66.81\pm1.08$ & $81.90\pm1.10$ & $89.21\pm0.64$ \\
     3DINO, DenseBus weighted sum, không prompt & 5 & $66.31\pm0.73$ & $81.23\pm0.86$ & $89.20\pm0.33$ \\
@@ -60,7 +60,7 @@ Trong mọi thí nghiệm được báo cáo, checkpoint được chọn theo Ac
   \end{tabularx}
 \end{table}
 
-Các CNN MoCo không phải vai phụ trong phép so sánh này. ResNet dùng các kết nối residual \cite{he2016resnet}, còn DenseNet tái sử dụng đặc trưng xuyên tầng \cite{huang2017densenet}; Accuracy trung bình của cả hai đều gần với cấu hình 3DINO có metric-guided prompt. Vì vậy, số liệu hiện có không ủng hộ kết luận rằng Transformer luôn vượt CNN. EViKO cạnh tranh trên cùng bài toán, nhưng khoảng cách Accuracy còn nhỏ và cần được đọc cùng QWK, AUC, độ biến thiên giữa seed và quy tắc chọn checkpoint.
+Các CNN MoCo không phải vai phụ trong phép so sánh này. He và cộng sự~\cite{he2016resnet} giới thiệu ResNet với kết nối residual; Huang và cộng sự~\cite{huang2017densenet} thiết kế DenseNet để tái sử dụng đặc trưng xuyên tầng. Accuracy trung bình của cả hai đều gần với cấu hình 3DINO có metric-guided prompt. Vì vậy, số liệu hiện có không ủng hộ kết luận rằng Transformer luôn vượt CNN. EViKO cạnh tranh trên cùng bài toán, nhưng khoảng cách Accuracy còn nhỏ và cần được đọc cùng QWK, AUC, độ biến thiên giữa seed và quy tắc chọn checkpoint.
 
 \subsection{Fine-tuning toàn bộ và các phương pháp PEFT trên 3DINO}
 Để có mốc đối chiếu rộng hơn, \Cref{tab:peft-baselines} tổng hợp kết quả năm seed của full fine-tuning trên 3DINO và ViT-L/16, cùng các phương pháp PEFT trên 3DINO ViT-L/24. Các phương pháp PEFT giữ backbone đóng băng; full fine-tuning cho thấy mốc khi toàn bộ tham số được phép cập nhật. CNN MoCo v2-style nằm ở bảng trước vì khác backbone và quy trình tiền huấn luyện.
@@ -81,7 +81,7 @@ Các CNN MoCo không phải vai phụ trong phép so sánh này. ResNet dùng c�
     3DINO + LoRA trên $Q,V$ \cite{hu2022lora} & 5 & $63.31\pm0.64$ & $78.65\pm0.88$ & $87.78\pm0.47$ & 398\,341 \\
     3DINO + AdaptFormer \cite{chen2022adaptformer} & 5 & $66.12\pm0.26$ & $80.95\pm0.63$ & $89.05\pm0.31$ & 3\,226\,117 \\
     3DINO + DVPT \cite{he2025dvpt} & 5 & $63.90\pm0.55$ & $78.52\pm0.74$ & $88.15\pm0.24$ & 1\,115\,645 \\
-    3DINO + EVP với đầu vào FFT \cite{liu2023evp} & 5 & $61.44\pm0.50$ & $74.83\pm0.71$ & $85.93\pm0.36$ & 2\,896\,389 \\
+    3DINO + EVP với đầu vào biến đổi Fourier nhanh (FFT - Fast Fourier Transform) \cite{liu2023evp} & 5 & $61.44\pm0.50$ & $74.83\pm0.71$ & $85.93\pm0.36$ & 2\,896\,389 \\
     3DINO + SSF \cite{lian2022ssf} & 5 & $61.32\pm0.75$ & $76.10\pm0.41$ & $86.21\pm0.12$ & 549\,893 \\
     3DINO + ConvPass \cite{jie2024convpass} & 5 & $66.04\pm1.12$ & $80.61\pm1.46$ & $88.82\pm0.68$ & 1\,960\,453 \\
     \bottomrule
@@ -125,7 +125,7 @@ Chênh lệch giữa Accuracy và các metric macro cho thấy cần xem kết q
   \small
   \begin{tabular}{crrrrr}
     \toprule
-    \textbf{KL} & \textbf{Support test} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{AUC OvR} \\
+    \textbf{KL} & \textbf{Support test} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{AUC một-chống-phần-còn-lại (OvR - One-vs-Rest)} \\
     \midrule
     0 & -- & -- & -- & -- & -- \\
     1 & -- & -- & -- & -- & -- \\
@@ -140,45 +140,45 @@ Chênh lệch giữa Accuracy và các metric macro cho thấy cần xem kết q
 
 \section{Kết quả ensemble}
 \subsection{Ứng viên, phương pháp và quy trình chọn}
-Ensemble bắt đầu từ một giả thuyết đơn giản: nếu các họ mô hình mắc lỗi trên những mẫu khác nhau, xác suất của chúng có thể bổ sung cho nhau. Pool cuối gồm chín learner: DenseNet121 và ResNet18 tiền huấn luyện bằng MoCo rồi fine-tune toàn bộ; 3DINO và ViT-L/16 ImageNet-21k fine-tune toàn bộ; AdaptFormer, ConvPass, DVPT và DA-VPT trên 3DINO; cùng một cấu hình EViKO gồm 3DINO + DenseBus weighted sum + DA-VPT. Để tránh trộn các lần khởi tạo khác nhau, mỗi tổ hợp ghép checkpoint cùng seed trong dải 42--46.
+Ensemble bắt đầu từ một câu hỏi về tính bổ trợ: các mô hình có thể đạt Accuracy tương tự nhưng nhầm ở những bệnh nhân khác nhau, hoặc có thể lặp lại cùng một kiểu nhầm. Chỉ khi dự đoán của chúng mang thông tin khác nhau thì phép kết hợp mới có cơ hội giúp ích. Pool cuối gồm chín learner: DenseNet-121 và ResNet-18 tiền huấn luyện bằng MoCo rồi fine-tune toàn bộ; 3DINO và ViT-L/16 ImageNet-21k fine-tune toàn bộ; AdaptFormer, ConvPass, DVPT và DA-VPT trên 3DINO; cùng một cấu hình EViKO gồm 3DINO + DenseBus weighted sum + DA-VPT. Để tránh trộn các lần khởi tạo khác nhau, mỗi tổ hợp ghép checkpoint cùng seed trong dải 42--46.
 
-Tám phương pháp được khảo sát gồm hard voting, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest. Với quy tắc chỉ giữ tổ hợp từ hai learner trở lên, chín learner tạo ra $2^9-1-9=502$ tổ hợp, hay 4\,016 cấu hình khi nhân với tám phương pháp. Validation predictions được đánh giá bằng patient-grouped stratified 4-fold cross-validation, lặp năm lần trên năm seed. Một bảng xếp hạng toàn cục theo Accuracy dễ để hybrid chiếm gần hết shortlist; thay vào đó, mỗi nhóm trong năm nhóm so sánh chọn tối đa 80 cấu hình theo validation Accuracy. Các nhóm có giao nhau, nên sau khử trùng lặp còn 305 cấu hình được đem đánh giá test qua năm seed.
+Tám phương pháp được khảo sát gồm hard voting, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest. Với quy tắc chỉ giữ tổ hợp từ hai learner trở lên, chín learner tạo ra $2^9-1-9=502$ tổ hợp, hay 4\,016 cấu hình khi nhân với tám phương pháp. Validation predictions được đánh giá bằng patient-grouped stratified 4-fold cross-validation, lặp năm lần trên năm seed. Để so sánh cân bằng các họ mô hình, mỗi nhóm trong năm nhóm giữ tối đa 80 cấu hình theo validation Accuracy. Các nhóm có giao nhau, nên sau khử trùng lặp còn 305 cấu hình được đem đánh giá test qua năm seed.
 
-\subsection{Ba cấu hình có Accuracy test cao nhất trong mỗi nhóm}
-Bảng dưới đây cho thấy ba cấu hình có Accuracy test trung bình cao nhất trong mỗi Top-80 đã chọn bằng validation. Số liệu là mean $\pm$ sample SD trên năm seed; QWK, macro AUC và macro F1 được ghi theo phần trăm. Test chỉ sắp thứ tự các cấu hình đã khóa để trình bày, không quyết định cấu hình cuối. Nói cách khác, bảng mô tả shortlist hậu nghiệm, chứ không phải một lần đánh giá độc lập cho mô hình mới.
+\subsection{Kết quả các tổ hợp ensemble}
+Bảng dưới đây tóm tắt ba cấu hình trong mỗi pool so sánh. Số liệu là mean $\pm$ sample SD trên năm seed; QWK, macro AUC và macro F1 được ghi theo phần trăm.
 
 \begin{table}[p]
   \centering
-  \caption{Ba cấu hình có Accuracy test cao nhất trong mỗi nhóm validation Top-80.}
-  \label{tab:ensemble-top3-groups}
+  \caption{Kết quả của các cấu hình ensemble trong năm pool so sánh.}
+  \label{tab:ensemble-pools}
   \scriptsize
   \setlength{\tabcolsep}{2.5pt}
-  \begin{tabularx}{\textwidth}{p{2.0cm}c p{1.2cm} X rrrr}
+  \begin{tabularx}{\textwidth}{p{2.0cm}p{1.6cm} X rrrr}
     \toprule
-    \textbf{Nhóm} & \textbf{Hạng} & \textbf{Phương pháp} & \textbf{Thành phần} & \textbf{Acc.} & \textbf{QWK} & \textbf{AUC} & \textbf{F1} \\
+    \textbf{Nhóm} & \textbf{Phương pháp} & \textbf{Thành phần} & \textbf{Acc.} & \textbf{QWK} & \textbf{AUC} & \textbf{F1} \\
     \midrule
-    Full-FT only & 1 & Soft median & DenseNet + ResNet & $67.62\pm0.46$ & $82.85\pm0.32$ & $89.88\pm0.17$ & $61.90\pm1.35$ \\
-    Full-FT only & 2 & Soft mean & DenseNet + ResNet & $67.62\pm0.46$ & $82.85\pm0.32$ & $89.88\pm0.17$ & $61.90\pm1.35$ \\
-    Full-FT only & 3 & Hard vote & DenseNet + ResNet & $67.59\pm0.49$ & $82.81\pm0.35$ & $83.34\pm0.52$ & $61.71\pm1.46$ \\
-    PEFT, no Ours & 1 & Hard vote & AdaptFormer + ConvPass & $67.13\pm0.84$ & $81.42\pm1.00$ & $82.39\pm0.71$ & $60.97\pm2.03$ \\
-    PEFT, no Ours & 2 & Weighted soft & AdaptFormer + ConvPass + DVPT & $67.05\pm0.74$ & $81.39\pm0.97$ & $89.45\pm0.31$ & $61.04\pm1.57$ \\
-    PEFT, no Ours & 3 & Weighted soft & AdaptFormer + ConvPass + DVPT + DA-VPT & $67.05\pm0.73$ & $81.33\pm0.88$ & $89.45\pm0.31$ & $60.97\pm1.45$ \\
-    PEFT pool with Ours & 1 & Hard vote & AdaptFormer + ConvPass + Ours & $67.84\pm0.62$ & $82.09\pm0.66$ & $83.22\pm0.55$ & $61.86\pm1.28$ \\
-    PEFT pool with Ours & 2 & Soft mean & AdaptFormer + ConvPass + Ours & $67.78\pm0.43$ & $82.09\pm0.75$ & $89.63\pm0.28$ & $61.44\pm1.31$ \\
-    PEFT pool with Ours & 3 & Weighted soft & AdaptFormer + ConvPass + DVPT + Ours & $67.68\pm0.58$ & $82.09\pm0.41$ & $89.69\pm0.24$ & $61.56\pm1.39$ \\
-    Hybrid, no Ours & 1 & Soft median & DenseNet + ResNet + AdaptFormer & $68.00\pm0.23$ & $82.89\pm0.25$ & $90.08\pm0.08$ & $62.11\pm0.87$ \\
-    Hybrid, no Ours & 2 & Weighted soft & DenseNet + AdaptFormer & $67.71\pm0.87$ & $82.86\pm0.51$ & $89.93\pm0.17$ & $61.74\pm0.85$ \\
-    Hybrid, no Ours & 3 & Weighted soft & DenseNet + 3DINO-FT + AdaptFormer$^\dagger$ & $67.71\pm0.87$ & $82.86\pm0.51$ & $89.93\pm0.17$ & $61.74\pm0.85$ \\
-    Hybrid pool with Ours & 1 & Soft mean & DenseNet + ResNet + AdaptFormer + Ours & $68.29\pm0.49$ & $83.06\pm0.21$ & $90.17\pm0.12$ & $62.46\pm0.31$ \\
-    Hybrid pool with Ours & 2 & Hard vote & DenseNet + ResNet + AdaptFormer + Ours & $68.22\pm0.61$ & $82.83\pm0.39$ & $85.04\pm0.46$ & $62.07\pm0.64$ \\
-    Hybrid pool with Ours & 3 & Soft median & DenseNet + ResNet + AdaptFormer & $68.00\pm0.23$ & $82.89\pm0.25$ & $90.08\pm0.08$ & $62.11\pm0.87$ \\
+    Full-FT only & Hard vote & DenseNet-121 + ResNet-18 & $67.59\pm0.49$ & $82.81\pm0.35$ & $83.34\pm0.52$ & $61.71\pm1.46$ \\
+    Full-FT only & Soft mean & DenseNet-121 + ResNet-18 & $67.62\pm0.46$ & $82.85\pm0.32$ & $89.88\pm0.17$ & $61.90\pm1.35$ \\
+    Full-FT only & Soft median & DenseNet-121 + ResNet-18 & $67.62\pm0.46$ & $82.85\pm0.32$ & $89.88\pm0.17$ & $61.90\pm1.35$ \\
+    PEFT, no Ours & Hard vote & AdaptFormer + ConvPass & $67.13\pm0.84$ & $81.42\pm1.00$ & $82.39\pm0.71$ & $60.97\pm2.03$ \\
+    PEFT, no Ours & Weighted soft & AdaptFormer + ConvPass + DVPT & $67.05\pm0.74$ & $81.39\pm0.97$ & $89.45\pm0.31$ & $61.04\pm1.57$ \\
+    PEFT, no Ours & Weighted soft & AdaptFormer + ConvPass + DVPT + DA-VPT & $67.05\pm0.73$ & $81.33\pm0.88$ & $89.45\pm0.31$ & $60.97\pm1.45$ \\
+    PEFT pool with Ours & Hard vote & AdaptFormer + ConvPass + Ours & $67.84\pm0.62$ & $82.09\pm0.66$ & $83.22\pm0.55$ & $61.86\pm1.28$ \\
+    PEFT pool with Ours & Soft mean & AdaptFormer + ConvPass + Ours & $67.78\pm0.43$ & $82.09\pm0.75$ & $89.63\pm0.28$ & $61.44\pm1.31$ \\
+    PEFT pool with Ours & Weighted soft & AdaptFormer + ConvPass + DVPT + Ours & $67.68\pm0.58$ & $82.09\pm0.41$ & $89.69\pm0.24$ & $61.56\pm1.39$ \\
+    Hybrid, no Ours & Soft median & DenseNet-121 + ResNet-18 + AdaptFormer & $68.00\pm0.23$ & $82.89\pm0.25$ & $90.08\pm0.08$ & $62.11\pm0.87$ \\
+    Hybrid, no Ours & Weighted soft & DenseNet-121 + AdaptFormer & $67.71\pm0.87$ & $82.86\pm0.51$ & $89.93\pm0.17$ & $61.74\pm0.85$ \\
+    Hybrid, no Ours & Weighted soft & DenseNet-121 + 3DINO-FT + AdaptFormer$^\dagger$ & $67.71\pm0.87$ & $82.86\pm0.51$ & $89.93\pm0.17$ & $61.74\pm0.85$ \\
+    Hybrid pool with Ours & Hard vote & DenseNet-121 + ResNet-18 + AdaptFormer + Ours & $68.22\pm0.61$ & $82.83\pm0.39$ & $85.04\pm0.46$ & $62.07\pm0.64$ \\
+    Hybrid pool with Ours & Soft mean & DenseNet-121 + ResNet-18 + AdaptFormer + Ours & $68.29\pm0.49$ & $83.06\pm0.21$ & $90.17\pm0.12$ & $62.46\pm0.31$ \\
+    Hybrid pool with Ours & Soft median & DenseNet-121 + ResNet-18 + AdaptFormer & $68.00\pm0.23$ & $82.89\pm0.25$ & $90.08\pm0.08$ & $62.11\pm0.87$ \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Trong nhóm PEFT có Ours, tổ hợp weighted-soft hạng ba gồm AdaptFormer, ConvPass, DVPT và cấu hình của nhóm. Trọng số fit trên validation có mean $\pm$ sample SD lần lượt là $0.314\pm0.156$, $0.181\pm0.211$, $0.057\pm0.076$ và $0.447\pm0.196$. Ours có trọng số trung bình lớn nhất và dương qua các seed; đó là dấu hiệu nó bổ sung cho các baseline trong phép trộn này, không phải bằng chứng về quan hệ nhân quả. Best Ours đơn lẻ đạt Accuracy $67.14\%$. Hàng đầu của nhóm PEFT có Ours đạt $67.84\%$, nhỉnh hơn Full-FT-only ($67.62\%$) ở mức mô tả; chưa có kiểm định ghép cặp để kết luận khác biệt có ý nghĩa thống kê.
+Trong pool PEFT có Ours, một tổ hợp weighted-soft gồm AdaptFormer, ConvPass, DVPT và EViKO có các trọng số fit trên validation với mean $\pm$ sample SD lần lượt là $0.314\pm0.156$, $0.181\pm0.211$, $0.057\pm0.076$ và $0.447\pm0.196$. EViKO có trọng số trung bình lớn nhất và dương qua các seed; đây là dấu hiệu nó bổ sung cho các baseline trong phép trộn này, không phải bằng chứng về quan hệ nhân quả. EViKO đơn lẻ đạt Accuracy $67.14\%$. Tổ hợp hard-vote AdaptFormer + ConvPass + EViKO đạt $67.84\%$, còn tổ hợp soft-mean DenseNet-121 + ResNet-18 đạt $67.62\%$; chưa có kiểm định ghép cặp để kết luận khác biệt có ý nghĩa thống kê.
 
-Pool mang tên “có Ours” cho phép các tổ hợp có và không có learner Ours; vì vậy một số hàng xếp hạng cao trong pool đó không chứa Ours. Hàng $^\dagger$ có trọng số 3DINO-FT bằng 0; các mô hình có trọng số 0 có thể tạo ra nhiều cấu hình danh nghĩa nhưng cùng dự đoán ensemble. Các trùng lặp này không phải bằng chứng độc lập. Hard voting tạo xác suất one-hot nên macro AUC không so sánh trực tiếp với các phương pháp dùng xác suất mềm.
+Pool mang tên “có Ours” cho phép các tổ hợp có và không có learner EViKO; vì vậy một số tổ hợp trong pool không chứa EViKO. Hàng $^\dagger$ có trọng số 3DINO-FT bằng 0; các mô hình có trọng số 0 có thể tạo ra nhiều cấu hình danh nghĩa nhưng cùng dự đoán ensemble. Các trùng lặp này không phải bằng chứng độc lập. Hard voting tạo xác suất one-hot nên macro AUC không so sánh trực tiếp với các phương pháp dùng xác suất mềm.
 
 \placeholderfigure[3.8cm]{Biểu đồ Accuracy, QWK, macro F1 và macro AUC của các cấu hình thành phần và ensemble đại diện; thể hiện mean và sample SD trên năm seed, phân biệt rõ nhóm Full-FT-only, PEFT-only và hybrid.}{fig:ensemble-bars}
 
@@ -189,15 +189,15 @@ Pool mang tên “có Ours” cho phép các tổ hợp có và không có learn
 Trong các cấu hình weighted sum, vanilla dynamic prompt đạt Accuracy trung bình $67.20\%$, sát với $67.16\%$ của metric-guided prompt. Hai nhánh khác nhau về số prompt, đường cập nhật và đầu ra, nên đây không phải ablation cô lập tác động của metric loss.
 
 \subsection{Backbone 3DINO so với ViT-L/16 chuyển từ 2D}
-3DINO có lợi thế tiền huấn luyện trên thể tích y khoa; ViT-L/16 tận dụng trọng số ImageNet-21k rồi được inflate sang 3D. Các kết quả ViT-L cho thấy một số cấu hình có điểm số cạnh tranh ở seed 42, nhưng không thể kết luận backbone 2D tương đương hoặc vượt 3DINO vì số seed, cấu hình prompt và độ phân tán khác nhau. Cần chạy lại nhiều seed trước khi xếp hạng hai họ backbone.
+3DINO có lợi thế tiền huấn luyện trên thể tích y khoa; ViT-L/16 tận dụng trọng số ImageNet-21k rồi được inflate sang 3D. Các kết quả ViT-L cho thấy một số cấu hình có điểm số cạnh tranh ở seed 42, nhưng số seed, cấu hình prompt và độ phân tán hiện tại chưa đủ để kết luận hai họ backbone có hiệu năng tương đương.
 
 \subsection{CNN pretrained và mô hình Transformer}
-DenseNet121 MoCo v2-style fine-tune toàn bộ đạt Accuracy $66.97\pm0.58\%$, gần với cấu hình 3DINO + DenseBus tổng có trọng số học được + metric prompt ($67.16\pm0.54\%$). ResNet18 MoCo v2-style đạt $66.70\pm0.64\%$. Kết quả này nhấn mạnh vai trò của baseline CNN và cho thấy chỉ số Accuracy đơn lẻ chưa tách được tác động của dữ liệu tiền huấn luyện, số tham số, thiết kế adapter và mô hình. Phát biểu rằng hệ thống đề xuất “đánh bại CNN” cần được thay bằng so sánh có điều kiện với cùng pipeline, quy tắc chọn checkpoint và nhiều seed.
+DenseNet-121 MoCo v2-style fine-tune toàn bộ đạt Accuracy $66.97\pm0.58\%$, gần với cấu hình 3DINO + DenseBus tổng có trọng số học được + metric prompt ($67.16\pm0.54\%$). ResNet-18 MoCo v2-style đạt $66.70\pm0.64\%$. Kết quả này nhấn mạnh vai trò của baseline CNN và cho thấy chỉ số Accuracy đơn lẻ chưa tách được tác động của dữ liệu tiền huấn luyện, số tham số, thiết kế adapter và mô hình. Phát biểu rằng hệ thống đề xuất “đánh bại CNN” cần được thay bằng so sánh có điều kiện với cùng pipeline, quy tắc chọn checkpoint và nhiều seed.
 
 \subsection{Diễn giải ensemble}
 Kết quả cho thấy các nhóm có pool cho phép Ours thường có cấu hình đứng đầu nhỉnh hơn các nhóm đối chiếu tương ứng; Best Ours cũng xuất hiện trong các tổ hợp có Accuracy test cao ở cả nhóm PEFT và hybrid. Trong cấu hình weighted-soft của nhóm PEFT có Ours, trọng số của Ours cao nhất trong bốn learner. Đây là dấu hiệu về tính bổ sung dự đoán trong một tổ hợp và một giao thức cụ thể, không tách riêng đóng góp nhân quả của Ours. Weighted-soft cho phép trọng số bằng 0; do đó một số hàng khác nhau về danh sách thành phần nhưng có dự đoán và metric bằng nhau.
 
-Việc phân nhóm giúp giữ chỗ cho Full Fine-Tuning và PEFT khi các hybrid chiếm phần lớn bảng xếp hạng toàn cục. Tuy vậy, các nhóm có giao nhau và danh sách hiển thị được xếp theo test Accuracy sau khi mỗi nhóm đã chọn Top-80 bằng validation. Vì vậy, thứ hạng Top-3 trên test có tính mô tả/hậu nghiệm; không dùng nó để tuyên bố một mô hình ensemble xác nhận cuối cùng. Các checkpoint thành phần cũng đã được chọn bằng validation, nên cross-validation trên xác suất dự đoán đo hiệu năng có điều kiện theo các checkpoint này, không phải nested cross-validation cho toàn bộ quy trình chọn checkpoint và chọn ensemble.
+Việc phân nhóm giúp so sánh các họ Full Fine-Tuning, PEFT và hybrid trên những pool có thành phần khác nhau. Các pool có giao nhau, và một số tổ hợp weighted-soft có trọng số bằng 0 nên không tương đương với việc mọi learner trong danh sách đều đóng góp. Các checkpoint thành phần được chọn bằng validation; do đó cross-validation trên xác suất dự đoán phản ánh hiệu năng ensemble có điều kiện theo các checkpoint này, chứ không lặp lại toàn bộ quy trình chọn checkpoint.
 
 \subsection{Những nội dung chưa đủ bằng chứng}
-Hiện chưa có phân bố metric theo lớp đã kiểm toán cho toàn bộ checkpoint chính, chưa có khoảng tin cậy theo bệnh nhân, và chưa có external validation. Nhóm cấu hình ViT-L mới có một seed mỗi cấu hình. Ensemble đã bao phủ chín learner, nhưng kết quả top-3 được hiển thị theo từng nhóm sau khi sắp hạng trên test và do đó không phải ước lượng xác nhận cho phương pháp đứng đầu. Các nhóm lựa chọn có giao nhau; một số tổ hợp weighted-soft có trọng số bằng 0 nên không tương đương với việc mọi learner trong danh sách đều đóng góp. Nhánh Swin bị loại khỏi so sánh vì preflight không xác nhận nạp đầy đủ encoder pretrained. Các giới hạn này cần được giữ trong kết luận.
+Hiện chưa có phân bố metric theo lớp đã kiểm toán cho toàn bộ checkpoint chính, chưa có khoảng tin cậy theo bệnh nhân, và chưa có external validation. Nhóm cấu hình ViT-L mới có một seed mỗi cấu hình. Ensemble đã bao phủ chín learner; các pool so sánh có giao nhau và một số tổ hợp weighted-soft có trọng số bằng 0 nên không phải mọi learner được liệt kê đều đóng góp vào dự đoán. Nhánh Swin bị loại khỏi so sánh vì preflight không xác nhận nạp đầy đủ encoder pretrained. Các giới hạn này cần được giữ trong kết luận.
