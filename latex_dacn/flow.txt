@@ -1,0 +1,49 @@
+## Flow Introduction
+
+1. Bắt đầu từ gánh nặng bệnh. 
+- KOA tiến triển, gây đau và hạn chế vận động 
+- già hóa dân số
+=> Nhu cầu phát hiện sớm và lập kế hoạch điều trị.
+
+2. Nêu khác biệt giữa hai cách nhìn khớp gối. 
+- X-quang phổ biến và là cơ sở của thang KL, nhưng khó quan sát mô mềm hạn chế. 
+- MRI cho thấy sụn, màng hoạt dịch, sụn chêm và các biến đổi tinh vi hơn. 
+=> MRI mở ra một nhánh nghiên cứu khác, với nguồn bằng chứng khác, bổ trợ hoặc đứng riêng với nhánh X-quang.
+
+3. Từ khó khăn đọc MRI dẫn sang học sâu. 
+- Đọc MRI yêu cầu chuyên môn sâu và tốn thời gian.
+- Kết quả không đồng nhất giữa các người đọc và cơ sở y tế. 
+- Các nghiên cứu CNN 3D, multiple views MRI và Transformer cho thấy tiềm năng tự động hóa. 
+- Nhưng ViT dễ overfitting trên data lâm sàng nhỏ và phần lớn pretrained 2D không khớp trực tiếp với MRI 3D.
+=> PEFT, weight inflation 2D->3D, pretrained 3D
+
+4. Đặt ra hai hướng dùng backbone. 
+- Một hướng dùng 3DINO, pretrained trực tiếp trên ảnh y khoa 3D. 
+- Một hướng chuyển ViT-L/16 ImageNet-21k từ 2D sang 3D bằng cách tổng hợp bộ lọc RGB, mở rộng kernel theo chiều sâu bằng trọng số Gaussian chuẩn hóa và nội suy positional embedding. 
+=> Đây là hai nguồn biểu diễn để đánh giá, không mặc định rằng một hướng sẽ thắng.
+
+5. Giải thích vì sao cần PEFT. 
+- Huấn luyện toàn bộ ViT 3D tốn tài nguyên và thời gian. 
+- PEFT cho phép giữ backbone tiền huấn luyện, chỉ cập nhật một phần tham số. 
+- Tiếp tục nêu khoảng trống: 
+    + adapter cục bộ có thể thiếu thông tin xuyên tầng; 
+    + prompt tĩnh có thể không theo sát phân phối đặc trưng MRI ứng với mỗi mức độ thoái hóa; prompt động linh hoạt hơn nhưng tăng độ phức tạp và có thể khó tối ưu trên dữ liệu vừa, nhỏ.
+=> Xử lý bằng DenseBus và distribution-aware visual prompt
+
+6. Giới thiệu EViKO như cách phối hợp các vai trò đó. 
+- Backbone 3DINO được đóng băng. 
+- Adapter CNN 3D trước lớp attention điều chỉnh đặc trưng theo kênh; adapter sau lớp attention tinh chỉnh cấu trúc không gian - lấy cảm hứng từ ConvPass. 
+- DenseBus weighted sum truyền ngữ cảnh adapter giữa các tầng - lấy cảm hứng từ DenseFormer. 
+- Deep visual prompt tham gia attention và nhận metric guidance theo hướng distribution-aware - lấy cảm hứng từ DA-VPT. 
+=> Mỗi thành phần xử lý một phần khác nhau của việc thích nghi.
+
+7. Đặt câu hỏi ensemble. 
+- Accuracy đơn lẻ không cho biết các mô hình mắc lỗi trên cùng bệnh nhân hay ở những ca khác nhau, và liệu chúng có bổ trợ lẫn nhau.
+- Dùng chín learner thuộc Full Fine-Tuning, PEFT và EViKO; tìm trên 502 tập hợp mô hình với bốn cách voting và bốn meta-learner, tổng cộng 4.016 cấu hình.
+- Kết quả được nêu là soft-mean gồm DenseNet-121, ResNet-18, AdaptFormer và EViKO đạt 68,29% test accuracy.
+=> Kết hợp các góc nhìn khác nhau giúp khắc phục hiệu quả điểm mù của từng mô hình riêng lẻ
+
+8. Nêu 3 contribution. 
+- framework PEFT EViKO adapter CNN 3D hybrid Deep VPT.
+- chuyển ViT-L/16 pretrained 2D sang 3D giúp so sánh được với pretrained 3D.
+- khảo sát tính bổ trợ giữa các learner. 
