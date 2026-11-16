@@ -1,6 +1,8 @@
 \section{Materials and Methods}
 \label{sec:materials-and-methods}
 
+The evaluation has three linked parts. The primary study tests whether local 3D feature adaptation, cross-layer adapter context, and metric-guided prompts can be combined around a frozen medical-pretrained 3DINO encoder. A separate transfer study examines whether widely available ImageNet-21k ViT-L/16 weights can be reused on 3D MRI after adapting the patch embedding and positional grid. The ensemble study then tests prediction complementarity across full-fine-tuning, PEFT, and EViKO learners; it does not infer complementarity from standalone accuracy alone.
+
 \paperplaceholderwide[4.2cm]{Architecture diagram showing the frozen 3DINO encoder, pre-attention channel adapter, post-attention spatial adapter, separate weighted-sum DenseBus streams, deep metric-guided prompts, and the classification-token classifier.}{Overview of EViKO for 3D MRI grading.}
 
 \subsection{Task and dataset}

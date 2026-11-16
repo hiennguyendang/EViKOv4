@@ -1,6 +1,8 @@
 \section{Experimental Results}
 \label{sec:results}
 
+We report results against the three questions motivating the study: whether the proposed PEFT components form a competitive adaptation of 3DINO, whether a widely available 2D-pretrained ViT-L/16 can be reused on 3D MRI, and whether predictions from different learners are complementary. The five-seed 3DINO and ensemble summaries are reported as mean and sample standard deviation; the ViT-L/16 transfer configurations are single-seed pilots.
+
 \subsection{Single-model results on 3DINO}
 Table~\ref{tab:3dino-results} summarizes the five-seed results for CNN baselines and 3DINO adaptation controls. The primary EViKO setting is the weighted-sum DenseBus with metric-guided deep prompting. It achieves 67.16$\pm$0.54\% accuracy, 81.76$\pm$0.37\% QWK, and 89.22$\pm$0.34\% macro AUC, with 2,919,637 trainable parameters. DenseNet-121 and ResNet-18 remain strong baselines, with mean accuracies of 66.97\% and 66.70\%, respectively.
 
