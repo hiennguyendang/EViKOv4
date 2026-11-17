@@ -7,6 +7,13 @@ Kellgren và Lawrence~\cite{kellgren1957radiological} đề xuất thang phân �
 
 Thang điểm MRI cho thoái hóa khớp gối (MOAKS - MRI Osteoarthritis Knee Score) của Hunter và cộng sự~\cite{hunter2011moaks} đánh giá nhiều thành phần của toàn khớp theo từng đặc điểm hình ảnh. Đồ án hiện dùng nhãn KL đã liên kết với MRI trong bộ dữ liệu; do đó nhiệm vụ là dự đoán nhãn X-quang từ thể tích MRI. Cách diễn đạt này có vẻ nhỏ, nhưng giúp tránh một cú trượt khái niệm: Accuracy cao trên nhãn KL không đồng nghĩa mô hình đã nhận diện đầy đủ mọi tổn thương mà MRI có thể cho thấy.
 
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{graphics/related_works/mri_kl_examples.pdf}
+  \caption{Minh họa lát cắt giữa theo chiều sâu từ các thể tích MRI DESS kèm nhãn KL.}
+  \label{fig:sample-volumes}
+\end{figure}
+
 \subsection{Học sâu trên MRI gối}
 Guida và cộng sự~\cite{guida2021knee3dcnn} khảo sát CNN 3D cho phân loại thoái hóa khớp gối từ MRI. Pedoia và cộng sự~\cite{pedoia2018cnn} dùng học sâu để phát hiện và phân giai đoạn biến đổi hình thái ở sụn chêm và sụn bánh chè. Những mục tiêu khác gồm dự đoán tiến triển trên X-quang của Schiratti và cộng sự~\cite{schiratti2021progression}, khả năng thay khớp gối của Tolpadi và cộng sự~\cite{tolpadi2020tkr}, và phát hiện sớm bệnh của Alexopoulos và cộng sự~\cite{alexopoulos2023early}. Ở hướng đa góc nhìn, Berrimi và cộng sự~\cite{berrimi2024multiview} khai thác nhiều mặt phẳng MRI; Guida và cộng sự~\cite{guida2023multimodal} kết hợp MRI với X-quang cùng thông tin lâm sàng; Panfilov và cộng sự~\cite{panfilov2025multimodal} khảo sát Transformer đa phương thức.
 

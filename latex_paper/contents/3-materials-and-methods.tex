@@ -1,9 +1,14 @@
 \section{Materials and Methods}
 \label{sec:materials-and-methods}
 
-The evaluation has three linked parts. The primary study tests whether local 3D feature adaptation, cross-layer adapter context, and metric-guided prompts can be combined around a frozen medical-pretrained 3DINO encoder. A separate transfer study examines whether widely available ImageNet-21k ViT-L/16 weights can be reused on 3D MRI after adapting the patch embedding and positional grid. The ensemble study then tests prediction complementarity across full-fine-tuning, PEFT, and EViKO learners; it does not infer complementarity from standalone accuracy alone.
+The evaluation has three linked parts. The primary study tests whether local 3D feature adaptation, cross-layer adapter context, and metric-guided prompts can be combined around a frozen medical-pretrained 3DINO encoder. A separate transfer study examines whether widely available ImageNet-21k ViT-L/16 weights can be reused on 3D MRI after adapting the patch embedding and positional grid. The ensemble study then tests prediction complementarity across full-fine-tuning, PEFT, and EViKO learners; it does not infer complementarity from standalone accuracy alone. Figure~\ref{fig:eviko-pipeline} summarizes the primary 3DINO-based architecture.
 
-\paperplaceholderwide[4.2cm]{Architecture diagram showing the frozen 3DINO encoder, pre-attention channel adapter, post-attention spatial adapter, separate weighted-sum DenseBus streams, deep metric-guided prompts, and the classification-token classifier.}{Overview of EViKO for 3D MRI grading.}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\textwidth]{../latex_dacn/graphics/methodology/pipeline.pdf}
+\caption{Overview of EViKO with the frozen 3DINO backbone. Blue components are frozen, while orange components are trained. Pre-attention channel and post-attention spatial adapters process volumetric features at different points in each Transformer block. Separate DenseBus paths carry adapter context across layers; prompts enter the Transformer layers, and the final CLS representation is used for grading.}
+\label{fig:eviko-pipeline}
+\end{figure*}
 
 \subsection{Task and dataset}
 We formulate MRI-based knee KOA grading as single-label classification. Given a 3D DESS volume $x\in\mathbb{R}^{D\times H\times W}$, the model predicts one of five linked KL grades, $y\in\{0,1,2,3,4\}$. The dataset contains 8,149 volumes, split into 5,698 training, 815 validation, and 1,636 test cases. Labels are radiographic KL grades linked to MRI; the model therefore predicts the radiographic grade from MRI rather than directly measuring all MRI-visible lesions. The cohort source, recruitment dates, demographic summary, and ethics approval identifier should be inserted after confirmation: \textbf{[dataset and ethics details to be completed]}.
@@ -28,7 +33,9 @@ KL grade & Number & Proportion (\%) \\
 \end{table}
 
 \subsection{Preprocessing}
-Each volume is normalized using foreground statistics. The background threshold is estimated at the 20th percentile; the mean and standard deviation are computed from voxels above that threshold, followed by z-score normalization and clipping to $[-5,5]$. During training, an isotropic random scale in $[0.5,1.0]$ defines a 3D crop that is resized to the model input size by trilinear interpolation. Up to ten crop locations are tried to satisfy the foreground criterion; if none qualifies, a center crop is used. A random depth-axis flip is applied with probability 0.5. Validation and test use normalization only. The training prevalence is imbalanced: KL0 39.75\%, KL1 18.18\%, KL2 26.22\%, KL3 12.92\%, and KL4 2.93\%.
+\textbf{Intensity normalization.} For each volume, the 20th percentile is used as a background threshold. The mean and standard deviation are computed from voxels above this threshold, and the full volume is z-score normalized with a numerical stabilizer of $10^{-6}$ and clipped to $[-5,5]$. If the foreground standard deviation is too small, the statistics are recomputed over the full volume. This normalization is applied to training, validation, and test data.
+
+\textbf{Training-time spatial augmentation.} For training only, one isotropic scale is sampled from $[0.5,1.0]$ and used to define a 3D crop at a random location. Up to ten locations are tried to find a crop containing at least 10\% foreground voxels; if none meets this criterion, a center crop is used. The crop is resized to $120\times160\times160$ by trilinear interpolation, followed by a random flip along the depth axis with probability 0.5. Thus, the stochastic augmentation consists of multiscale spatial cropping and depth flipping; no additional random intensity perturbations are applied. Validation and test use only intensity normalization, with no random crop or flip.
 
 \subsection{EViKO: 3D adapters and weighted-sum DenseBus}
 Our primary configuration uses a frozen 3DINO ViT-L/24 backbone pretrained on medical 3D images~\citep{xu2025generalizable3d}. The backbone has a 1,024-dimensional embedding, 24 Transformer blocks, and 16 attention heads. Trainable parameters are confined to the adaptation modules, prompts, and classifier.
