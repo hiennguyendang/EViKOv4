@@ -321,5 +321,43 @@ this discrepancy here.
 - In experiment descriptions, result prose, tables, and ensemble members, use
   DenseNet-121 and ResNet-18 for the evaluated CNN baselines. Generic
   DenseNet/ResNet remains appropriate for architecture-family discussion.
-- The protected abstract, title, declaration, and acknowledgements were not
-  edited.
+- The protected abstract, title, and declaration remain untouched. On
+  2026-11-18, the user explicitly authorized one addition to the
+  acknowledgements: thanking VNG for GPU funding for the experiments.
+
+## 2026-11-18 MoCo CNN protocol synchronization
+
+- Chapter 3 now explains why DenseNet-121 and ResNet-18 receive MoCo v2-style
+  self-supervised pretraining: they serve as MRI-pretrained CNN comparators for
+  both full fine-tuning ViTs and frozen-backbone PEFT methods. Describe this as
+  contextual benchmarking, not an architecture-only causal comparison.
+- The method description states that both the key encoder and its projector
+  follow EMA updates; transfer uses the query encoder and drops both projectors
+  and the queue.
+- Chapter 4 records the 20 GB MoCo recipe: train split only (5,698 volumes),
+  two independently augmented views, no labels/validation/test during SSL,
+  physical batch 10 with `drop_last` (569 steps/epoch), four workers, BF16,
+  seed 42, 100 epochs, projector dimensions 1024/128, queue 4096, temperature
+  0.2, momentum 0.999, AdamW `1e-4`/weight decay `1e-4`, fixed learning rate.
+- Downstream transfer initializes from the E100 query encoder, removes the
+  projection heads and queue, adds a five-class classifier, then full-fine-tunes
+  under the shared 20 GB supervised protocol. DenseNet-121 seeds 42--46 share
+  the seed-42 E100 MoCo encoder, so their spread measures downstream variation
+  conditional on that pretraining checkpoint, not independent pretraining
+  variation.
+- Renamed the ViT-L methodology figure label to avoid colliding with the main
+  3DINO pipeline figure label.
+
+## 2026-11-18 conclusion limitations update
+
+- Chapter 6 limitations now note that most models confuse KL0 and KL1, including
+  KL0 cases predicted as KL1, which limits recognition of very early disease
+  and may affect timely consideration of non-surgical care.
+- The prior seed-count/PEFT-scope limitation paragraph was replaced with the
+  caveat that the proposed 2D-to-3D conversion enables ViT-L/16 to accept 3D
+  MRI for comparison with native 3DINO but does not establish preservation of
+  the original 2D representation; further validation is needed.
+- Chapter 6 future work now has two directions: reduce false-positive KL0
+  predictions under severe class imbalance while tracking recall for KL1--KL4;
+  and apply xAI to inspect joint backbone-adapter representations alongside
+  prompt-driven changes in Transformer attention.

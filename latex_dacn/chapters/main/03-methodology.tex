@@ -58,6 +58,14 @@ Các mẫu của tập Validation và test chỉ chuẩn hóa cường độ, kh
 Backbone được dùng ở đây là Vision Transformer-Large với embedding 1024 chiều, 24 block Transformer và 16 head attention. Trọng số pretrained được giữ cố định; các thành phần được học trong nhánh EViKO gồm hai adapter, mô-đun DenseBus, deep visual prompt và đầu phân loại (Classification head).
 
 \subsection{Inflate ViT-L/16 ImageNet-21k}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{graphics/methodology/pipeline_vitl.pdf}
+  \caption{Kiến trúc EViKO trên backbone ViT-L/16 ImageNet-21k.}
+  \label{fig:vitl-pipeline}
+\end{figure}
+
 ViT-L/16 ImageNet-21k có patch kernel 2D kích thước không gian $16\times16$ và ba kênh màu. Đầu vào MRI có một kênh. Trước khi mở rộng chiều sâu, bộ lọc RGB được tổng hợp bằng phép cộng theo kênh:
 \begin{equation}
   W^{\mathrm{gray}}_{o,u,v}=\sum_{c=1}^{3}W^{\mathrm{2D}}_{o,c,u,v}.
@@ -86,12 +94,6 @@ Phân bố này ưu tiên các slice ở giữa kernel, trong khi tổng trọng
 
 ViT-L ban đầu có một embedding vị trí cho token phân loại (CLS - Classification Token) và một lưới patch 2D. Chúng tôi giữ nguyên embedding vị trí của CLS, còn lưới patch được xem như lưới ba chiều có trục sâu singleton rồi nội suy trilinear sang kích thước $10\times10\times10$. Bước này giúp positional embedding khớp với lưới thể tích; tự nó không thể tạo ra kiến thức giải phẫu theo chiều sâu mà quá trình tiền huấn luyện 2D chưa cung cấp.
 
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.96\textwidth]{graphics/methodology/pipeline_vitl.pdf}
-  \caption{Kiến trúc EViKO trên backbone ViT-L/16 ImageNet-21k.}
-  \label{fig:overall-method}
-\end{figure}
 \section{Hai adapter CNN 3D}
 Hai adapter xử lý hai thời điểm khác nhau trong mỗi block. Trước lớp attention, adapter nhận trạng thái hiện tại cùng ngữ cảnh DenseBus tương ứng, nén xuống bottleneck, xử lý lưới patch bằng CNN 3D và chú ý theo kênh, rồi chiếu trở lại chiều backbone. Tín hiệu này đi vào luồng Transformer dưới dạng residual.
 
@@ -152,3 +154,21 @@ Nghiên cứu ensemble dùng chín learner: DenseNet-121 và ResNet-18 tiền hu
 Phạm vi tìm kiếm chỉ gồm tổ hợp từ hai learner trở lên. Chín learner tạo ra $2^9-1-9=502$ tổ hợp nhiều mô hình; áp dụng tám phương pháp (hard vote, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest) cho tổng cộng 4\,016 cấu hình. Chúng tôi chia phép tìm kiếm thành Full Fine-Tuning-only, PEFT-only và hybrid. Trong đó, hai nhóm PEFT-only và hybrid tiếp tục được khảo sát thành hai nhóm nhỏ: có EViKO và không có EViKO. Nếu chỉ lấy một bảng xếp hạng top 10\% validation Accuracy toàn cục, các cấu hình thuộc nhóm hybrid có thể lấn át các nhóm còn lại; vì vậy shortlist được chọn riêng trong năm pool so sánh. Mỗi pool giữ tối đa top 80 cấu hình theo validation Accuracy.
 
 Các learner thành phần và trọng số weighted-soft hoặc tham số meta-learner được xác định từ validation predictions của đúng seed tương ứng. Test được dùng để báo cáo metric cho các cấu hình trong shortlist; bảng kết quả tóm tắt ba cấu hình trong mỗi pool so sánh.
+
+\section{CNN đối chứng tiền huấn luyện bằng MoCo}
+Để đặt EViKO cạnh các đối chứng CNN có biểu diễn tiền huấn luyện, đồ án dùng DenseNet-121 và ResNet-18 3D, tiền huấn luyện trên MRI không nhãn (Self-Supervised Learning) bằng MoCo v2-style~\cite{he2020moco,chen2020mocov2}, rồi fine-tune toàn bộ cho phân loại KL. Bước này tạo đối chứng cho cả Vision Transformer fine-tune toàn bộ lẫn các phương pháp PEFT trên backbone Transformer đóng băng: CNN cũng được phép học biểu diễn từ MRI của tập train trước khi dùng nhãn cho bài toán hạ nguồn (downstream). Nhờ vậy, so sánh giúp đặt kết quả EViKO vào bối cảnh CNN đã được tiền huấn luyện trên cùng miền dữ liệu, thay vì chỉ đối chiếu với CNN khởi tạo ngẫu nhiên. Tuy nhiên, đây là so sánh giữa các hệ thống có kiến trúc, nguồn tiền huấn luyện và chiến lược thích nghi khác nhau; nó không cô lập riêng tác động nhân quả của kiến trúc.
+
+Với mỗi thể tích MRI trong tập train, pipeline tạo hai view bằng hai lần lấy mẫu độc lập các phép tăng cường ở Chương 3, gồm crop 3D đa tỉ lệ và lật ngẫu nhiên. Nhãn KL không được dùng; validation và test cũng không tham gia tiền huấn luyện. Encoder truy vấn và encoder khóa đưa đặc trưng qua các projector tương ứng rồi chuẩn hóa, lần lượt tạo embedding $q$ và embedding dương $k^+$ từ hai view của cùng MRI. Một hàng đợi lưu $K$ embedding khóa từ các lượt trước làm negative. Với nhiệt độ $\tau$, mục tiêu tương phản là:
+\begin{equation}
+  \mathcal{L}_{\mathrm{MoCo}}=-\log
+  \frac{\exp(q^{\mathsf T}k^+/\tau)}
+       {\exp(q^{\mathsf T}k^+/\tau)+
+        \displaystyle\sum_{j=1}^{K}\exp(q^{\mathsf T}k_j^-/\tau)}.
+  \label{eq:moco-contrastive}
+\end{equation}
+Encoder truy vấn cùng projector của nó được cập nhật bằng gradient; encoder khóa và projector khóa được cập nhật bằng trung bình động hàm mũ (EMA - Exponential Moving Average):
+\begin{equation}
+  \theta_k^{(r)}\leftarrow m\theta_k^{(r)}+(1-m)\theta_q^{(r)},
+  \label{eq:moco-ema}
+\end{equation}
+trong đó $m$ là hệ số momentum và $r\in\{\mathrm{encoder},\mathrm{projector}\}$, nên cả hai mô-đun của nhánh khóa đều bám theo nhánh truy vấn bằng EMA. Sau tiền huấn luyện, đồ án chuyển encoder truy vấn sang bài toán phân loại có giám sát, bỏ hai projector và hàng đợi; các trọng số CNN sau đó được fine-tune cùng đầu phân loại năm lớp.
