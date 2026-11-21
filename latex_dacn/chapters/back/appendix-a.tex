@@ -1,84 +1,230 @@
 \chapter{Kết quả bổ sung}
 \label{app:additional}
 
-\section{Kết quả từng seed của đối chứng không có DenseBus}
-Bảng này cho thấy độ phân tán giữa năm lần khởi tạo của 3DINO hai-adapter + metric-guided prompt khi không truyền lịch sử DenseBus. Đây là đối chứng độc lập với các thí nghiệm có DenseBus.
+\section{So sánh DVPT và DA-VPT}
+\label{app:dvpt-davpt}
+
+\Cref{tab:dvpt-davpt-resource} bổ sung đối chiếu giữa DVPT~\cite{he2025dvpt} và DA-VPT~\cite{ren2025davpt} trong cấu hình dùng backbone 3DINO cùng DenseBus weighted sum. Các chỉ số hiệu năng được tổng hợp qua năm seed 42--46 dưới dạng trung bình $\pm$ độ lệch chuẩn mẫu; số tham số và bộ nhớ GPU cực đại (PGM) là số liệu tài nguyên của cấu hình.
 
 \begin{table}[htbp]
   \centering
-  \caption{Metric test theo seed của đối chứng không có DenseBus.}
-  \label{tab:no-bus-seeds}
+  \caption{So sánh DVPT và DA-VPT trên 3DINO + DenseBus weighted sum qua năm seed 42--46.}
+  \label{tab:dvpt-davpt-resource}
   \small
-  \begin{tabular}{crrr}
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{l c c c c c}
     \toprule
-    \textbf{Seed} & \textbf{Accuracy (\%)} & \textbf{QWK (\%)} & \textbf{Macro AUC (\%)} \\
+    \textbf{Prompt} & \textbf{Acc (\%, $\uparrow$)} & \textbf{QWK (\%, $\uparrow$)} & \textbf{AUC (\%, $\uparrow$)} & \textbf{Params (M, $\downarrow$)} & \textbf{PGM (GB, $\downarrow$)} \\
     \midrule
-    42 & 66.81 & 82.0 & 89.57 \\
-    43 & 64.98 & 80.1 & 88.07 \\
-    44 & 67.60 & 83.1 & 89.50 \\
-    45 & 67.11 & 81.9 & 89.42 \\
-    46 & 67.54 & 82.5 & 89.52 \\
+    DVPT~\cite{he2025dvpt} & $\mathbf{67.20}\boldsymbol{\pm}\mathbf{0.62}$ & $\mathbf{82.07}\boldsymbol{\pm}\mathbf{0.57}$ & $\mathbf{89.61}\boldsymbol{\pm}\mathbf{0.14}$ & \underline{3.91} & \underline{10.52} \\
+    DA-VPT~\cite{ren2025davpt} & \underline{$67.16\pm0.54$} & \underline{$81.76\pm0.37$} & \underline{$89.22\pm0.34$} & \textbf{2.92} & \textbf{7.51} \\
     \bottomrule
   \end{tabular}
 \end{table}
+\FloatBarrier
+DVPT cao hơn DA-VPT lần lượt $0.04$, $0.31$ và $0.39$ điểm phần trăm về Accuracy, QWK và Macro AUC trong bảng mô tả này. DA-VPT dùng ít hơn gần $1$ triệu tham số và giảm PGM $3.01$ GB. Chênh lệch hiệu năng nhỏ ở các metric có thể đến từ nhiều của dữ liệu và không có ý nghĩa thống kê. Ở chiều ngược lại, tài nguyên phải đánh đổi nhiều hơn đáng kể, không tương xứng với chênh lệch hiệu năng rất nhỏ mang lại. Kết quả này phù hợp với luận điểm prompt động làm cấu trúc cồng kềnh hơn rất nhiều, nhưng hiệu quả trên dữ liệu vừa và nhỏ chưa quá ấn tượng.
 
-\section{Số tham số trainable}
+\section{Trọng số của một cấu hình ensemble PEFT}
+\label{app:ensemble-weights}
+
+\Cref{tab:peft-ensemble-weights} ghi trọng số trung bình $\pm$ độ lệch chuẩn của bốn learner trong một tổ hợp weighted-soft PEFT có EViKO; trọng số được fit riêng trên validation mỗi seed và chuẩn hóa để tổng bằng một.
+
 \begin{table}[htbp]
   \centering
-  \caption{Số tham số trainable của các cấu hình 3DINO PEFT tiêu biểu. Backbone pretrained được đóng băng.}
-  \label{tab:trainable-parameters}
+  \caption{Trọng số validation của cấu hình weighted-soft PEFT có EViKO qua năm seed.}
+  \label{tab:peft-ensemble-weights}
   \small
-  \begin{tabular}{p{8cm}r}
+  \begin{tabular}{lc}
     \toprule
-    \textbf{Cấu hình} & \textbf{Tham số trainable} \\
+    \textbf{Learner} & \textbf{Trọng số} \\
     \midrule
-    Hai adapter, không DenseBus, metric-guided prompt & 2\,918\,485 \\
-    DenseBus weighted sum, không prompt & 2\,796\,757 \\
-    DenseBus weighted sum + metric-guided prompt & 2\,919\,637 \\
+    AdaptFormer~\cite{chen2022adaptformer} & \underline{$0.34\pm0.12$} \\
+    Convpass~\cite{jie2024convpass} & $0.18\pm0.22$ \\
+    DA-VPT~\cite{ren2025davpt} & $0.01\pm0.01$ \\
+    EViKO & $\mathbf{0.47\pm0.20}$ \\
     \bottomrule
   \end{tabular}
 \end{table}
+\FloatBarrier
 
-\section{Phân tích ensemble pilot trên một cặp mô hình}
-Các bảng trong phần này lưu kết quả của pilot DenseNet-121--3DINO trước thí nghiệm ensemble đa họ gồm chín learner ở Chương 5. Đây là phân tích lịch sử bổ sung, không phải phạm vi cuối của đóng góp ensemble. Các trọng số được fit riêng trên validation cho từng seed; test không dùng để fit trọng số.
+Trong cấu hình này, EViKO nhận trọng số trung bình lớn nhất, tiếp theo là AdaptFormer; DA-VPT nhận trọng số rất nhỏ. Đây là trọng số phối hợp dự đoán do quy trình khớp trên validation tạo ra, không phải phép đo tỷ lệ đóng góp nhân quả của từng learner. Độ lệch chuẩn giữa các seed cho thấy trọng số có biến thiên; vì vậy, chúng mô tả cách phối hợp của cấu hình ensemble đã đánh giá, không phải mức đóng góp cố định của từng learner.
 
-\begin{table}[htbp]
-  \centering
-    \caption{Trọng số scalar của DenseNet-121 và 3DINO fit lại trên validation tương ứng với từng seed.}
-  \label{tab:ensemble-weights}
-  \begin{tabular}{crr}
-    \toprule
-    \textbf{Seed} & \textbf{DenseNet-121} & \textbf{3DINO} \\
-    \midrule
-    42 & 0.816974 & 0.183026 \\
-    43 & 0.764286 & 0.235714 \\
-    44 & 0.746585 & 0.253415 \\
-    45 & 0.830718 & 0.169282 \\
-    46 & 0.743034 & 0.256966 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+\section{Phân tích ý nghĩa thống kê}
+\label{app:paired-statistics}
 
-\section{Trọng số weighted soft theo lớp trong phân tích hậu nghiệm}
-Các trọng số dưới đây được fit riêng cho từng lớp bằng validation. Trọng số 3DINO là $1-w_k$. Phép fit được thực hiện sau khi đã xem kết quả test của các phương pháp trong shortlist và do đó chỉ mang tính thăm dò; một số trọng số chạm biên 0 hoặc 1. Validation chỉ có 27 mẫu KL4 nên các trọng số lớp này có nguy cơ quá khớp.
+Phân tích dùng dự đoán đã lưu của năm seed và ghép cặp theo cùng bệnh nhân. Tập test có 1{,}636 lần chụp từ 825 bệnh nhân; 811 bệnh nhân có dữ liệu hai gối và 14 bệnh nhân có một gối. Bootstrap phân cấp lấy mẫu cụm bệnh nhân và seed ghép cặp với 10{,}000 lần lặp. Mỗi nhóm dùng các đại diện được liệt kê ở Bảng~\ref{tab:statistical-contrast-models}; danh sách đầy đủ 14 phép so sánh nằm ở Bảng~\ref{tab:pairwise-comparisons}.
 
 \begin{table}[htbp]
   \centering
-  \caption{Trọng số DenseNet-121 trong weighted-soft theo lớp, fit trên toàn bộ validation cho từng cặp seed.}
-  \label{tab:ensemble-class-weights}
+  \caption{Các mô hình và đại diện của mỗi nhóm.}
+  \label{tab:statistical-contrast-models}
   \small
-  \begin{tabular}{crrrrr}
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabularx}{\textwidth}{l X}
     \toprule
-    \textbf{Seed} & \textbf{KL0} & \textbf{KL1} & \textbf{KL2} & \textbf{KL3} & \textbf{KL4} \\
+    \textbf{Nhóm} & \textbf{Đại diện} \\
     \midrule
-    42 & 0.863222 & 1.000000 & 0.851169 & 0.369144 & 0.691889 \\
-    43 & 1.000000 & 0.897136 & 0.607055 & 0.302718 & 1.000000 \\
-    44 & 0.893107 & 1.000000 & 0.743008 & 0.088110 & 1.000000 \\
-    45 & 1.000000 & 0.994375 & 0.748065 & 0.489076 & 0.528772 \\
-    46 & 0.932589 & 0.556377 & 0.645783 & 0.521547 & 1.000000 \\
+    \multicolumn{2}{l}{\textbf{Single models}}\\
+    Full FT & DenseNet-121 MoCo v2 \\
+    PEFT & AdaptFormer \\
+    Ours & EViKO (full)\\
+    \midrule
+    \multicolumn{2}{l}{\textbf{Ensemble models}}\\
+    Full FT & Soft voting (mean): DenseNet-121 MoCo + ResNet-18 MoCo\\
+    PEFT w/o EViKO & Hard vote: AdaptFormer + Convpass\\
+    PEFT w/ EViKO & Hard vote: AdaptFormer + Convpass + EViKO\\
+    Hybrid  w/o EViKO & Soft vote (weighted): DenseNet-121 MoCo + ResNet-18 MoCo + AdaptFormer \\
+    Hybrid w/ EViKO & Soft vote (mean): DenseNet-121 MoCo + ResNet-18 MoCo + AdaptFormer + EViKO \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Các contrast được chia thành bốn nhóm: so sánh mô hình đơn (S), ensemble với ensemble (E), ensemble với mô hình đơn (ES), và ablation (A). Hai chỉ số báo cáo là Accuracy và quadratic weighted kappa (QWK). Chênh lệch $\Delta$ được tính theo A trừ B; khoảng tin cậy 95\% lấy từ bootstrap ghép cặp theo bệnh nhân và seed.
+\begin{table}[htbp]
+  \centering
+  \caption{Tổng hợp 14 phép so sánh ghép cặp.}
+  \label{tab:pairwise-comparisons}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{l l l}
+    \toprule
+    \textbf{ID} & \textbf{Mô hình/cấu hình A} & \textbf{Mô hình/cấu hình B} \\
+    \midrule
+    S1 & EViKO & Full FT (single) \\
+    S2 & EViKO & PEFT (single) \\
+    E1 & PEFT w/ EViKO & PEFT w/o EViKO \\
+    E2 & Hybrid w/ EViKO & Full FT (ensemble) \\
+    E3 & Hybrid w/ EViKO & PEFT w/ EViKO \\
+    E4 & Hybrid w/ EViKO & Hybrid w/o EViKO \\
+    ES1 & PEFT w/ EViKO & PEFT (single) \\
+    ES2 & PEFT w/ EViKO & EViKO \\
+    ES3 & Hybrid w/ EViKO & Full FT (single) \\
+    ES4 & Hybrid w/ EViKO & PEFT (single) \\
+    ES5 & Hybrid w/ EViKO & EViKO \\
+    A1 & EViKO full & EViKO w/o Adapters \\
+    A2 & EViKO full & EViKO w/o DenseBus \\
+    A3 & EViKO full & EViKO w/o DA-VPT \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\section{Các vị trí cần hoàn thiện}
-Các hình sau nên được tạo từ tệp kết quả đã khóa: (i) đường cong train/validation cho mô hình chính; (ii) confusion matrix từng seed hoặc ma trận tổng hợp có cách gộp rõ ràng; (iii) ROC curves one-vs-rest và AUC từng lớp; (iv) ví dụ MRI đại diện cho năm grade; (v) ví dụ giải thích mô hình nếu có phương pháp attribution được kiểm tra. Không nên minh họa vùng chú ý hoặc attribution như bằng chứng lâm sàng nếu chưa có đánh giá chuyên gia.
+
+\FloatBarrier
+
+Trong các bảng dưới đây, A và B theo từng ID ở Bảng~\ref{tab:pairwise-comparisons}. Accuracy và QWK được báo cáo dưới dạng phần trăm; $\Delta$ là hiệu số ghép cặp A trừ B, tính bằng điểm phần trăm (pp) là trung bình qua seed 42--46. Khoảng tin cậy 95\% được tính cho hiệu số trung bình bằng bootstrap phân cấp theo cụm bệnh nhân và seed ghép cặp với 10{,}000 lần lặp.
+
+\subsection{So sánh giữa các mô hình đơn lẻ}
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh EViKO với các mô hình đơn đại diện qua năm seed.}
+  \label{tab:pairwise-single-models}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{l l c c c c }
+    \toprule
+    \textbf{ID} & \textbf{Metric} & \textbf{A(\%)} & \textbf{B(\%)} & \textbf{$\Delta$(pp)} & \textbf{95\% CI(pp)} \\
+    \midrule
+    S1 & Accuracy & $67.15 \pm 0.57$ & $66.97 \pm 0.57$ & $+0.18 \pm 0.70$ & $[-1.29,+1.70]$ \\
+    & QWK & $81.74 \pm 0.40$ & $82.59 \pm 0.62$ & $-0.86 \pm 0.61$ & $[-2.15,+0.40]$ \\
+    \addlinespace[2pt]
+    S2 & Accuracy & $67.15 \pm 0.57$ & $66.10 \pm 0.28$ & $+1.05 \pm 0.70$ & $[-0.26,+2.33]$ \\
+    & QWK & $81.74 \pm 0.40$ & $80.89 \pm 0.66$ & $+0.84 \pm 0.99$ & $[-0.42,+2.11]$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+Ở nhóm mô hình đơn, khoảng tin cậy 95\% của cả bốn chênh lệch đều chứa 0; các giá trị trung bình cho thấy hướng khác biệt, nhưng chưa xác lập được ưu thế ổn định giữa các mô hình đơn.
+
+\subsection{So sánh giữa các ensemble}
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh các cấu hình ensemble qua năm seed.}
+  \label{tab:pairwise-ensembles}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{l l c c c c}
+    \toprule
+    \textbf{ID} & \textbf{Metric} & \textbf{A(\%)} & \textbf{B(\%)} & \textbf{$\Delta$(pp)} & \textbf{95\% CI(pp)} \\
+    \midrule
+    E1 & Accuracy & $67.84 \pm 0.62$ & $67.13 \pm 0.84$ & $+0.71 \pm 0.68$ & $[-0.17,+1.59]$ \\
+    & QWK & $82.09 \pm 0.66$ & $81.42 \pm 1.00$ & $+0.67 \pm 0.52$ & $[-0.01,+1.36]$ \\
+    \addlinespace[2pt]
+    E2 & Accuracy & $68.29 \pm 0.49$ & $67.62 \pm 0.46$ & $+0.67 \pm 0.51$ & $[-0.27,+1.60]$ \\
+    & QWK & $83.06 \pm 0.21$ & $82.85 \pm 0.32$ & $+0.20 \pm 0.28$ & $[-0.45,+0.86]$ \\
+    \addlinespace[2pt]
+    E3 & Accuracy & $68.29 \pm 0.49$ & $67.84 \pm 0.62$ & $+0.45 \pm 0.38$ & $[-0.53,+1.44]$ \\
+    & QWK & $83.06 \pm 0.21$ & $82.09 \pm 0.66$ & $+0.97 \pm 0.72$ & $[+0.03,+1.98]$ \\
+    \addlinespace[2pt]
+    E4 & Accuracy & $68.29 \pm 0.49$ & $67.65 \pm 0.83$ & $+0.64 \pm 0.77$ & $[-0.40,+1.69]$ \\
+    & QWK & $83.06 \pm 0.21$ & $82.84 \pm 0.48$ & $+0.22 \pm 0.34$ & $[-0.46,+0.88]$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+Khoảng tin cậy của E1, E2 và E4 đều chứa 0 ở cả Accuracy lẫn QWK, nên chưa có bằng chứng rõ rằng thêm EViKO vào ensemble PEFT hoặc hybrid luôn cải thiện kết quả. Riêng E3, QWK có khoảng tin cậy [0.03, 1.98], nhưng khoảng tin cậy Accuracy vẫn chứa 0.
+
+\subsection{So sánh ensemble với mô hình đơn lẻ}
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh ensemble với các mô hình đơn lẻ qua năm seed.}
+  \label{tab:pairwise-ensemble-single}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{l l c c c c}
+    \toprule
+    \textbf{ID} & \textbf{Metric} & \textbf{A(\%)} & \textbf{B(\%)} & \textbf{$\Delta$(pp)} & \textbf{95\% CI(pp)} \\
+    \midrule
+    ES1 & Accuracy & $67.84 \pm 0.62$ & $66.10 \pm 0.28$ & $+1.74 \pm 0.65$ & $[+0.70,+2.84]$ \\
+    & QWK & $82.09 \pm 0.66$ & $80.89 \pm 0.66$ & $+1.19 \pm 0.90$ & $[+0.20,+2.22]$ \\
+    \addlinespace[2pt]
+    ES2 & Accuracy & $67.84 \pm 0.62$ & $67.15 \pm 0.57$ & $+0.68 \pm 0.57$ & $[-0.16,+1.55]$ \\
+    & QWK & $82.09 \pm 0.66$ & $81.74 \pm 0.40$ & $+0.35 \pm 0.78$ & $[-0.54,+1.17]$ \\
+    \addlinespace[2pt]
+    ES3 & Accuracy & $68.29 \pm 0.49$ & $66.97 \pm 0.57$ & $+1.32 \pm 0.45$ & $[+0.24,+2.41]$ \\
+    & QWK & $83.06 \pm 0.21$ & $82.59 \pm 0.62$ & $+0.46 \pm 0.48$ & $[-0.39,+1.31]$ \\
+    \addlinespace[2pt]
+    ES4 & Accuracy & $68.29 \pm 0.49$ & $66.10 \pm 0.28$ & $+2.19 \pm 0.56$ & $[+0.94,+3.51]$ \\
+    & QWK & $83.06 \pm 0.21$ & $80.89 \pm 0.66$ & $+2.16 \pm 0.54$ & $[+1.10,+3.28]$ \\
+    \addlinespace[2pt]
+    ES5 & Accuracy & $68.29 \pm 0.49$ & $67.15 \pm 0.57$ & $+1.14 \pm 0.47$ & $[+0.09,+2.23]$ \\
+    & QWK & $83.06 \pm 0.21$ & $81.74 \pm 0.40$ & $+1.32 \pm 0.47$ & $[+0.42,+2.23]$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+Ở ES1, ensemble PEFT có EViKO cao hơn AdaptFormer theo cả hai metric, với khoảng tin cậy hoàn toàn trên 0. Ở ES3, hybrid có EViKO cao hơn DenseNet-121 MoCo v2 về Accuracy, còn chênh lệch QWK chưa rõ. ES4 và ES5 cho thấy hybrid có EViKO cao hơn AdaptFormer và EViKO đơn lẻ ở cả Accuracy lẫn QWK; ngược lại, ES2 chưa phân biệt rõ ensemble PEFT có EViKO với EViKO đơn lẻ.
+
+\subsection{So sánh EViKO với các ablation}
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh EViKO với ba cấu hình ablation qua năm seed.}
+  \label{tab:pairwise-ablations}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{l l c c c c}
+    \toprule
+    \textbf{ID} & \textbf{Metric} & \textbf{A(\%)} & \textbf{B(\%)} & \textbf{$\Delta$(pp)} & \textbf{95\% CI(pp)} \\
+    \midrule
+    A1 & Accuracy & $67.15 \pm 0.57$ & $59.43 \pm 1.31$ & $+7.73 \pm 1.65$ & $[+5.49,+9.85]$ \\
+    & QWK & $81.74 \pm 0.40$ & $72.66 \pm 1.15$ & $+9.08 \pm 1.44$ & $[+6.96,+11.25]$ \\
+    \addlinespace[2pt]
+    A2 & Accuracy & $67.15 \pm 0.57$ & $66.81 \pm 1.08$ & $+0.34 \pm 0.81$ & $[-0.71,+1.47]$ \\
+    & QWK & $81.74 \pm 0.40$ & $81.91 \pm 1.10$ & $-0.18 \pm 0.80$ & $[-1.02,+0.85]$ \\
+    \addlinespace[2pt]
+    A3 & Accuracy & $67.15 \pm 0.57$ & $66.23 \pm 0.71$ & $+0.92 \pm 0.54$ & $[-0.15,+2.01]$ \\
+    & QWK & $81.74 \pm 0.40$ & $81.21 \pm 0.88$ & $+0.53 \pm 0.61$ & $[-0.32,+1.44]$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+Trong ba ablation, khác biệt lớn nhất xuất hiện khi bỏ hai adapter: EViKO đầy đủ cao hơn cấu hình này 7.73 điểm Accuracy và 9.08 điểm QWK, với cả hai khoảng tin cậy đều nằm trên 0. Khi bỏ DenseBus, chênh lệch Accuracy nhỏ (+0.34 điểm) còn QWK hơi âm ($-0.18$ điểm); cả hai khoảng tin cậy đều chứa 0. Bỏ DA-VPT cho chênh lệch trung bình dương ở cả hai metric (+0.92 Accuracy và +0.53 QWK), nhưng các khoảng tin cậy cũng chứa 0. Vì vậy, kết quả hiện tại cho thấy đóng góp rõ nhất gắn với nhóm adapter; chưa đủ bằng chứng để kết luận riêng DenseBus hoặc DA-VPT tạo ra mức cải thiện ổn định trong các phép so sánh này.

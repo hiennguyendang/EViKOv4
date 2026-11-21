@@ -10,6 +10,8 @@ open issues. It is not part of the rendered thesis.
 
 - The report follows `latex_dacn/sample_template` and the three reports in
   `latex_dacn/sample_report`.
+- In report/paper prose, spell the method **Adaptformer**. Preserve the canonical
+  paper-title capitalization `AdaptFormer` in bibliography metadata.
 - Build intermediates belong in `latex_dacn/build/`; the directory is ignored
   by Git. The final PDF is `latex_dacn/main.pdf`.
 - The current report draft is in Vietnamese. Use clear academic wording and
@@ -171,7 +173,7 @@ appear in the thesis introduction.
 - **Full fine-tuning (4):** DenseNet121 pretrained with MoCo; ResNet18
   pretrained with MoCo; 3DINO full fine-tuning; ViT-L/16 ImageNet-21k full
   fine-tuning.
-- **PEFT (4):** 3DINO + AdaptFormer; 3DINO + ConvPass; 3DINO + vanilla DVPT;
+- **PEFT (4):** 3DINO + Adaptformer; 3DINO + Convpass; 3DINO + vanilla DVPT;
   3DINO + DA-VPT.
 - **Best Ours (1):** 3DINO + DenseBus weighted sum + DA-VPT.
 
@@ -212,20 +214,20 @@ and the group's Best Ours candidate are distinct learners.
   the PEFT and hybrid pools that allow it.
 - Best Ours alone has reported test Accuracy of 67.14%.
 - Within the Top-3 PEFT-pool rows with Ours, one weighted-soft combination
-  contains AdaptFormer, ConvPass, DVPT, and Best Ours. Mean weights across five
-  seeds are: Best Ours `0.447 +/- 0.196`, AdaptFormer `0.314 +/- 0.156`,
-  ConvPass `0.181 +/- 0.211`, DVPT `0.057 +/- 0.076`. Ours has the largest
+  contains Adaptformer, Convpass, DVPT, and Best Ours. Mean weights across five
+  seeds are: Best Ours `0.447 +/- 0.196`, Adaptformer `0.314 +/- 0.156`,
+  Convpass `0.181 +/- 0.211`, DVPT `0.057 +/- 0.076`. Ours has the largest
   mean weight in that combination, but this is not causal attribution.
 - The current generated group report's Top-3 test metrics are:
   - Full-FT-only: DenseNet + ResNet, soft mean/median, `67.62 +/- 0.46%`
     Accuracy.
-  - PEFT-only without Ours: AdaptFormer + ConvPass, hard vote,
+  - PEFT-only without Ours: Adaptformer + Convpass, hard vote,
     `67.13 +/- 0.84%`.
-  - PEFT pool with Ours: AdaptFormer + ConvPass + Ours, hard vote,
+  - PEFT pool with Ours: Adaptformer + Convpass + Ours, hard vote,
     `67.84 +/- 0.62%`.
-  - Hybrid without Ours: DenseNet + ResNet + AdaptFormer, soft median,
+  - Hybrid without Ours: DenseNet + ResNet + Adaptformer, soft median,
     `68.00 +/- 0.23%`.
-  - Hybrid pool with Ours: DenseNet + ResNet + AdaptFormer + Ours, soft mean,
+  - Hybrid pool with Ours: DenseNet + ResNet + Adaptformer + Ours, soft mean,
     `68.29 +/- 0.49%`.
 - In this table, PEFT with Ours exceeds the Full-FT-only top row by 0.22
   percentage points, a descriptive difference without a significance test.
@@ -361,3 +363,133 @@ this discrepancy here.
   predictions under severe class imbalance while tracking recall for KL1--KL4;
   and apply xAI to inspect joint backbone-adapter representations alongside
   prompt-driven changes in Transformer attention.
+
+
+## 2026-11-19 KL distribution figure and ensemble search table
+
+- Replaced the train-only class-count table in Chapter 5 with a stacked-column
+  figure showing train, validation, and test counts for KL0--KL4. Totals are
+  printed above each bar; the split-color key is a small table outside the plot.
+- Counts come from `data/unified_xray_mri_label.csv`, whose SHA-256 matches the
+  pinned run manifests (`b7ee25a9e3535ec407d04302427abfb8535dd2ef7e8630c7f0c6e5a8310e557a`).
+  Split supports by KL0--KL4: train `2265, 1036, 1494, 736, 167`; validation
+  `325, 150, 208, 105, 27`; test `636, 296, 440, 214, 50`. Split sizes are
+  5,698 / 815 / 1,636 and there are no overlapping sample IDs across splits.
+- Figure source: `latex_dacn/plot_kl_distribution.py`; generated vector figure:
+  `latex_dacn/graphics/results/kl_distribution_by_split.pdf`.
+- Replaced the long ensemble-search description in Chapter 3 with a single
+  summary table: nine learners (4 Full-FT, 4 PEFT, 1 EViKO), subsets of at
+  least two learners (502), eight ensemble methods (4,016 configurations),
+  matched seeds 42--46, patient-grouped stratified 4-fold CV repeated five
+  times, five comparison pools, Top-80 per pool by validation Accuracy, and
+  305 unique shortlisted configurations after deduplicating overlapping pools.
+  Pools that include the EViKO candidate allow it but do not require every
+  shortlisted configuration to contain it.
+- Rebuilt `latex_dacn/main.pdf` successfully (56 pages). Visually reviewed the
+  methodology table and KL distribution chart in the rendered PDF; references
+  resolved. Existing unrelated template warnings and some underfull cells in
+  the older ensemble results table remain.
+
+## 2026-11-19 QWK metric definition
+
+- Added the quadratic weighted kappa (QWK) equation to the evaluation metrics
+  subsection of Chapter 5. It defines the quadratic penalty weights over the
+  five KL grades, the observed confusion counts, and expected counts from the
+  observed row and column marginals; the accompanying text explains that larger
+  grade-distance errors receive larger penalties.
+- Rebuilt `latex_dacn/main.pdf` successfully (56 pages) and checked the rendered
+  equation for readability. The build log has no unresolved citation/reference
+  warnings; remaining warnings are existing `memoir`/hyphenation notices.
+
+## 2026-11-19 Convpass naming
+
+- In manuscript prose, method lists, and result tables in both LaTeX deliverables,
+  write the method name as `Convpass` (lowercase `p`). Keep the cited paper's
+  title capitalization `ConvPass` in bibliography metadata for citation accuracy.
+
+## 2026-11-19 Result tables from the experiment report
+
+- Added five result tables to Chapter 5: five-seed EViKO vs. full fine-tuning;
+  five-seed EViKO vs. 3DINO PEFT; seed-42 ViT-L/16 2D-to-3D vs. 3DINO; the
+  ensemble comparison; and the 3DINO component ablation. Added interpretation
+  paragraphs for the corresponding comparisons and retained the existing
+  per-class placeholder table.
+- The ViT-L/16 + DenseBus weighted sum + DA-VPT B2 row uses Accuracy `65.04%`
+  and QWK `78.65%` from that run's `test_metrics.json`; the supplied summary
+  PDF lists `65.89%` and `78.60%`. Keep the artifact values and note this
+  correction in the table footnote.
+- Added float barriers so each result table stays ahead of its interpretation,
+  and so the ensemble table and its figure remain in the results section before
+  discussion. Inspect the rebuilt PDF pages after layout changes.
+
+## 2026-11-19 Per-class test results for the main EViKO run
+
+- Filled Table 5.5 from the five `test_evaluation/test_metrics.json` files under
+  `checkpoints/13. 3DINO + DenseBus Weighted Sum + DA-VPT/seed42` through
+  `seed46`. Test support is constant across seeds: KL0--KL4 = `636, 296, 440,
+  214, 50`.
+- Precision, recall, F1 and one-vs-rest AUC are shown as percentage mean ± sample
+  SD across the five seeds. The mean KL1 recall is `15.47%` (SD `2.45`) and mean
+  KL1 F1 is `22.36%` (SD `2.72`); the results text calls out this weak early-
+  grade recognition.
+- The updated `main.pdf` (57 pages) was built and visually checked with this
+  table. A later rebuild attempt stopped in `chapters/main/06-conclusion.tex:24`
+  on a newly added, incomplete math expression; leave that separate user edit
+  untouched until its intent is clear. The existing PDF already includes the
+  Table 5.5 update.
+
+## 2026-11-20 Appendix C: DA-VPT prompt explainability analysis
+
+- Replaced the Appendix C material that had been drafted from
+  `docs/now/VISUAL_PROMPT_ADAPTER_RELATED_WORK_REVIEW_20261118.md` with the
+  analysis specified in `docs/now/DAVPT_PROMPT_EXPLAINABILITY_PLAN_20261120.md`.
+  The related-work review is not the source for this appendix; it contains only
+  a small set of supplemental results.
+- Condensed Appendix C and kept three result tables: prompt masking,
+  cross-seed attention stability, and the 20-patch intervention summary. Kept
+  the embedding-alignment result in the text. Added
+  two figures: a five-prompt MRI attention overlay and the five-seed sensitivity
+  plus stability visualization. Fixed that plot's legend so all four series are
+  identified.
+- Removed the AESP, COA-Tuning and DPAT bibliography entries that were added
+  only for the discarded related-work section. Retained PAdapter's entry for
+  existing citations elsewhere in the report.
+- Rebuilt `latex_dacn/main.pdf` successfully (67 pages) and visually checked
+  PDF pages 64--67, which contain Appendix C. Tables and figures fit without
+  clipping; the final LaTeX log has no unresolved citations or references.
+
+## 2026-11-21 Replace Appendix B with DA-VPT explainability analysis
+
+- Replaced the old reproducibility appendix with the complete analysis in
+  `docs/now/DAVPT_PROMPT_EXPLAINABILITY_PLAN_20261120.md`, including the pilot
+  protocol, server commands, required artifacts, validation results, and the
+  full-test follow-up dated 2026-11-21.
+- Added the existing five-seed full-test prompt-class summary figure to
+  `latex_dacn/graphics/results/` and included it alongside the pilot attention
+  and sensitivity figures. Added `listings` for the source document's shell
+  invocations.
+- Clarified that the validation pilot did not use test data; the later section
+  reports full-test diagnostics and states that this is not an independent
+  confirmation. Rebuilt the 77-page PDF and visually checked all Appendix B
+  pages; the result tables and three figures render without clipping.
+
+## 2026-11-21 Rút gọn Appendix B theo trọng tâm prompt DA-VPT
+
+- Theo yêu cầu mới, thay Appendix B dài bằng bản tiếng Việt tập trung vào ba nội dung: trực quan hóa attention trên MRI, quan hệ giữa prompt và lớp KL được gán, và thay đổi Accuracy khi che prompt.
+- Bỏ các bảng phụ, lệnh chạy, danh sách artifact và phân tích thay patch-token. Giữ hai hình: attention của năm prompt trên một ca MRI và biểu đồ quan hệ prompt--lớp trên năm seed.
+- Diễn giải rõ rằng phép che prompt không huấn luyện lại mô hình; kết quả test là chẩn đoán trên tập đã được dùng trước đó, không phải xác nhận độc lập. Không diễn giải attention như định vị tổn thương.
+## 2026-11-21 Appendix B figure refinement
+
+- Replaced the dense English five-panel test summary with `latex_dacn/graphics/results/davpt_prompt_class_masking_summary_vi.pdf`, a Vietnamese two-panel figure. It shows the prompt selected by cosine for each true KL grade and per-seed Accuracy changes after masking the assigned prompt, with mean and SD.
+- Built and visually reviewed the final 59-page `latex_dacn/main.pdf`; Appendix B occupies pages 46–49, with the masking section starting cleanly on its own page.
+## 2026-11-21 Appendix B interpretation and masking tables
+
+- Expanded B.1 with a visual reading of the five prompt maps on the same KL2 MRI, including their overlap and the limit of interpreting a single case.
+- Recast B.3 results into two tables: five-seed balanced validation prompt masking and class-conditioned test masking with sample counts and mean ± SD. Added interpretation below each table.
+- Rebuilt the 60-page report and visually reviewed printed Appendix B pages 46–49; B.1 uses the available page space and B.3 fits on one page.
+
+## 2026-11-21 Further discussion in Appendix B.1 and B.3
+
+- Added a compact five-grade table in B.1 comparing each assigned prompt's conditional top-10% patch-attention share with the other prompts. The discussion distinguishes relative concentration from total attention, describes partial cross-seed overlap, and explains how prompt-to-patch attention can affect the CLS-only head through shared MHSA.
+- Expanded B.3 to distinguish prediction changes from Accuracy changes, explain class-support granularity for KL1/KL4, define the matched-versus-other masking contrast, and interpret the different alignment and masking signals for KL1 and KL4. Added the softmax renormalization effect of masking prompt key/value columns and retained the limits of fixed-checkpoint, previously inspected test-set analysis.
+- Rebuilt `latex_dacn/main.pdf` successfully (63 pages) and visually checked Appendix B, printed pages 46–52. The new attention table and masking discussion render without clipping; LaTeX reports no unresolved references or citations.

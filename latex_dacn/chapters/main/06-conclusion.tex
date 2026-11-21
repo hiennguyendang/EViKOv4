@@ -6,7 +6,7 @@
 
 Trên backbone 3DINO đóng băng, EViKO phối hợp hai adapter CNN 3D, DenseBus tổng có trọng số học được và prompt sâu có metric guidance đạt Accuracy test $67.16\pm0.54\%$, QWK $81.76\pm0.37\%$ và macro AUC $89.22\pm0.34\%$ với khoảng 2.92 triệu tham số trainable. Kết quả này gần DenseNet-121 được tiền huấn luyện theo hướng MoCo v2 rồi fine-tune toàn bộ (Accuracy $66.97\pm0.58\%$) nhưng số lượng tham số cần cập nhật ít hơn gần $\sim4$ lần và lượng VRAM cần thiết cùng thấp hơn gần $\sim1.5$ lần. Điều này cho thấy EViKO cạnh tranh với một baseline CNN mạnh trong thiết lập hiện tại.
 
-Sáu cấu hình ViT-L/16 ImageNet-21k cho thấy tính khả thi trong việc chuyển sang đầu vào MRI 3D, nhưng chưa cho thấy khả năng thay thế backbone tiền huấn luyện trực tiếp trên dữ liệu y khoa. Với ensemble, chín learner được khảo sát qua 502 tổ hợp và tám phương pháp. Tổ hợp soft-mean gồm DenseNet-121, ResNet-18, AdaptFormer và EViKO đạt Accuracy test $68.29\%$; trong một tổ hợp weighted-soft PEFT bốn learner, EViKO có trọng số trung bình $0.447\pm0.196$, cao nhất trong nhóm.
+Sáu cấu hình ViT-L/16 ImageNet-21k cho thấy tính khả thi trong việc chuyển sang đầu vào MRI 3D, nhưng chưa cho thấy khả năng thay thế backbone tiền huấn luyện trực tiếp trên dữ liệu y khoa. Với ensemble, chín learner được khảo sát qua 502 tổ hợp và tám phương pháp. Tổ hợp soft-mean gồm DenseNet-121, ResNet-18, Adaptformer và EViKO đạt Accuracy test $68.29\%$; trong một tổ hợp weighted-soft PEFT bốn learner, EViKO có trọng số trung bình $0.447\pm0.196$, cao nhất trong nhóm.
 
 \section{Hạn chế}
 Thứ nhất, dữ liệu đến từ một cohort và chưa có external validation. Chưa có phân tích được kiểm toán về hiệu năng theo bệnh nhân, trung tâm, máy MRI hoặc các nhóm nhân khẩu học. Nhãn KL là nhãn X-quang trong khi input là MRI; mô hình học tương quan dự đoán chứ không trực tiếp phân loại tổn thương MRI.
@@ -20,3 +20,6 @@ Thứ ba, phương pháp chuyển đổi 2D-to-3D là đề xuất của đồ �
 Thứ nhất, nghiên cứu các phương pháp xử lý mất cân bằng lớp nghiêm trọng và hiệu chỉnh quyết định theo từng lớp nhằm giảm dương tính giả. Việc đánh giá cần đồng thời theo dõi khả năng nhận diện KL1--KL4 để bảo đảm giảm lỗi ở KL0 không làm tăng bỏ sót các mức thoái hóa.
 
 Thứ hai, triển khai các phương pháp AI khả giải thích (xAI - Explainable Artificial Intelligence) để phân tích khả năng biểu diễn kết hợp của backbone và adapter, đồng thời khảo sát cách prompt điều chỉnh sự chú ý trong Transformer. Có thể đối chiếu đặc trưng và bản đồ nhiệt (heatmap) của các tầng backbone--adapter với bản đồ attention khi có và không có prompt, nhằm hiểu rõ hơn những vùng MRI và tín hiệu mà mô hình dựa vào khi đưa ra dự đoán.
+
+\vspace{1cm}
+Mã nguồn công khai tại: \href{github.com/hiennguyendang/EViKOv4}{github.com/hiennguyendang/EViKOv4}.

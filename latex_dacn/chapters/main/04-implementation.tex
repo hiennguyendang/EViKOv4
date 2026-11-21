@@ -34,9 +34,9 @@ Checkpoint chính được chọn theo Accuracy validation. Test được chạy
     \toprule
     \textbf{Thành phần} & \textbf{Giá trị} \\
     \midrule
-    Batch train / validation & 8 / 4 \\
+    Batch train / eval & 8 / 4 \\
     Độ chính xác số học & BF16 AMP \\
-    Worker train / validation & 4 / 2 \\
+    Worker train / eval & 4 / 2 \\
     Số epoch tối đa / patience & 30 / 10 \\
     Optimizer & Adam, learning rate $10^{-4}$, weight decay 0 \\
     Scheduler & OneCycleLR; max LR $3\times10^{-4}$; $pct\_start=0.2$; cosine \\
@@ -74,10 +74,10 @@ Các CNN có hai giai đoạn tách biệt. Giai đoạn tự giám sát chỉ �
 \section{Đánh giá và tệp kết quả}
 Sau khi chọn checkpoint, evaluator lưu:
 \begin{itemize}
-  \item metric: Accuracy, QWK, macro AUC, macro F1, MAE, RMSE;
+  \item metric: Accuracy, QWK, macro AUC;
   \item dự đoán lớp, nhãn thật, xác suất năm lớp và ID mẫu;
   \item confusion matrix, metric theo từng lớp và AUC theo lớp khi xác định được;
-  \item đường cong train/validation theo epoch, checkpoint và metadata cấu hình;
+  \item đường cong train/eval theo epoch, checkpoint và metadata cấu hình;
   \item số tham số trainable, bộ nhớ GPU đỉnh và thông tin seed.
 \end{itemize}
 

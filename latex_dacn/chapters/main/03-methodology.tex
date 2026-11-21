@@ -128,7 +128,7 @@ Mục tiêu phân loại dùng focal loss. DA-VPT~\cite{ren2025davpt} là nguồ
 trong đó $\mathcal{L}_{\mathrm{PA}}$ là biến thể Proxy-Anchor~\cite{kim2020proxyanchor} có xét ánh xạ lớp của prompt; $y$ là nhãn KL của volume. Năm prompt được ánh xạ một-một với năm  KL. Metric terms được áp dụng ở block cuối trong cấu hình nhiều seed chính, với $\beta=\lambda=0.05$, margin $0.1$ và hệ số co giãn $32$. Focal loss~\cite{lin2020focal} dùng $\gamma=1.2$ để giảm ảnh hưởng của các ví dụ dễ. Đây là cấu hình metric-guided deep prompt của đồ án, lấy cảm hứng từ DA-VPT nhưng không tái lập y nguyên toàn bộ phương pháp và giao thức của bài báo.
 
 \section{Đầu phân loại và các biến thể đối chứng}
-Đầu phân loại chính dùng vector CLS sau chuẩn hóa cuối cùng để tạo logits cho năm lớp. Các đối chứng thay đổi một thành phần tại một thời điểm: bỏ DenseBus nhưng giữ adapter; bỏ metric loss nhưng giữ prompt; hoặc bỏ prompt. Một nhánh vanilla DVPT với 50 prompt là phương pháp prompt khác, không dùng chung các prompt metric-guided nói trên.
+Đầu phân loại chính dùng vector CLS sau chuẩn hóa cuối cùng để tạo logits cho năm lớp. Các đối chứng thay đổi một thành phần tại một thời điểm: bỏ DenseBus nhưng giữ adapter; bỏ metric loss nhưng giữ prompt; hoặc bỏ prompt.
 
 Mỗi đối chứng tháo một mắt xích để soi câu hỏi riêng: có hay không DenseBus kiểm tra tác dụng của lịch sử adapter; bật hay tắt metric loss kiểm tra tín hiệu metric trên prompt; giữ hoặc bỏ prompt kiểm tra vai trò của nhánh prompt. Một khác biệt giữa hai hàng kết quả chưa tự nó chứng minh nguyên nhân, nhất là khi seed, backbone hoặc pipeline không trùng nhau.
 
@@ -149,11 +149,30 @@ Stacking đưa các vector xác suất ghép nối vào bộ phân loại meta:
   \hat{y}=g\left([p_1(x),p_2(x),\ldots,p_M(x)]\right).
   \label{eq:stacking}
 \end{equation}
-Nghiên cứu ensemble dùng chín learner: DenseNet-121 và ResNet-18 tiền huấn luyện bằng MoCo rồi fine-tune toàn bộ; 3DINO và ViT-L/16 fine-tune toàn bộ; bốn baseline PEFT trên 3DINO (AdaptFormer, ConvPass, DVPT và DA-VPT); cùng một cấu hình của nhóm gồm 3DINO, DenseBus weighted sum và DA-VPT. Mỗi learner có dự đoán cho năm seed 42--46. Ở từng seed, validation predictions được đánh giá bằng patient-grouped stratified 4-fold cross-validation lặp năm lần; cùng một bộ fold được dùng cho mọi cấu hình trong mỗi lượt lặp để phép so sánh không phải đổi fold giữa chừng.
+Nghiên cứu dùng chín learner thuộc ba nhóm. Các ứng viên và quy mô tìm kiếm được tóm tắt trong \Cref{tab:ensemble-search-space}; các cấu hình weighted-soft và meta-learner được fit từ dự đoán validation của đúng seed tương ứng.
 
-Phạm vi tìm kiếm chỉ gồm tổ hợp từ hai learner trở lên. Chín learner tạo ra $2^9-1-9=502$ tổ hợp nhiều mô hình; áp dụng tám phương pháp (hard vote, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest) cho tổng cộng 4\,016 cấu hình. Chúng tôi chia phép tìm kiếm thành Full Fine-Tuning-only, PEFT-only và hybrid. Trong đó, hai nhóm PEFT-only và hybrid tiếp tục được khảo sát thành hai nhóm nhỏ: có EViKO và không có EViKO. Nếu chỉ lấy một bảng xếp hạng top 10\% validation Accuracy toàn cục, các cấu hình thuộc nhóm hybrid có thể lấn át các nhóm còn lại; vì vậy shortlist được chọn riêng trong năm pool so sánh. Mỗi pool giữ tối đa top 80 cấu hình theo validation Accuracy.
-
-Các learner thành phần và trọng số weighted-soft hoặc tham số meta-learner được xác định từ validation predictions của đúng seed tương ứng. Test được dùng để báo cáo metric cho các cấu hình trong shortlist; bảng kết quả tóm tắt ba cấu hình trong mỗi pool so sánh.
+\begin{table}[htbp]
+  \centering
+  \caption{Không gian tìm kiếm và quy trình sàng lọc ensemble.}
+  \label{tab:ensemble-search-space}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.1cm}X}
+    \toprule
+    \textbf{Thành phần} & \textbf{Phạm vi đã khảo sát} \\
+    \midrule
+    Ứng viên (9 learner) &
+      \textbf{Full Fine-Tuning (4):} DenseNet-121 MoCo, ResNet-18 MoCo, 3DINO và ViT-L/16 ImageNet-21k.\newline
+      \textbf{PEFT (4):} 3DINO + AdaptFormer, Convpass, DA-VPT B2\_c050 và một baseline được mô tả trong Phụ lục.\newline
+      \textbf{EViKO (1):} 3DINO + DenseBus weighted sum + DA-VPT B2\_c050. \\
+    Tổ hợp learner & Chỉ xét tổ hợp có ít nhất hai learner: $2^9-1-9=502$ tập con. \\
+    Phương pháp ensemble (8) & Hard voting, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest; tổng cộng $502\times8=4\,016$ cấu hình. \\
+    Validation & Dự đoán của các seed 42--46; patient-grouped stratified 4-fold cross-validation, lặp 5 lần. Mọi learner dùng cùng fold trong từng lượt lặp. \\
+    Pool so sánh (5) & Full-FT-only (4 learner); PEFT-only không EViKO (4); PEFT-only mở rộng cho EViKO (5); hybrid không EViKO (8); hybrid mở rộng cho EViKO (9). Hai pool mở rộng cho phép xét EViKO nhưng không bắt buộc mọi cấu hình shortlist phải chứa nó. \\
+    Sàng lọc & Giữ tối đa 80 cấu hình mỗi pool theo validation Accuracy. Do các pool giao nhau, sau khử trùng còn 305 cấu hình duy nhất trong shortlist. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \section{CNN đối chứng tiền huấn luyện bằng MoCo}
 Để đặt EViKO cạnh các đối chứng CNN có biểu diễn tiền huấn luyện, đồ án dùng DenseNet-121 và ResNet-18 3D, tiền huấn luyện trên MRI không nhãn (Self-Supervised Learning) bằng MoCo v2-style~\cite{he2020moco,chen2020mocov2}, rồi fine-tune toàn bộ cho phân loại KL. Bước này tạo đối chứng cho cả Vision Transformer fine-tune toàn bộ lẫn các phương pháp PEFT trên backbone Transformer đóng băng: CNN cũng được phép học biểu diễn từ MRI của tập train trước khi dùng nhãn cho bài toán hạ nguồn (downstream). Nhờ vậy, so sánh giúp đặt kết quả EViKO vào bối cảnh CNN đã được tiền huấn luyện trên cùng miền dữ liệu, thay vì chỉ đối chiếu với CNN khởi tạo ngẫu nhiên. Tuy nhiên, đây là so sánh giữa các hệ thống có kiến trúc, nguồn tiền huấn luyện và chiến lược thích nghi khác nhau; nó không cô lập riêng tác động nhân quả của kiến trúc.

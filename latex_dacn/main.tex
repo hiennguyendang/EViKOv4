@@ -4,7 +4,10 @@
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\usepackage{placeins}
 \usepackage[nameinlink]{cleveref}
+\usepackage{multirow}
+
 
 \newcommand{\placeholderfigure}[3][4cm]{%
   \begin{figure}[htbp]
@@ -48,19 +51,15 @@
 \counterwithin{table}{chapter}
 \counterwithin{figure}{chapter}
 
-% BibTeX does not reliably collect every key from nested \\include aux files.
-% Register all cited works explicitly in their first-appearance order so both
-% numeric labels and the bibliography follow the manuscript reading order.
-\nocite{hunter2019oa,who2023osteoarthritis,kellgren1957radiological,roemer2022imaging,roemer2014role,guida2021knee3dcnn,pedoia2018cnn,schiratti2021progression,berrimi2024multiview,vaswani2017attention,dosovitskiy2021vit, panfilov2025multimodal,zhang2025mrtransformer,zhang2023weightinflation,xu2025generalizable3d,li2021prefixtuning,lester2021prompttuning,liu2022ptuningv2,hu2022lora,hu2023llmadapters,jia2022vpt,chen2022adaptformer,jie2024convpass,liu2023evp,ren2025davpt, huang2017densenet, pagliardini2024denseformer,dietterich2000ensemble,wolpert1992stacked, he2016resnet, altman1986criteria,peterfy2008oaiMRI,hunter2011moaks,tolpadi2020tkr,alexopoulos2023early,guida2023multimodal,deng2009imagenet,kornblith2019transfer,carreira2017quo,hatamizadeh2022unetr,tang2022swin3dssl,chen2023mim3d,caron2021dino,he2022mae,lian2022ssf,woo2018cbam,wang2022l2p,wang2022dualprompt,kim2020proxyanchor,he2025dvpt,he2020moco,chen2020mocov2,cohen1960agreement,hanley1982meaning,lin2020focal}
+\input{chapters/main/01-introduction}
+\input{chapters/main/02-background}
+\input{chapters/main/03-methodology}
+\input{chapters/main/04-implementation}
+\input{chapters/main/05-evaluation}
+\input{chapters/main/06-conclusion}
 
-\include{chapters/main/01-introduction}
-\include{chapters/main/02-background}
-\include{chapters/main/03-methodology}
-\include{chapters/main/04-implementation}
-\include{chapters/main/05-evaluation}
-\include{chapters/main/06-conclusion}
-
-% Number and list references in first-citation order across chapters and appendices.
+% Include every entry from the BibTeX database without maintaining a key list here.
+\nocite{*}
 \bibliographystyle{unsrtnat}
 \bibliography{refs/references}
 
