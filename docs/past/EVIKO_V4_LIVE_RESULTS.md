@@ -81,7 +81,7 @@ Không đua accuracy tuyệt đối (trần dataset ~65–66% acc / ~0.81 QWK, n
 
 - **DenseBus KHÔNG kéo thêm (thực ra kém nhẹ) trên TEST** — `none` thắng cả 4 metric, nhưng chênh nhỏ (QWK
   −0.011, acc −0.6%) và **1 seed** → chưa chắc chắn thống kê, cần ≥3 seed. Đây là kịch bản "trần dataset" đã dự đoán.
-- **Cả hai vượt v3 (65.71%)**: none 66.75% > full 66.14% > v3 65.71%. → **3DINO + ConvPass-adapter tự nó** (kể cả
+- **Cả hai vượt v3 (65.71%)**: none 66.75% > full 66.14% > v3 65.71%. → **3DINO + Convpass-adapter tự nó** (kể cả
   không bus) đã hơn v3; phần "hơn" đến từ backbone + adapter, **không** từ DenseBus.
 - **Sàn cùng backbone (3DINO linear-probe):** `s1_lp_3dino_cls` QWK 0.6647 / `mean` 0.6664. → adapter (dù none)
   kéo QWK từ ~0.665 lên ~0.83 = **đóng góp của conv-adapter là thật & lớn**; chỉ riêng **cross-layer bus** là marginal.
@@ -100,7 +100,7 @@ Và các hướng **v4.x** (VPT context-aware, LoRA, tri-plane, freq-gate) là n
 - [ ] Chạy nhóm Tier-1 (`s3b_*`) → xem nâng cấp nào đẩy QWK.
 - [ ] (tùy) tải ViT-L ImageNet cho Stage 6 backbone-agnostic.
 - [ ] Đọc `dense_W_*.png` mỗi run full để kể chuyện interpretability.
-- [ ] 🧩 **CA-VPT** (Context-Aware Visual Prompting trên ConvPass) — spec đã xong ở
+- [ ] 🧩 **CA-VPT** (Context-Aware Visual Prompting trên Convpass) — spec đã xong ở
   [EVIKO_V4_VPT_DESIGN.md](EVIKO_V4_VPT_DESIGN.md), bàn giao Fable implement. Ma trận `s3c_vpt_*` (densebus/
   local/both/static) so với `s2_dense_3dino`. Chưa code (theo yêu cầu chỉ bàn thiết kế).
 

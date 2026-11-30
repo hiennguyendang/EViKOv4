@@ -1,4 +1,4 @@
-"""Native 3DINO ConvPass + DA-VPT B2 project hybrid."""
+"""Native 3DINO Convpass + DA-VPT B2 project hybrid."""
 
 from __future__ import annotations
 
@@ -6,11 +6,11 @@ import torch
 from torch import nn
 
 from densetransformer_3dino.src.model import DenseTransformer3DINO
-from densetransformer_3dino.src.native_peft import ConvPassAdapter
+from densetransformer_3dino.src.native_peft import ConvpassAdapter
 
 
-class ConvPassDAVPTB2(DenseTransformer3DINO):
-    """ConvPass pre/post residuals with the fixed five-prompt DA-VPT B2 loss."""
+class ConvpassDAVPTB2(DenseTransformer3DINO):
+    """Convpass pre/post residuals with the fixed five-prompt DA-VPT B2 loss."""
 
     method_name = "3dino_convpass_davpt_b2"
 
@@ -36,13 +36,13 @@ class ConvPassDAVPTB2(DenseTransformer3DINO):
         )
         grid = round(self.backbone.num_patches ** (1 / 3))
         if grid ** 3 != self.backbone.num_patches:
-            raise ValueError("native ConvPass requires a cubic patch grid")
+            raise ValueError("native Convpass requires a cubic patch grid")
         grid_size = (grid, grid, grid)
         self.convpass_pre = nn.ModuleList(
-            [ConvPassAdapter(self.dim, conv_dim, grid_size) for _ in range(self.depth)]
+            [ConvpassAdapter(self.dim, conv_dim, grid_size) for _ in range(self.depth)]
         )
         self.convpass_post = nn.ModuleList(
-            [ConvPassAdapter(self.dim, conv_dim, grid_size) for _ in range(self.depth)]
+            [ConvpassAdapter(self.dim, conv_dim, grid_size) for _ in range(self.depth)]
         )
 
     def adapter_parameters(self):
@@ -95,7 +95,7 @@ class ConvPassDAVPTB2(DenseTransformer3DINO):
 
 
 def build_model(cfg):
-    return ConvPassDAVPTB2(
+    return ConvpassDAVPTB2(
         pretrained_path=cfg.pretrained_path,
         num_classes=cfg.num_classes,
         conv_dim=int((cfg.model_kwargs or {}).get("conv_dim", 16)),

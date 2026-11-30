@@ -21,7 +21,7 @@ Supported methods (select via `--method`):
 
 ### References for supported methods
 
-- AdaptFormer: [GitHub repository](https://github.com/ShoufaChen/AdaptFormer) • [Paper](https://arxiv.org/abs/2205.13535)
+- Adaptformer: [GitHub repository](https://github.com/ShoufaChen/Adaptformer) • [Paper](https://arxiv.org/abs/2205.13535)
 - DVPT (Dynamic Visual Prompt Tuning): [GitHub repository](https://github.com/NKUhealong/DVPT) • [Paper](https://arxiv.org/abs/2307.09787)
 - VPT (deep_vpt/shallow_vpt): [GitHub repository](https://github.com/KMnP/vpt) • [Paper](https://arxiv.org/abs/2203.12119)
 - EVP (Explicit Visual Prompting): [GitHub repository](https://github.com/NiFangBaAGe/Explicit-Visual-Prompt) • [Paper](https://arxiv.org/abs/2305.18476)

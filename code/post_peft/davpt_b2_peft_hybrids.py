@@ -1,6 +1,6 @@
 """Native 3DINO PEFT branches combined with the DA-VPT B2 prompt objective.
 
-Feature-space PEFT branches (LoRA, AdaptFormer, EVP-FFT and SSF) compose with
+Feature-space PEFT branches (LoRA, Adaptformer, EVP-FFT and SSF) compose with
 the five raw B2 prompts. VPT and DVPT are intentionally excluded because they
 add a second prompt-token mechanism to DA-VPT's own deep prompts.
 """
@@ -13,7 +13,7 @@ from torch.nn import functional as F
 
 from densetransformer_3dino.src.model import DenseTransformer3DINO
 from densetransformer_3dino.src.native_peft import (
-    AdaptFormerAdapter,
+    AdaptformerAdapter,
     NativeEVPPromptGenerator,
     SSFBlockParams,
     _LoRAQKV,
@@ -56,7 +56,7 @@ class DAVPTB2PEFTHybrid(DenseTransformer3DINO):
                 block.attn.qkv = _LoRAQKV(block.attn.qkv, self.dim, rank=4, alpha=4)
         elif method == "adaptformer":
             self.peft_adapters = nn.ModuleList(
-                [AdaptFormerAdapter(self.dim, down_dim=64) for _ in range(self.depth)]
+                [AdaptformerAdapter(self.dim, down_dim=64) for _ in range(self.depth)]
             )
         elif method == "evp_fft":
             patch = tuple(int(value) for value in self.backbone.patch_embed.proj.kernel_size)

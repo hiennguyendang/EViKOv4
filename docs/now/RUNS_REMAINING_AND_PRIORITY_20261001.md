@@ -64,7 +64,7 @@ hoạch exploratory cũ.
 | I-JEPA + DenseBus Concat | 44 | Seeds42/43 đã có test metrics. |
 | I-JEPA + DenseBus Weighted Sum | 43, 44 | Cần đủ control concat/weighted trước khi kết luận về cách trộn bus. |
 | 3DINO DenseBus Weighted Sum R1 | 43, 44 | Static R1 control cho các nhánh DA-VPT/generator. |
-| ConvPass | 42 | Comparator PEFT, chỉ cần một seed trong giai đoạn đầu. |
+| Convpass | 42 | Comparator PEFT, chỉ cần một seed trong giai đoạn đầu. |
 | ViT-LoRA | 42 | Comparator PEFT, chỉ cần một seed trong giai đoạn đầu. |
 | Old / EViKO-v3 | 42 | Historical Ours control, chỉ cần một seed. |
 
@@ -79,7 +79,7 @@ sách multi-seed trước các run P0.
 - MobileNetV2, seed42.
 - EfficientNet-B0, seed42.
 - Raw VPT-Deep, seed42.
-- AdaptFormer, DVPT, EVP và SSF, mỗi method seed42.
+- Adaptformer, DVPT, EVP và SSF, mỗi method seed42.
 - DenseTransformer + DA-VPT theo winner đã chọn, seeds42/43/44.
 - ViT-B no-adapter + DA-VPT theo winner, seed42.
 - 3DINO no-adapter + DA-VPT theo winner, seed42.

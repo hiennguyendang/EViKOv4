@@ -23,7 +23,7 @@ and cannot be the final paper protocol.
 
 - Anchor: `output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/baselines/densetransformer`.
 - It ran uninterrupted for 27 epochs. Timestamps show a concurrent MobileNetV2 job from the
-  anchor's start until approximately E20, then a concurrent ConvPass job.
+  anchor's start until approximately E20, then a concurrent Convpass job.
 - Current runs use seed 42, real batch 8, BF16, NW8 and a 30-epoch OneCycle horizon.
 - All 47 readable run `meta.json` artifacts containing `num_workers` say 8; no source/script/meta
   in this workspace says NW6.
@@ -109,7 +109,7 @@ anchor at the same epoch:
 Resume is implicated only if a replica tracks the anchor through E15 and first diverges at E16.
 If it already differs before E15, the later gap cannot be assigned specifically to resume.
 
-The anchor's companion workloads were MobileNetV2 then ConvPass, while the new companion is another
+The anchor's companion workloads were MobileNetV2 then Convpass, while the new companion is another
 DenseTransformer. This is a strong practical check, not a perfect causal estimate of companion type.
 
 ### Level D — scientific replication

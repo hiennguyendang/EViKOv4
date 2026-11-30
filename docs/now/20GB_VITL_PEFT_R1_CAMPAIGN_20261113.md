@@ -5,10 +5,12 @@ Status: run design and code prepared; server data/checkpoint paths and GPU admis
 
 ## Scope and final count
 
-This campaign contains **21 runs**. The initial list described five 3DINO
-no-DenseBus runs and five DenseBus-mean runs. The later clarification split
-DenseBus mean into two arms, with and without DA-VPT B2. Therefore the 3DINO
-part is 15 runs, followed by the six ViT-L runs.
+The existing automated campaign contains **21 runs**. Add five standalone
+PAdapter runs after that queue, bringing the planned total to **26 runs**. The
+initial list described five 3DINO no-DenseBus runs and five DenseBus-mean runs.
+The later clarification split DenseBus mean into two arms, with and without
+DA-VPT B2. Therefore the automated queue has 15 native 3DINO runs followed by
+six ViT-L runs.
 
 | Group | Configuration | Seeds | Runs |
 |---|---|---:|---:|
@@ -16,9 +18,11 @@ part is 15 runs, followed by the six ViT-L runs.
 | 2a | Native 3DINO, DenseBus mean, no DA-VPT | 42–46 | 5 |
 | 2b | Native 3DINO, DenseBus mean + DA-VPT B2 | 42–46 | 5 |
 | 3 | ImageNet-21k ViT-L/16 PEFT and hybrids | 42 | 6 |
-| **Total** |  |  | **21** |
+| 4 | Native 3DINO + PAdapter | 42–46 | 5 |
+| **Planned total** |  |  | **26** |
 
-All runs use R1. Queue order is serial and follows the groups and rows below.
+All runs use R1. The existing launcher runs Groups 1–3 serially; run Group 4
+manually and serially as runs 22–26 after the launcher completes.
 
 ## Fixed R1 protocol
 
@@ -123,17 +127,17 @@ head are trainable.
 
 | Order | Run name | PEFT branch | Prompt path |
 |---:|---|---|---|
-| 1 | `vitl_adaptformer_r1_seed42` | AdaptFormer, bottleneck 64 | None |
-| 2 | `vitl_convpass_r1_seed42` | ConvPass, bottleneck 16, 3D conv kernel 3 | None |
+| 1 | `vitl_adaptformer_r1_seed42` | Adaptformer, bottleneck 64 | None |
+| 2 | `vitl_convpass_r1_seed42` | Convpass, bottleneck 16, 3D conv kernel 3 | None |
 | 3 | `vitl_dvpt_vanilla_r1_seed42` | None | Existing vanilla DVPT: 50 prompts, latent dimension 20 |
 | 4 | `vitl_davpt_b2_r1_seed42` | None | DA-VPT B2 |
-| 5 | `vitl_adaptformer_davpt_b2_r1_seed42` | AdaptFormer, bottleneck 64 | DA-VPT B2, jointly trained |
-| 6 | `vitl_convpass_davpt_b2_r1_seed42` | ConvPass, bottleneck 16, 3D conv kernel 3 | DA-VPT B2, jointly trained |
+| 5 | `vitl_adaptformer_davpt_b2_r1_seed42` | Adaptformer, bottleneck 64 | DA-VPT B2, jointly trained |
+| 6 | `vitl_convpass_davpt_b2_r1_seed42` | Convpass, bottleneck 16, 3D conv kernel 3 | DA-VPT B2, jointly trained |
 
-The generic ViT-L AdaptFormer and ConvPass implementations are ports of the
-existing native 3DINO PEFT branches. AdaptFormer adds its normalized bottleneck
-residual after attention. ConvPass adds its 3D convolutional bypass around the
-attention and MLP residuals. The ConvPass grid must match all 1,000 patch
+The generic ViT-L Adaptformer and Convpass implementations are ports of the
+existing native 3DINO PEFT branches. Adaptformer adds its normalized bottleneck
+residual after attention. Convpass adds its 3D convolutional bypass around the
+attention and MLP residuals. The Convpass grid must match all 1,000 patch
 tokens; the CLS token follows the current implementation's separate singleton
 path through the same convolution.
 
@@ -141,6 +145,88 @@ All DA-VPT rows use the B2 values above. The generic ViT-L trainer selects its
 final guided layer with `ml_layers=last1`. Hybrid rows train the named PEFT
 branch together with DA-VPT, prompts and classifier. Vanilla DVPT is not given
 DA-VPT metric guidance.
+
+## Group 4 — native 3DINO + PAdapter — five standalone runs
+
+Run `3dino_padapter_r1_seed42` through
+`3dino_padapter_r1_seed46` sequentially, after the existing 21-run launcher
+has finished. They use the native 3DINO ViT-L/24 checkpoint and the shared R1
+protocol. The backbone is frozen; the PAdapter modules and five-class CLS head
+are trainable. These runs do not use EViKO's pre/channel or post/spatial CNN
+adapters, DenseBus, or DA-VPT.
+
+| Seed | Run directory name |
+|---:|---|
+| 42 | `3dino_padapter_r1_seed42` |
+| 43 | `3dino_padapter_r1_seed43` |
+| 44 | `3dino_padapter_r1_seed44` |
+| 45 | `3dino_padapter_r1_seed45` |
+| 46 | `3dino_padapter_r1_seed46` |
+
+The vendored PAdapter module is pinned to upstream revision
+`e0084f4a9d86fca11e41bfc76bd1c64f5991bddd`. Retain the upstream image defaults:
+`cat_mode=x_p`, `learn_mode=add`, `local=p_a_m`, bottleneck 32, and scalar
+setting `0.` (the upstream implementation makes this a learnable scalar
+initialized to one). One module is applied per Transformer block before
+MHSA. For native 3DINO it operates on 1001 tokens (CLS plus 1000 volume patches)
+at width 1024; it does not append tokens to the attention sequence. The model
+has 3,158,557 trainable parameters, including the classification head.
+
+The local validation-only smoke **passed** with batch 2 on an RTX 4060 Laptop
+GPU. It loaded two validation MRI volumes, loaded all 342 reported 3DINO
+checkpoint keys with no missing or unexpected keys, and returned finite logits
+of shape `[2,5]` and normalized class probabilities. It did not train, calculate
+validation metrics, or load training/test MRI volumes. The local checkpoint SHA256 was
+`b68dde2e435648bdf72edae70f970b07e4a903a8122c5be9e360bdb076cf695c`.
+This batch-2 laptop smoke does not establish batch-8 admission on the server.
+
+Before training on the server, verify the data/checkpoint paths and checkpoint
+identity as described in the handoff, then run the synthetic batch-8 BF16
+admission check. Do not lower the shared batch size if admission fails; stop
+and report the failure for a protocol decision.
+
+```bash
+PYTHONPATH="${EVK_PROTOCOL_SITE:+$EVK_PROTOCOL_SITE:}$EVK_ROOT/code/baselines:$EVK_ROOT/code" \
+PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python \
+  "$EVK_PYTHON" "$EVK_ROOT/code/baselines/padapter/preflight_r1.py" \
+  --pretrained_path "$EVK_DINO" --batch 8
+```
+
+After admission passes and the other campaign process has exited, run the
+training loop below. It starts one seed at a time and stops if any run fails.
+The shared PAdapter trainer sets
+`validation_selected_only=True` internally, selects `best_acc.pt` by
+validation Accuracy, and evaluates the selected checkpoint on test once. Do
+not add the `--validation_selected_only` CLI flag; this trainer does not define
+that flag.
+
+```bash
+export PYTHONPATH="${EVK_PROTOCOL_SITE:+$EVK_PROTOCOL_SITE:}$EVK_ROOT/code/baselines:$EVK_ROOT/code"
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+set -e
+for seed in 42 43 44 45 46; do
+  out="$EVK_OUT_ROOT/native_3dino/3dino_padapter_r1_seed${seed}"
+  if [[ -e "$out" ]]; then
+    echo "STOP: inspect existing PAdapter output before retrying: $out" >&2
+    exit 2
+  fi
+  "$EVK_PYTHON" "$EVK_ROOT/code/baselines/padapter/train.py" \
+    --csv_path "$EVK_CSV" --data_root "$EVK_DATA_ROOT" \
+    --pretrained_path "$EVK_DINO" \
+    --out_dir "$out" \
+    --data_pipeline ijepa_r1 --mode ordinal --seed "$seed" \
+    --train_bs 8 --eval_bs 4 --num_workers 4 --grad_accum_steps 1 \
+    --epochs 30 --patience 10 --min_epochs_before_early_stop 25 \
+    --lr 1e-4 --max_lr 3e-4 --pct_start 0.2 --weight_decay 0 \
+    --focal_gamma 1.2 --grad_clip 1 --early_stop_metric accuracy \
+    --loss focal --padapter_bottleneck 32 --padapter_dropout 0 --amp
+done
+```
+
+These standalone runs are not included in
+`code/run_20gb_vitl_peft_r1_20261113.sh` or the existing campaign updater. Keep
+it serial with the other GPU work and preserve its complete output bundle for
+manual result-table entry after it finishes.
 
 ## Exact queue and code entrypoints
 
@@ -157,6 +243,7 @@ output/20gb_vitl_peft_r1_20261113/
 Relevant implementation paths:
 
 - native 3DINO trainer/model: `code/baselines/densetransformer_3dino/train.py`, `src/model.py`, `src/native_peft.py`;
+- PAdapter extension: `code/baselines/padapter/train.py`, `src/model.py`, `preflight_r1.py`, and `UPSTREAM.md`;
 - ImageNet ViT-L trainer/model: `code/baselines/densetransformer/train.py`, `src/model.py`;
 - ViT-L PEFT admission: `code/baselines/densetransformer/preflight_vitl_peft_r1.py`;
 - shared data/training/evaluation: `code/baselines/common/config.py`, `data.py`, `engine.py`, `runner.py`;

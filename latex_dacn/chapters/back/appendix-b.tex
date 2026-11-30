@@ -1,140 +1,192 @@
-\chapter{Phân tích prompt DA-VPT: ý nghĩa thị giác và nhận biết phân phối theo lớp}
-\label{app:davpt-explainability}
+\chapter{Các đối chiếu bổ sung về PEFT và ViT-L/16}
+\label{app:supplementary-peft-vitl}
 
-Phân tích này tập trung vào ba câu hỏi: các prompt DA-VPT chú ý đến vùng nào trong ảnh MRI; prompt có biểu hiện gắn với lớp KL được chỉ định hay không; và việc che prompt làm thay đổi hiệu năng phân loại như thế nào. Thí nghiệm dùng DA-VPT B2 với năm prompt, trên năm seed 42--46. Prompt có chỉ số $c$ được gán cho lớp KL$c$ theo thiết kế Proxy-Anchor.
+\noindent\textit{Phụ lục này mở rộng các đối chiếu về prompt và tổ hợp adapter--prompt trên backbone 3DINO, sau đó trình bày phép chuyển ViT-L/16 từ ảnh 2D sang đầu vào MRI 3D cùng các kết quả và giới hạn liên quan.}\par\vspace{0.6em}
 
-\section{Trực quan hóa attention của prompt}
+\section{So sánh DVPT và DA-VPT}
+\label{app:dvpt-davpt}
 
-Hình~\ref{fig:davpt-prompt-attention} minh họa attention từ từng prompt đến các patch ảnh ở khối Transformer cuối, trên cùng một ca validation có nhãn KL2. Có thể thấy P0, P1 và P2 tạo các vùng phản hồi mạnh tương đối tập trung; P3 và P4 có phân bố rộng hơn ở một số mặt phẳng. Dù vị trí và độ tập trung khác nhau, các bản đồ vẫn có vùng chồng lấp. Điều này gợi ý các prompt không phải những bản sao giống hệt nhau, nhưng cũng không truy vấn các vùng hoàn toàn tách biệt.
+Để đối chiếu EViKO với các method prompt động, \Cref{tab:dvpt-davpt-resource} bổ sung đối chiếu giữa DVPT~\cite{he2025dvpt} và DA-VPT~\cite{ren2025davpt} trong cấu hình dùng backbone 3DINO cùng DenseBus weighted sum. Các chỉ số hiệu năng được tổng hợp qua năm seed 42--46 dưới dạng trung bình $\pm$ độ lệch chuẩn mẫu; số tham số và bộ nhớ GPU cực đại (PGM) là số liệu tài nguyên của cấu hình.
 
-Phân tích trên toàn bộ ca test lượng hóa mức tập trung bằng chênh lệch tỷ trọng attention có điều kiện trong 10\% patch nổi bật nhất của prompt được gán so với trung bình bốn prompt còn lại. Bảng~\ref{tab:davpt-attention-concentration} tổng hợp kết quả tại block cuối. Giá trị dương nghĩa là attention của prompt được gán tập trung hơn tương đối vào nhóm patch nổi bật; giá trị âm nghĩa là phân bố rộng hơn.
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh DVPT và DA-VPT trên 3DINO + DenseBus weighted sum qua năm seed 42--46.}
+  \label{tab:dvpt-davpt-resource}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{l c c c c c}
+    \toprule
+    \textbf{Prompt} & \textbf{Acc (\%, $\uparrow$)} & \textbf{QWK (\%, $\uparrow$)} & \textbf{AUC (\%, $\uparrow$)} & \textbf{Params (M, $\downarrow$)} & \textbf{PGM (GB, $\downarrow$)} \\
+    \midrule
+    DVPT~\cite{he2025dvpt} & $\mathbf{67.20}\boldsymbol{\pm}\mathbf{0.62}$ & $\mathbf{82.07}\boldsymbol{\pm}\mathbf{0.57}$ & $\mathbf{89.61}\boldsymbol{\pm}\mathbf{0.14}$ & \underline{3.91} & \underline{11.60} \\
+    DA-VPT~\cite{ren2025davpt} & \underline{$67.16\pm0.54$} & \underline{$81.76\pm0.37$} & \underline{$89.22\pm0.34$} & \textbf{2.92} & \textbf{8.24} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\FloatBarrier
+DVPT cao hơn DA-VPT lần lượt $0.04$, $0.31$ và $0.39$ điểm phần trăm về Accuracy, QWK và Macro AUC trong bảng mô tả này. DA-VPT dùng ít hơn gần $1$ triệu tham số và giảm PGM $3.01$ GB. Chênh lệch nhỏ này chưa đủ để kết luận khác biệt ổn định; cần được đọc cùng độ biến thiên giữa các seed. Ở chiều ngược lại, tài nguyên phải đánh đổi nhiều hơn đáng kể, không tương xứng với chênh lệch hiệu năng rất nhỏ mang lại. Kết quả này phù hợp với luận điểm prompt động làm cấu trúc cồng kềnh hơn rất nhiều, nhưng hiệu quả trên dữ liệu vừa và nhỏ chưa quá ấn tượng.
 
-Các lớp tạo thành hai xu hướng khá rõ: prompt KL1/KL2 dồn nhiều trọng số tương đối hơn vào nhóm patch nổi bật, còn prompt KL3/KL4 phân bố rộng hơn; KL0 chưa có hướng ổn định. Mẫu hình này bổ sung cho hình minh họa, nhưng không cho biết các patch ấy tương ứng với vùng giải phẫu nào.
+\section{So sánh adapter với tổ hợp adapter--DA-VPT}
+\label{app:adapter-davpt-comparison}
 
-Các bản đồ được chuẩn hóa có điều kiện trên patch key, nên chỉ cho thấy phân bố tương đối giữa các patch; chúng không biểu thị tổng attention hay xác định vị trí tổn thương.
+Để khảo sát việc ghép DA-VPT với từng adapter CNN, \Cref{tab:adapter-davpt-comparison} đặt Adaptformer và Convpass cạnh các cấu hình lai tương ứng trên backbone 3DINO. Các chỉ số được tổng hợp qua năm seed 42--46 dưới dạng trung bình $\pm$ độ lệch chuẩn mẫu; tham số và bộ nhớ GPU cực đại (PGM) mô tả chi phí của từng cấu hình.
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh adapter riêng với tổ hợp adapter--DA-VPT trên 3DINO qua năm seed 42--46.}
+  \label{tab:adapter-davpt-comparison}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{l c c c c c}
+    \toprule
+    \textbf{Cấu hình} & \textbf{Acc (\%, $\uparrow$)} & \textbf{QWK (\%, $\uparrow$)} & \textbf{AUC (\%, $\uparrow$)} & \textbf{Params (M, $\downarrow$)} & \textbf{PGM (GB, $\downarrow$)} \\
+    \midrule
+    Adaptformer~\cite{chen2022adaptformer} & $\mathbf{66.12\pm0.26}$ & $80.95\pm0.63$ & $\mathbf{89.05\pm0.31}$ & 3.23 & $\mathbf{7.35}$ \\
+    Convpass~\cite{jie2024convpass} & $\underline{66.04\pm1.12}$ & $80.61\pm1.46$ & $88.82\pm0.68$ & $\mathbf{1.96}$ & 7.79 \\
+    Adaptformer + DA-VPT~\cite{chen2022adaptformer,ren2025davpt} & $65.86\pm1.20$ & $\underline{81.16\pm1.45}$ & $88.97\pm0.27$ & 3.35 & $\underline{7.62}$ \\
+    Convpass + DA-VPT~\cite{jie2024convpass,ren2025davpt} & $66.03\pm0.63$ & $\mathbf{81.32\pm0.88}$ & $\underline{89.03\pm0.24}$ & $\underline{2.08}$ & 8.00 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+So với adapter riêng, Adaptformer + DA-VPT giảm Accuracy $0.26$ điểm phần trăm và Macro AUC $0.08$ điểm, trong khi QWK tăng $0.21$ điểm. Convpass + DA-VPT gần như giữ nguyên Accuracy (giảm $0.01$ điểm), đồng thời tăng QWK $0.71$ điểm và Macro AUC $0.21$ điểm. Mỗi tổ hợp làm tăng khoảng $0.12$ triệu tham số; PGM tăng lần lượt $0.27$ GB và $0.21$ GB so với adapter tương ứng. Như vậy, lợi ích của việc ghép prompt phụ thuộc metric: các cấu hình lai cải thiện QWK, nhưng không cho thấy mức tăng đồng đều trên mọi chỉ số. Đây là so sánh mô tả giữa các trung bình qua seed, không phải kiểm định ghép cặp về ý nghĩa thống kê.
+
+\section{Chuyển đổi ViT-L/16 từ ảnh 2D sang MRI 3D}
+\label{app:vitl-2d3d}
+
+\noindent\textit{Phần này mô tả cách điều chỉnh ViT-L/16 tiền huấn luyện trên ảnh 2D để nhận thể tích MRI 3D, vai trò của mô hình trong các đối chứng và những giới hạn khi diễn giải kết quả.}\par\vspace{0.6em}
+
+\subsection{Phương pháp mở rộng trọng số}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.95\textwidth]{graphics/results/davpt_prompt_attention_kl2_seed42.png}
-  \caption{Attention từ năm prompt đến các patch ảnh tại khối Transformer cuối trên một ca MRI validation KL2. Mỗi hàng tương ứng với một prompt được gán cho một lớp KL.}
-  \label{fig:davpt-prompt-attention}
+  \includegraphics[width=0.96\textwidth]{graphics/methodology/pipeline_vitl.pdf}
+  \caption{Kiến trúc EViKO trên backbone ViT-L/16 ImageNet-21k sau khi chuyển đổi sang đầu vào MRI 3D.}
+  \label{fig:vitl-pipeline}
 \end{figure}
 
+ViT-L/16 ImageNet-21k có patch kernel 2D kích thước không gian $16\times16$ và ba kênh màu, trong khi thể tích MRI đầu vào có một kênh. Trước khi mở rộng kernel theo chiều sâu, bộ lọc RGB được tổng hợp thành bộ lọc đơn sắc bằng phép cộng theo kênh:
+\begin{equation}
+  W^{\mathrm{gray}}_{o,u,v}=\sum_{c=1}^{3}W^{\mathrm{2D}}_{o,c,u,v}.
+  \label{eq:rgb-reduction}
+\end{equation}
+
+Với độ sâu kernel $D_k=12$ và chỉ số lát cắt $z,r\in\{0,\ldots,D_k-1\}$, hệ số Gaussian chuẩn hóa cho lát cắt thứ $z$ được tính như sau:
+\begin{equation}
+  \gamma_z=
+  \frac{\exp\!\left[-\frac{1}{2}\left(\frac{z-\mu}{\sigma}\right)^2\right]}
+       {\displaystyle\sum_{r=0}^{D_k-1}
+        \exp\!\left[-\frac{1}{2}\left(\frac{r-\mu}{\sigma}\right)^2\right]}.
+  \label{eq:gaussian-normalization}
+\end{equation}
+Tâm và độ rộng của phân bố được đặt tại trung điểm kernel:
+\begin{equation}
+  \mu=\frac{D_k-1}{2}, \qquad
+  \sigma=\max\!\left(\frac{D_k}{4},1\right).
+  \label{eq:gaussian-parameters}
+\end{equation}
+Mỗi lát cắt của kernel 3D nhận bộ lọc đơn sắc đã tổng hợp theo hệ số tương ứng:
+\begin{equation}
+  W^{\mathrm{3D}}_{o,1,z,u,v}=\gamma_z W^{\mathrm{gray}}_{o,u,v}.
+  \label{eq:gaussian-inflation}
+\end{equation}
+Phân bố Gaussian ưu tiên các lát cắt ở giữa kernel, trong khi tổng trọng số theo chiều sâu vẫn bằng một. Với kernel $12\times16\times16$ và bước nhảy tương ứng, thể tích $120\times160\times160$ được ánh xạ thành lưới $10\times10\times10$ patch.
+
+ViT-L ban đầu có embedding vị trí cho token phân loại (CLS) và một lưới patch 2D. Embedding vị trí của CLS được giữ nguyên; lưới patch được xem như lưới ba chiều có trục sâu singleton rồi nội suy trilinear sang kích thước $10\times10\times10$. Bước này làm cho positional embedding khớp với lưới thể tích, nhưng tự nó không tạo ra kiến thức giải phẫu theo chiều sâu mà quá trình tiền huấn luyện 2D chưa cung cấp.
+
+\subsection{Giao thức và vai trò đối chứng}
+
+ViT-L/16 ImageNet-21k được đưa vào như một nhánh đối chứng Full Fine-Tuning và một ứng viên trong pool ensemble. Các thí nghiệm Full Fine-Tuning của mô hình này dùng GPU NVIDIA H100 MIG 40 GB. Bộ tạo backbone nạp trọng số ViT-L/16 sau khi chuyển đổi patch embedding và positional embedding theo phương pháp ở trên.
+
+\subsubsection{Kết quả Full Fine-Tuning qua năm seed}
+
+Bảng~\ref{tab:vitl-fullft-5seed} ghi kết quả ViT-L/16 ImageNet-21k trong nhóm Full Fine-Tuning qua năm seed 42--46; các số liệu này được tách khỏi bảng so sánh chính để toàn bộ đánh giá ViT-L/16 nằm cùng phụ lục.
+
 \begin{table}[htbp]
   \centering
-  \small
-  \caption{Chênh lệch tỷ trọng attention có điều kiện trong top-10\% patch của prompt được gán so với trung bình bốn prompt còn lại tại block 23 trên tập test.}
-  \label{tab:davpt-attention-concentration}
-  \begin{tabular}{cc}
+  \caption{ViT-L/16 ImageNet-21k sau chuyển đổi 2D sang 3D và Full Fine-Tuning qua năm seed.}
+  \label{tab:vitl-fullft-5seed}
+  \scriptsize
+  \setlength{\tabcolsep}{2.5pt}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm}*{5}{>{\centering\arraybackslash}X}}
     \toprule
-    Lớp KL / prompt & Chênh lệch khối lượng\\
+    \textbf{Mô hình} & \textbf{Accuracy (\%)} & \textbf{QWK (\%)} & \textbf{Macro AUC (\%)} & \textbf{Tham số (M)} & \textbf{PGM (GB)} \\
     \midrule
-    KL0 / P0 & $-0{,}038$\\
-    KL1 / P1 & $+0{,}122$\\
-    KL2 / P2 & $+0{,}153$\\
-    KL3 / P3 & $-0{,}094$\\
-    KL4 / P4 & $-0{,}167$\\
+    ViT-L/16 ImageNet-21k~\cite{dosovitskiy2021vit,deng2009imagenet} & $56.76\pm2.28$ & $67.61\pm3.04$ & $83.15\pm1.84$ & 306.42 & 34.95 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Kết quả đối chiếu seed 42}
+
+\Cref{tab:vitl-3dino-seed42} đối chiếu các cấu hình ViT-L/16 ImageNet-21k sau chuyển đổi 2D--3D với 3DINO. Nhánh ViT-L/16 có một cấu hình Full Fine-Tuning và sáu cấu hình DenseBus/prompt pilot; nhóm 3DINO gồm fine-tuning toàn bộ, các baseline PEFT seed 42 và EViKO. Các hàng chưa có số liệu được ký hiệu bằng dấu gạch ngang.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Đối chiếu ViT-L/16 ImageNet-21k chuyển sang 3D và 3DINO trên tập test tại seed 42.}
+  \label{tab:vitl-3dino-seed42}
+  \scriptsize
+  \setlength{\tabcolsep}{2.5pt}
+  \begin{tabular}{l c c c c c}
+    \toprule
+    \textbf{Method} & \textbf{Acc (\%, $\uparrow$)} & \textbf{QWK (\%, $\uparrow$)} & \textbf{AUC (\%, $\uparrow$)} & \textbf{Params (M, $\downarrow$)} & \textbf{PGM (GB, $\downarrow$)} \\
+    \midrule
+    \multicolumn{6}{l}{\textbf{ViT-L/16}~\cite{dosovitskiy2021vit,deng2009imagenet}} \\
+    Full Fine-Tuning & 55.44 & 66.09 & 81.89 & 306.42 & 34.95 \\
+    % Adaptformer~\cite{chen2022adaptformer} & -- & -- & -- & -- & -- \\
+    % Convpass~\cite{jie2024convpass} & -- & -- & -- & -- & -- \\
+    % VPT-Deep~\cite{jia2022vpt} & -- & -- & -- & -- & -- \\
+    % DA-VPT~\cite{ren2025davpt} & -- & -- & -- & -- & -- \\
+    % Adaptformer + DA-VPT~\cite{chen2022adaptformer,ren2025davpt} & -- & -- & -- & -- & -- \\
+    % Convpass + DA-VPT~\cite{jie2024convpass,ren2025davpt} & -- & -- & -- & -- & -- \\
+    % PAdapter~\cite{li2025padapter} & -- & -- & -- & -- & -- \\
+    \textbf{EViKO} & 65.04 & 78.65 & 88.75 & 2.92 & 8.97 \\
+    \midrule
+    \multicolumn{6}{l}{\textbf{3DINO}~\cite{xu2025generalizable3d}} \\
+    Full Fine-Tuning & 51.59 & 58.96 & 78.32 & 306.54 & 16.75 \\
+    % Adaptformer~\cite{chen2022adaptformer} & 66.32 & 80.81 & 88.96 & 3.23 & 7.35 \\
+    % Convpass~\cite{jie2024convpass} & 66.32 & 81.05 & 88.93 & 1.96 & 7.79 \\
+    % VPT-Deep~\cite{jia2022vpt} & 60.15 & 73.29 & 85.17 & \textbf{0.08} & \textbf{7.08} \\
+    % DA-VPT~\cite{ren2025davpt} & 59.41 & 74.05 & 85.45 & \underline{0.13} & \underline{7.13} \\
+    % Adaptformer + DA-VPT~\cite{chen2022adaptformer,ren2025davpt} & \underline{66.87} & \textbf{82.69} & \underline{89.24} & 3.35 & 7.62 \\
+    % Convpass + DA-VPT~\cite{jie2024convpass,ren2025davpt} & \underline{66.87} & \underline{82.59} & 89.08 & 2.08 & 8.00 \\
+    % PAdapter~\cite{li2025padapter} & -- & -- & -- & -- & -- \\
+    \textbf{EViKO} & \textbf{67.60} & 82.00 & \textbf{89.48} & 2.92 & 8.24 \\
     \bottomrule
   \end{tabular}
 \end{table}
-
-
-Trong Hình~\ref{fig:davpt-prompt-attention}, phản hồi của P2 trên ca KL2 có vẻ tập trung hơn một số prompt khác, phù hợp với xu hướng tập trung cao hơn của prompt KL2 trong thống kê toàn tập. Sự tương ứng này chỉ giúp nối minh họa với xu hướng định lượng; một ca không đại diện cho toàn bộ bệnh nhân KL2, và hình dạng trên ba mặt phẳng không cho biết patch nằm tại mô hay tổn thương nào.
-
 \FloatBarrier
 
-\section{Mối liên hệ giữa prompt và lớp KL được gán}
+Ở seed 42, ViT-L/16 fine-tune toàn bộ đạt Accuracy $55.44\%$, cao hơn mức $51.59\%$ của 3DINO fine-tune toàn bộ. Khi dùng DenseBus weighted sum cùng DA-VPT B2, ViT-L/16 đạt $65.04\%$, còn cấu hình EViKO tương ứng trên 3DINO đạt $67.60\%$. Kết quả này cho thấy chuyển đổi giúp ViT-L/16 tiếp nhận MRI 3D và tạo được một đối chứng có ý nghĩa; nó chưa chứng minh rằng biểu diễn của ViT 2D được bảo toàn hoàn toàn hay backbone nào luôn tốt hơn.
 
-Bảng~\ref{tab:davpt-prompt-class-metrics} tóm tắt mức liên hệ giữa prompt được gán và đặc trưng của từng lớp trên 1.636 ca test, lấy trung bình qua năm seed. $\Delta$ cosine là cosine của prompt được gán trừ trung bình cosine của bốn prompt còn lại; AUROC là one-vs-rest theo điểm cosine của prompt được gán; Top-1 khớp lớp là tỷ lệ prompt có cosine cao nhất trùng nhãn thật; $\rho$ Spearman là tương quan giữa cosine margin của prompt được gán so với prompt cạnh tranh mạnh nhất và biên logit nền của lớp thật.
+\subsection{Nhận xét và giới hạn}
 
-\begin{table}[htbp]
-  \centering
-  \small
-  \caption{Mức liên hệ giữa prompt được gán và lớp KL trên tập test, trung bình qua năm seed.}
-  \label{tab:davpt-prompt-class-metrics}
-  \begin{tabular}{lcccc}
-    \toprule
-    Lớp / prompt & $\Delta$ cosine & AUROC OvR & Top-1 khớp lớp (\%) & $\rho$ Spearman \\
-    \midrule
-    KL0 / P0 & 0,158 & 0,906 & 92,8 & 0,949 \\
-    KL1 / P1 & 0,048 & 0,741 & 15,3 & 0,853 \\
-    KL2 / P2 & 0,100 & 0,864 & 62,4 & 0,915 \\
-    KL3 / P3 & 0,303 & 0,965 & 66,4 & 0,940 \\
-    KL4 / P4 & 0,397 & 0,992 & 68,0 & 0,911 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+Sáu cấu hình ViT-L/16 ImageNet-21k cho thấy tính khả thi trong việc chuyển sang đầu vào MRI 3D, nhưng chưa cho thấy khả năng thay thế backbone tiền huấn luyện trực tiếp trên dữ liệu y khoa.
 
-Độ khớp trong không gian đặc trưng không đồng đều giữa các lớp. KL3 và KL4 có chênh lệch cosine lớn nhất (0,303 và 0,397), đi cùng AUROC cao (0,965 và 0,992); KL0 và KL2 cũng có tín hiệu phân biệt, còn KL1 yếu nhất với chênh lệch 0,048 và AUROC 0,741. Vì KL4 chỉ có 50 ca, các chỉ số của lớp này cần được đọc cùng quy mô mẫu nhỏ.
+Thứ ba, phương pháp chuyển đổi 2D-to-3D là đề xuất của đồ án. Phương pháp giúp ViT-L/16 ImageNet-21k tiếp nhận thể tích MRI 3D để đối chứng với backbone chuyên biệt 3DINO, nhưng chưa bảo đảm rằng quá trình chuyển đổi không làm suy giảm khả năng biểu diễn đã học từ tiền huấn luyện 2D. Tác động của phép chuyển đổi cần được kiểm chứng thêm bằng phân tích biểu diễn và thực nghiệm mở rộng.
 
-Tỷ lệ Top-1 cho thấy prompt có điểm cosine cao nhất trùng lớp thật ở 92,8\% ca KL0, nhưng chỉ 15,3\% ca KL1; KL2--KL4 nằm trong khoảng 62,4--68,0\%. Ở KL1, prompt P0 đứng đầu ở 64,1\% ca và P2 ở 20,4\%, trong khi P1 chỉ ở 15,3\%. KL3 và KL4 cũng thường chọn prompt của lớp kề: P2 đứng đầu ở 25,5\% ca KL3, còn P3 ở 31,6\% ca KL4. Đây là phép chọn prompt theo điểm cosine, không phải ma trận nhầm lẫn của bộ phân loại cuối.
+\section{Trọng số của một cấu hình ensemble PEFT}
+\label{app:ensemble-weights}
 
-Tương quan Spearman từ 0,853 đến 0,949 cho thấy trong từng lớp, ca có khoảng cách cosine lớn hơn giữa prompt được gán và prompt cạnh tranh thường cũng có biên logit thật lớn hơn. Kết quả này liên kết mức tách biệt của prompt với độ chắc chắn tương đối của bộ phân loại, nhưng hai đại lượng đều được tính từ cùng mô hình và cùng biểu diễn. Vì vậy, đây là tương quan mô tả, không chứng minh prompt gây ra biên logit lớn hơn hay prompt được gán là thành phần duy nhất quyết định lớp.
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{graphics/results/davpt_prompt_class.pdf}
-  \caption{Quan hệ giữa lớp KL thật và prompt có cosine cao nhất.}
-  \label{fig:davpt-prompt-class-relation}
-\end{figure}
-\FloatBarrier
-\clearpage
-
-\section{Hiệu năng khi che prompt}
-
-Che prompt được thực hiện bằng cách chặn prompt đó khỏi các vị trí key/value trong cơ chế tự chú ý ở cả 24 khối Transformer; trọng số mô hình không được cập nhật. 
-
-Việc Accuracy tổng thể gần như không đổi không đồng nghĩa các dự đoán giữ nguyên: một số ca có thể chuyển từ đúng sang sai trong khi số ca khác chuyển từ sai sang đúng. Điều này phù hợp với khả năng các token CLS, patch và prompt còn lại cung cấp những đường thông tin thay thế trong chính checkpoint đã huấn luyện. Phép can thiệp chỉ đo độ nhạy tức thời của checkpoint đó; nó không cho biết mô hình sẽ học ra sao nếu được huấn luyện từ đầu mà thiếu prompt.
+\Cref{tab:peft-ensemble-weights} ghi trọng số trung bình $\pm$ độ lệch chuẩn của bốn learner trong một tổ hợp weighted-soft PEFT có EViKO; trọng số được fit riêng trên validation mỗi seed và chuẩn hóa để tổng bằng một.
 
 \begin{table}[htbp]
   \centering
+  \caption{Trọng số validation của cấu hình weighted-soft PEFT có EViKO qua năm seed.}
+  \label{tab:peft-ensemble-weights}
   \small
-  \caption{Thay đổi Accuracy trong từng lớp khi che prompt được gán cho lớp đó trên tập test, trung bình và độ lệch chuẩn qua năm seed.}
-  \label{tab:davpt-test-class-masking}
-  \begin{tabular}{lcc}
+  \begin{tabular}{lc}
     \toprule
-    Lớp thật / prompt bị che & Số ca & $\Delta$ Acc(pp) \\
+    \textbf{Learner} & \textbf{Trọng số} \\
     \midrule
-    KL0 / P0 & 636 & $+0{,}25 \pm 0{,}34$ \\
-    KL1 / P1 & 296 & $-0{,}61 \pm 1{,}38$ \\
-    KL2 / P2 & 440 & $-0{,}09 \pm 0{,}38$ \\
-    KL3 / P3 & 214 & $+0{,}09 \pm 1{,}60$ \\
-    KL4 / P4 & 50 & $+0{,}80 \pm 1{,}79$ \\
+    Adaptformer~\cite{chen2022adaptformer} & \underline{$0.34\pm0.12$} \\
+    Convpass~\cite{jie2024convpass} & $0.18\pm0.22$ \\
+    DA-VPT~\cite{ren2025davpt} & $0.01\pm0.01$ \\
+    EViKO & $\mathbf{0.47\pm0.20}$ \\
     \bottomrule
   \end{tabular}
 \end{table}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.75\textwidth]{graphics/results/masking_summary.pdf}
-  \caption{Quan hệ giữa lớp KL thật và prompt có cosine cao nhất.}
-  \label{fig:davpt-prompt-class-relation}
-\end{figure}
 \FloatBarrier
 
-Trên test, che P1 làm Accuracy KL1 giảm nhiều nhất; các lớp còn lại thay đổi ít. Quy mô từng lớp giúp đọc các mức chênh lệch này thận trọng hơn: với 50 ca KL4, chỉ một dự đoán đổi đã tương ứng 2 điểm phần trăm Accuracy; mức tăng trung bình +0,80 điểm và độ lệch chuẩn 1,79 điểm vì vậy chưa cho thấy cải thiện ổn định. Ở KL1, mức giảm trung bình 0,61 điểm tương đương khoảng hai ca trong mỗi lần đánh giá 296 ca, nhỏ hơn độ lệch chuẩn 1,38 điểm. Mức giảm KL1 là tín hiệu đáng theo dõi, nhưng biến thiên giữa seed cho thấy chưa thể kết luận prompt P1 luôn cần thiết.
-
-\subsubsection*{Đối chiếu prompt được gán với các prompt còn lại}
-Để kiểm tra prompt được gán có đóng góp đặc hiệu cho lớp hay không, ta lấy hiệu ứng che prompt đó trừ trung bình hiệu ứng che bốn prompt còn lại trên cùng lớp. Bảng~\ref{tab:davpt-matched-prompt-specificity} trình bày chênh lệch trên biên logit lớp thật và Accuracy. Vì hiệu ứng Accuracy được tính bằng Accuracy sau khi che trừ Accuracy nền, chênh lệch đặc hiệu âm có nghĩa việc che prompt được gán làm giảm Accuracy nhiều hơn trung bình khi che các prompt khác; dấu dương biểu thị mức giảm ít hơn hoặc mức tăng lớn hơn.
-
-\begin{table}[htbp]
-  \centering
-  \small
-  \caption{Tính đặc hiệu của hiệu ứng che prompt được gán so với che các prompt còn lại.}
-  \label{tab:davpt-matched-prompt-specificity}
-  \begin{tabular}{lcc}
-    \toprule
-    Lớp thật & Seed dương & $\Delta$ Acc đặc hiệu(pp) \\
-    \midrule
-    KL0 & 3/5 & $+0{,}22$ \\
-    KL1 & 1/5 & $-0{,}96$ \\
-    KL2 & 2/5 & $+0{,}07$ \\
-    KL3 & 3/5 & $+0{,}33$ \\
-    KL4 & 4/5 & $-0{,}20$ \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-Ở KL1, chênh lệch Accuracy đặc hiệu -0,96 điểm cho thấy việc che P1 gây bất lợi cho lớp này nhiều hơn trung bình khi che bốn prompt còn lại. Tuy nhiên, điều đó không đồng nghĩa P1 là prompt có điểm tương đồng cao nhất cho phần lớn ca KL1: phép so khớp đặc trưng chọn P1 cao nhất chỉ ở 15,3\% ca, đứng đầu là P0. Hai kết quả không mâu thuẫn vì chúng đo hai khía cạnh khác nhau. Điểm cosine đo prompt nào gần đặc trưng patch của bệnh nhân hơn; phép che đo dự đoán của mô hình hiện tại nhạy đến đâu khi một đường tương tác bị chặn. Một prompt không đứng đầu về độ gần vẫn có thể ảnh hưởng đến biên quyết định, nhất là ở vùng giao thoa giữa các lớp.
-
-Các lớp còn lại không cho thấy một mẫu hình đặc hiệu nhất quán. Chênh lệch Accuracy đặc hiệu dương ở KL0, KL2 và KL3, nghĩa là che prompt được gán ít bất lợi hơn (hoặc có lợi hơn) so với che trung bình các prompt khác; ở KL4 chênh lệch hơi âm nhưng nhỏ. Bởi vậy, dấu của một giá trị trung bình không đủ để khẳng định quan hệ chức năng ổn định.
+Trong cấu hình này, EViKO nhận trọng số trung bình lớn nhất, tiếp theo là Adaptformer; DA-VPT nhận trọng số rất nhỏ. Đây là trọng số phối hợp dự đoán do quy trình khớp trên validation tạo ra, không phải phép đo tỷ lệ đóng góp nhân quả của từng learner. Độ lệch chuẩn giữa các seed cho thấy trọng số có biến thiên; vì vậy, chúng mô tả cách phối hợp của cấu hình ensemble đã đánh giá, không phải mức đóng góp cố định của từng learner.

@@ -2,12 +2,14 @@
 
 Date: 2026-11-13  
 Companion run manifest: `docs/now/20GB_VITL_PEFT_R1_CAMPAIGN_20261113.md`  
-Total queue: **21 runs**, serial: 15 native 3DINO then 6 ImageNet ViT-L/16.
+Automated queue: **21 runs**, serial: 15 native 3DINO then 6 ImageNet ViT-L/16.
+Planned extension: five standalone native 3DINO + PAdapter runs after that
+queue (26 runs total, still serial).
 
 This document is for the coding agent/operator on the 20GB server. The local
-workspace prepared the code and instructions only. No local data, CSV,
-checkpoint, CUDA device, or 20GB model admission has been checked for this
-campaign.
+workspace prepared the code and instructions and passed a validation-only
+PAdapter batch-2 smoke. Server data/CSV/checkpoint paths, GPU state, and batch-8
+model admission still need verification there.
 
 ## 1. Read before touching the queue
 
@@ -36,6 +38,7 @@ Read in this order:
 17. `code/run_20gb_vitl_peft_r1_20261113.sh`
 18. `code/update_20gb_vitl_peft_r1_results.py`
 19. `code/update_migration_live_results.py` — its shared lock and preservation of independently managed result sections.
+20. `code/baselines/padapter/README.md`, `UPSTREAM.md`, `train.py`, `src/model.py`, and `preflight_r1.py` — the standalone PAdapter extension.
 
 The actual executed `command.txt`, `run_manifest.json`, `meta.json`, stdout,
 checkpoints and artifacts are final evidence for a completed run. If they
@@ -140,12 +143,12 @@ not get mixed with the current manifest. The queue then runs:
 1. 3DINO no DenseBus, no DA-VPT, seeds 42–46;
 2. 3DINO DenseBus mean, no DA-VPT, seeds 42–46;
 3. 3DINO DenseBus mean + DA-VPT B2, seeds 42–46;
-4. ViT-L AdaptFormer, seed 42;
-5. ViT-L ConvPass, seed 42;
+4. ViT-L Adaptformer, seed 42;
+5. ViT-L Convpass, seed 42;
 6. ViT-L vanilla DVPT, seed 42;
 7. ViT-L DA-VPT B2, seed 42;
-8. ViT-L AdaptFormer + DA-VPT B2, seed 42;
-9. ViT-L ConvPass + DA-VPT B2, seed 42.
+8. ViT-L Adaptformer + DA-VPT B2, seed 42;
+9. ViT-L Convpass + DA-VPT B2, seed 42.
 
 Within each five-seed group, run seeds 42, 43, 44, 45, 46 sequentially. Group
 1 retains both v3 adapters but passes `dense_mix=none`; Groups 2a/2b use fixed
@@ -154,6 +157,76 @@ ViT-L DA-VPT rows use five prompts, B2 `beta=lambda=.05`, last-layer ML, and a
 CLS-only head. The native 3DINO CLI sets this with `ml_last_n=1`; the generic
 ViT-L CLI uses `ml_layers=last1`. ViT-L rows have no EViKO v3 adapters or
 DenseBus.
+
+The existing launcher contains only these 21 runs. After it completes and its
+GPU process has exited, run the five PAdapter seeds below, one after another.
+Do not run them concurrently with the queue or each other.
+
+### Standalone extension — 3DINO + PAdapter, seeds 42–46
+
+The local validation-only batch-2 smoke passed on an RTX 4060 Laptop GPU:
+input `[2,1,120,160,160]`, logits `[2,5]`, finite normalized probabilities,
+342 checkpoint keys loaded, and no missing/unexpected keys. It loaded only
+validation MRI volumes; it did not train or evaluate metrics. Its checkpoint hash was
+`b68dde2e435648bdf72edae70f970b07e4a903a8122c5be9e360bdb076cf695c`. Verify
+the server's resolved paths and checkpoint hash before relying on this result;
+the local smoke does not prove batch-8 admission on the 20GB server.
+
+PAdapter uses the upstream image defaults from pinned revision
+`e0084f4a9d86fca11e41bfc76bd1c64f5991bddd`: `x_p`, `add`, `p_a_m`, bottleneck
+32, scalar setting `0.` (learnable, initialized to one). It applies one
+position-specific adapter before MHSA in each native 3DINO block, over 1001
+tokens at width 1024. The frozen 3DINO backbone has no EViKO CNN adapters,
+DenseBus, or DA-VPT in these runs. Trainable parameters: 3,158,557 including the
+five-class head.
+
+First run the synthetic R1 batch-8 BF16 admission check. It reads no MRI data
+and writes no training checkpoint:
+
+```bash
+PYTHONPATH="${EVK_PROTOCOL_SITE:+$EVK_PROTOCOL_SITE:}$EVK_ROOT/code/baselines:$EVK_ROOT/code" \
+PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python \
+  "$EVK_PYTHON" "$EVK_ROOT/code/baselines/padapter/preflight_r1.py" \
+  --pretrained_path "$EVK_DINO" --batch 8
+```
+
+Proceed only if it reports `status: PASS`, finite gradients for every trainable
+parameter, and the expected checkpoint load audit. If it fails, preserve the
+output and stop; keep the shared batch size at 8 pending a decision.
+
+Then run the five-seed experiment serially. Each seed gets its own output
+directory; the shell loop stops on the first failed run:
+
+```bash
+export PYTHONPATH="${EVK_PROTOCOL_SITE:+$EVK_PROTOCOL_SITE:}$EVK_ROOT/code/baselines:$EVK_ROOT/code"
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+set -e
+for seed in 42 43 44 45 46; do
+  out="$EVK_OUT_ROOT/native_3dino/3dino_padapter_r1_seed${seed}"
+  if [[ -e "$out" ]]; then
+    echo "STOP: inspect existing PAdapter output before retrying: $out" >&2
+    exit 2
+  fi
+  "$EVK_PYTHON" "$EVK_ROOT/code/baselines/padapter/train.py" \
+    --csv_path "$EVK_CSV" --data_root "$EVK_DATA_ROOT" \
+    --pretrained_path "$EVK_DINO" \
+    --out_dir "$out" \
+    --data_pipeline ijepa_r1 --mode ordinal --seed "$seed" \
+    --train_bs 8 --eval_bs 4 --num_workers 4 --grad_accum_steps 1 \
+    --epochs 30 --patience 10 --min_epochs_before_early_stop 25 \
+    --lr 1e-4 --max_lr 3e-4 --pct_start 0.2 --weight_decay 0 \
+    --focal_gamma 1.2 --grad_clip 1 --early_stop_metric accuracy \
+    --loss focal --padapter_bottleneck 32 --padapter_dropout 0 --amp
+done
+```
+
+The PAdapter trainer sets validation-only checkpoint selection internally;
+`best_acc.pt` is selected by validation Accuracy and test is evaluated once.
+Do not append `--validation_selected_only`: that option is not defined by this
+trainer. These five runs write to the output paths above but are outside the 21-run
+launcher and its automated result-table updater. Preserve the full artifact
+bundle for all five seeds and enter the results in the live table separately
+after review.
 
 Only one GPU trainer runs at a time. The queue takes a campaign lock and starts
 the next run only after the current trainer exits and its bundle is checked.
@@ -207,8 +280,16 @@ For ViT-L, confirm:
 - ImageNet-21k ViT-L/16 checkpoint and all required source tensors loaded;
 - center-weighted patch inflation, RGB sum and original 3D-interpolated position embedding;
 - identity EViKO adapters and `window=0` for no DenseBus;
-- AdaptFormer down dimension 64; ConvPass bottleneck 16; DVPT 50 prompts and latent 20;
+- Adaptformer down dimension 64; Convpass bottleneck 16; DVPT 50 prompts and latent 20;
 - only standalone ViT-L DA-VPT and the two named ViT-L hybrids enable B2 ML guidance; the 3DINO B2 arm is Group 2b.
+
+For PAdapter, confirm:
+
+- the resolved `EVK_DINO` path and SHA256 match the checkpoint verified for this run;
+- `data_pipeline=ijepa_r1`, seeds 42–46, physical batch 8, eval batch 4, workers 4/2, BF16, and one GPU process at a time;
+- the pretrained 3DINO backbone is frozen, while all PAdapter modules and the five-class head are trainable;
+- upstream defaults are `x_p` + `add` at `p_a_m`, bottleneck 32 and dropout 0; no EViKO CNN adapter, DenseBus, or DA-VPT is active;
+- `best_acc.pt` is chosen using validation Accuracy and the test bundle is generated from that checkpoint only.
 
 The test result must be from validation-selected `best_acc.pt`. Do not compare
 `best_acc.pt` and `best_kappa.pt` using test metrics to choose the reported

@@ -214,7 +214,8 @@
   \vfill
   \hfill\parbox[t]{13cm}{
     \ifx\@defcouncil\@empty\else
-      \MakeUppercase{\@committeelabel}: \@defcouncil\par
+      \MakeUppercase{\@committeelabel}:\par
+      {\mdseries\@defcouncil\par}
     \fi
     \MakeUppercase{\@supervisorlabel}:\par
     {\mdseries\@supervisor\par}

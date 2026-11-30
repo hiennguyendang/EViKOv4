@@ -13,7 +13,7 @@
 - **Việc cần làm KHÔNG phải** đẩy accuracy tuyệt đối, mà **chứng minh DenseBus đóng góp có kiểm soát**
   (đánh vào lý do reject cũ: "marginal-gain / grab-bag / validation mỏng").
 - **Đã dựng xong hạ tầng thí nghiệm:** linear-probe baseline, ablation DenseBus, 6 nâng cấp adapter
-  (Tier-1 từ research ConvPass & hậu duệ), pipeline eval + visualize (W-heatmap), và **`evk/run.sh`
+  (Tier-1 từ research Convpass & hậu duệ), pipeline eval + visualize (W-heatmap), và **`evk/run.sh`
   chạy tất cả tuần tự**.
 - **Bước tiếp theo của bạn:** `cd evk && bash run.sh 0 1 3` → gửi lại log + bảng SUMMARY để phân tích.
 
@@ -53,12 +53,12 @@ param). Metric chính **QWK**, phụ acc/MAE/off-by-one.
 | **Visualize + eval** (confusion, reliability/ECE, **W-heatmap**, predictions.csv, test_metrics.json) | `python -m eviko_conv.viz --out_dir <run>` | `viz.py` |
 | Lưu `meta.json` + `test_metrics.json` mỗi run | (tự động) | `train.py` |
 
-### 2c. Nâng cấp Adapter — Tier-1 (từ vòng deep-research ConvPass & hậu duệ)
+### 2c. Nâng cấp Adapter — Tier-1 (từ vòng deep-research Convpass & hậu duệ)
 Mỗi cái = 1 flag, **mặc định = hành vi cũ**. Chi tiết + Tier-2/3 (backlog) ở [EVIKO_ADAPTER_UPGRADES.md](EVIKO_ADAPTER_UPGRADES.md).
 
 | Exp | Cơ chế (1 dòng) | Flag |
 |---|---|---|
-| **E1** | scaling factor `s` học được (ConvPass — bạn đang thiếu) | `--adapter_scale_learn` |
+| **E1** | scaling factor `s` học được (Convpass — bạn đang thiếu) | `--adapter_scale_learn` |
 | **E2** | Mona scaled-LayerNorm input `x̂=s₁·LN(x)+s₂·x` | `--adapter_in_ln` |
 | **E3** | ordinal loss: CE + Σ Pₖ·(k−y)² (phạt lệch xa, khớp QWK) | `--loss ordinal_ce` |
 | **E4** | conv multi-kernel thật 3/5/7 (Mona) thay dilated | `--conv_mode multikernel` |

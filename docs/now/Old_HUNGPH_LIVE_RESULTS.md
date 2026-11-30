@@ -18,8 +18,8 @@
 | Full Fine-tuning | **MobileNetV2 (2018)** | 66.14 % | 81.91 % | 88.88 % | 2.358.725 | 9.04 MB | 9.76 GB | ✅ DONE | ✅ FULL |
 | Full Fine-tuning | EfficientNet-B0 (2019) | 60.27 % | 73.98 % | 85.55 % | 4.694.785 | 17.97 MB | **1.55 GB** | ✅ DONE | ✅ FULL |
 | PEFT | VPT (2022) | — | — | — | — | — | — | ⏳ PENDING | — |
-| PEFT | AdaptFormer (2022) | — | — | — | — | — | — | ⏳ PENDING | — |
-| PEFT | ConvPass (2022) | 65.22 % | 79.15 % | 88.67 % | 778.757 | 3.02 MB | 9.18 GB | ✅ DONE | ✅ FULL |
+| PEFT | Adaptformer (2022) | — | — | — | — | — | — | ⏳ PENDING | — |
+| PEFT | Convpass (2022) | 65.22 % | 79.15 % | 88.67 % | 778.757 | 3.02 MB | 9.18 GB | ✅ DONE | ✅ FULL |
 | PEFT | DVPT (2025) | — | — | — | — | — | — | ⏳ PENDING | — |
 | PEFT | EVP (2023) | — | — | — | — | — | — | ⏳ PENDING | — |
 | PEFT | ViT-LoRA (2023) | 55.68 % | 64.17 % | 82.44 % | **151.301** | **0.59 MB** | 11.08 GB | ✅ DONE | ✅ FULL |
@@ -89,8 +89,8 @@
 | Full Fine-tuning | **MobileNetV2 (2018)** | 65.59 % | 81.88 % | 88.95 % | 2.358.725 | 9.04 MB | 9.76 GB | ✅ DONE | ✅ FULL |
 | Full Fine-tuning | EfficientNet-B0 (2019) | 58.74 % | 77.85 % | 85.47 % | 4.694.785 | 17.97 MB | **1.55 GB** | ✅ DONE | ✅ FULL |
 | PEFT | VPT (2022) | — | — | — | — | — | — | ⏳ PENDING | — |
-| PEFT | AdaptFormer (2022) | — | — | — | — | — | — | ⏳ PENDING | — |
-| PEFT | ConvPass (2022) | 64.79 % | 82.54 % | 88.65 % | 778.757 | 3.02 MB | 9.18 GB | ✅ DONE | ✅ FULL |
+| PEFT | Adaptformer (2022) | — | — | — | — | — | — | ⏳ PENDING | — |
+| PEFT | Convpass (2022) | 64.79 % | 82.54 % | 88.65 % | 778.757 | 3.02 MB | 9.18 GB | ✅ DONE | ✅ FULL |
 | PEFT | DVPT (2025) | — | — | — | — | — | — | ⏳ PENDING | — |
 | PEFT | EVP (2023) | — | — | — | — | — | — | ⏳ PENDING | — |
 | PEFT | ViT-LoRA (2023) | 55.68 % | 64.17 % | 82.44 % | **151.301** | **0.59 MB** | 11.08 GB | ✅ DONE | ✅ FULL |

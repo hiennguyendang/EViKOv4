@@ -190,7 +190,7 @@ trajectory trước. Các run DenseTransformer `dual_a`, `dual_b`, `solo` fresh 
 
 `code/GAViKO/` là implementation paper cũ: ViT 3D inflate ImageNet, GAViKO prompt pipeline với
 `Awakening_Prompt`/GPA, PromptRelevantEstimator, PromptContextFusion, global/local attention, LLSA/MWSA và
-Prompt-CLS pool; các PEFT khác gồm VPT/DVPT/EVP/SSF/AdaptFormer/MeLO. V1 có các lỗi reproducibility cũ:
+Prompt-CLS pool; các PEFT khác gồm VPT/DVPT/EVP/SSF/Adaptformer/MeLO. V1 có các lỗi reproducibility cũ:
 không seed trong train, FP16 thủ công không dùng GradScaler đúng, checkpoint chỉ trainable parameters, path
 hard-code, epoch loss/log lr không nhất quán. Dùng để hiểu genealogy, không dùng làm protocol hiện tại.
 
@@ -379,7 +379,7 @@ Số dưới đây lấy từ `docs/now/HUNGPH_LIVE_RESULTS.md` (phần trăm, c
 | DenseNet121 full FT | **67.91** | **84.02** | **89.92** | baseline mạnh nhất bảng |
 | MobileNetV2 full FT | 66.14 | 81.91 | 88.88 | CNN control |
 | EfficientNet-B0 | 60.27 | 73.98 | 85.55 | CNN control |
-| ConvPass | 65.22 | 79.15 | 88.67 | PEFT |
+| Convpass | 65.22 | 79.15 | 88.67 | PEFT |
 | Ours old / EViKO-v3 | 64.55 | 81.54 | 88.52 | port notebook |
 | Ours new / DenseTransformer | **66.14** | **82.80** | 88.77 | canonical ViT-B v3 control |
 
@@ -625,7 +625,7 @@ khác không đủ để kết luận “server sai”.
 
 - `code/PROTOCOL.md`, `baselines/{README,ENV,MODELS,CONVERT_SPEC}.md`;
 - `baselines/common/{config,data,runner,engine,checkpoint,metrics,ordinal,viz}`;
-- baseline folders densenet/resnet18/mobilenetv2/efficientnet/vit/swin, PEFT VPT/AdaptFormer/ConvPass/DVPT/EVP/
+- baseline folders densenet/resnet18/mobilenetv2/efficientnet/vit/swin, PEFT VPT/Adaptformer/Convpass/DVPT/EVP/
   LoRA/SSF, `eviko_v3`, `densetransformer`, `densetransformer_3dino`;
 - `eviko_conv/{config,data,backbone,adapters,dense,model,heads,losses,engine,train,viz,run_config}` và ext
   ARC/LoRA/tri-plane/freq-gate/VPT/ensemble/quantize;

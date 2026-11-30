@@ -48,7 +48,7 @@ EViKO/
 │   │       │   ├── vit.yaml            #   linear / full-fine-tune / bitfit baseline
 │   │       │   ├── vpt.yaml            #   VPT (deep/shallow prompt)
 │   │       │   ├── dvpt.yaml           #   Dynamic VPT
-│   │       │   ├── adaptformer.yaml    #   AdaptFormer adapter
+│   │       │   ├── adaptformer.yaml    #   Adaptformer adapter
 │   │       │   ├── evp.yaml            #   Explicit Visual Prompting (FFT-guided)
 │   │       │   ├── ssf.yaml            #   Scaling & Shifting Features
 │   │       │   ├── melo.yaml           #   MeLO (LoRA-ViT)
@@ -62,7 +62,7 @@ EViKO/
 │   │       │   ├── gaviko.py           # ★ MÔ HÌNH GAViKO (VPT + LLSA + CGPR + AdaptiveFusionHead)
 │   │       │   ├── vpt.py              #   PromptedVisionTransformer (deep/shallow VPT)
 │   │       │   ├── dvpt.py             #   DynamicVisualPromptTuning
-│   │       │   ├── adaptformer.py      #   AdaptFormer (Adapter song song MLP)
+│   │       │   ├── adaptformer.py      #   Adaptformer (Adapter song song MLP)
 │   │       │   ├── evp.py              #   ExplicitVisualPrompting (PromptGenerator + PatchEmbed)
 │   │       │   ├── ssf.py              #   ScalingShiftingFeatures (LayerScale-style)
 │   │       │   └── melo.py             #   MeLO — LoRA trên qkv của ViT (timm)

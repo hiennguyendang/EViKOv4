@@ -1,4 +1,4 @@
-# ConvPass + DA-VPT B2 R1 seed 42 — execution record
+# Convpass + DA-VPT B2 R1 seed 42 — execution record
 
 - **Queue placement:** Follow-on added after the prior configured stages; current stage state is in “Live status” below.
 - **Prepared (UTC):** 2026-10-08T11:36:00Z
@@ -9,7 +9,7 @@
 
 ## Architecture and configuration
 
-This is **one combined run**. Native ConvPass pre/post branches are active around the 3DINO attention/MLP blocks and replace the DenseBus adapters. The DA-VPT B2 mechanism remains active: M=5 prompts and 5 guided proxies, beta=lambda=0.050, mean-pool metric loss on the last block, task gradient to prompts enabled, prompt-to-head disabled, and CLS classifier head. It is not two separately trained runs. `dense_mix=weighted_sum` is retained as the B2 profile flag; `adapter_mode=none` disables DenseBus in this hybrid.
+This is **one combined run**. Native Convpass pre/post branches are active around the 3DINO attention/MLP blocks and replace the DenseBus adapters. The DA-VPT B2 mechanism remains active: M=5 prompts and 5 guided proxies, beta=lambda=0.050, mean-pool metric loss on the last block, task gradient to prompts enabled, prompt-to-head disabled, and CLS classifier head. It is not two separately trained runs. `dense_mix=weighted_sum` is retained as the B2 profile flag; `adapter_mode=none` disables DenseBus in this hybrid.
 
 R1 training settings: seed 42, true batch 8/eval batch 4, BF16 AMP, workers 4/2, 30 epochs, patience 10 with no early stop before epoch 25, Adam at 1e-4, OneCycle max LR 3e-4 with pct_start 0.2, weight decay 0, gradient clipping 1, focal gamma 1.2, validation Accuracy checkpoint selection, separate best-Accuracy and best-QWK checkpoints, and test evaluation only after selection. Data pipeline: `ijepa_r1`. No resume.
 

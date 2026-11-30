@@ -1,22 +1,22 @@
 \chapter{Phương pháp đề xuất}
 \label{chap:methodology}
 
+\noindent\textit{Chương này trình bày quy trình chuẩn hóa dữ liệu thể tích MRI, mạng nền 3DINO và kiến trúc chi tiết của khung tinh chỉnh EViKO, bao gồm hai nhánh adapter CNN 3D, mô-đun truyền ngữ cảnh liên tầng DenseBus và prompt thị giác nhận biết phân phối DA-VPT. Bên cạnh đó, chương cũng mô tả quy trình tiền huấn luyện tự giám sát cho các mô hình CNN 3D đối chứng và không gian khảo sát học kết hợp (ensemble learning).}\par\vspace{0.6em}
+
 \section{Tổng quan hướng tiếp cận}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.96\textwidth]{graphics/methodology/pipeline.pdf}
+  \includegraphics[width=\textwidth]{graphics/methodology/pipeline.pdf}
   \caption{Kiến trúc EViKO trên backbone 3DINO. Hai adapter CNN 3D xử lý đặc trưng trước và sau attention, còn hai DenseBus riêng truyền ngữ cảnh adapter giữa các tầng. Prompt được đưa vào các Transformer layer và CLS cuối được dùng cho phân loại.}
   \label{fig:overall-method}
 \end{figure}
 
-EViKO khảo sát cách thích nghi một Vision Transformer tiền huấn luyện để phân loại năm mức KL 0--4 từ MRI khớp gối mà vẫn đóng băng backbone lớn. Trên 3DINO ViT-L/24, adapter CNN 3D trước lớp attention điều chỉnh đặc trưng theo kênh (channel adapter), còn adapter sau lớp attention tinh chỉnh cấu trúc không gian (spatial adapter). Mỗi adapter xử lý đặc trưng tại vị trí riêng trong từng tầng (layer), EViKO bổ sung DenseBus tổng có trọng số học được giúp chuyển ngữ cảnh từ các tầng trước đến tầng sau. Prompt thị giác hiểu phân phối tham gia vào MHSA và nhận metric guidance theo nhãn KL tương ứng. Sơ đồ ở \Cref{fig:overall-method} minh họa nhánh EViKO chính trên backbone 3DINO: backbone được giữ cố định, còn các adapter, prompt và đầu phân loại là những thành phần được tối ưu.
-
-Một nhánh độc lập chuyển ViT-L/16 ImageNet-21k từ 2D sang 3D để kiểm tra khả năng tái sử dụng trọng số ảnh tự nhiên sẵn có trên MRI thể tích. Sau cùng, thí nghiệm ensemble kiểm tra liệu các learner có cách biểu diễn khác nhau có bổ sung thông tin dự đoán cho nhau hay không.
+EViKO giải quyết bài toán thích nghi một mô hình nền tảng Vision Transformer 3D quy mô lớn để phân loại năm mức KL 0--4 từ ảnh MRI khớp gối trong khi vẫn giữ đóng băng toàn bộ trọng số backbone. Trên nền tảng 3DINO ViT-L/24, kiến trúc bố trí hai nhánh adapter CNN 3D tại hai vị trí chiến lược trong mỗi khối Transformer: nhánh trước khối tự chú ý điều chỉnh đặc trưng theo kênh (channel adapter), còn nhánh sau khối tự chú ý tinh chỉnh cấu trúc lân cận không gian (spatial adapter). Nhằm duy trì sự liền mạch của các đặc trưng cục bộ xuyên suốt chiều sâu mạng, EViKO tích hợp hai luồng DenseBus độc lập sử dụng tổng có trọng số học được để truyền tải ngữ cảnh adapter từ các tầng trước tới các tầng sau. Song song với quá trình tinh chỉnh đặc trưng đó, các prompt thị giác nhận biết phân phối được đưa trực tiếp vào cơ chế tự chú ý nhiều đầu (MHSA) và nhận tín hiệu định hướng khoảng cách (metric guidance) theo từng cấp độ KL. Sơ đồ ở \Cref{fig:overall-method} minh họa tổng thể kiến trúc EViKO trên backbone 3DINO: toàn bộ tham số của backbone được giữ cố định, chỉ các adapter, mô-đun DenseBus, prompt và đầu phân loại được tối ưu.
 
 \section{Dữ liệu và tiền xử lý}
 \subsection{Định dạng dữ liệu}
-Mỗi mẫu trong tập dữ liệu là một thể tích MRI xung DESS lưu dưới dạng mảng 3D. Kích thước mẫu  là $120\times160\times160$ voxel với kiểu số nguyên không dấu 16 bit trước tiền xử lý. Mỗi thể tích được ghép với nhãn KL từ 0 đến 4 và thuộc một trong ba split đã định trước. Số lượng mẫu của từng split được trình bày ở \Cref{tab:split-counts}.
+Mỗi mẫu trong tập dữ liệu là một thể tích MRI xung DESS lưu dưới dạng mảng 3D. Kích thước mẫu là $120\times160\times160$ voxel với kiểu số nguyên không dấu 16 bit trước tiền xử lý. Mỗi thể tích được ghép với nhãn KL từ 0 đến 4 và thuộc một trong ba split đã định trước. Số lượng mẫu của từng split được trình bày ở \Cref{tab:split-counts}.
 
 \begin{table}[htbp]
   \centering
@@ -49,59 +49,21 @@ Một vấn đề của tập dữ liệu là việc lệch tỉ lệ lớp: KL0
   \label{fig:mri-crop-augmentation}
 \end{figure}
 
-Các mẫu của tập Validation và test chỉ chuẩn hóa cường độ, không crop ngẫu nhiên, không lật và không dùng tăng cường.
+Các mẫu của tập validation và test chỉ chuẩn hóa cường độ, không crop ngẫu nhiên, không lật và không dùng tăng cường.
 
-\section{Backbone và chuyển đổi 2D-to-3D}
-\subsection{Backbone 3DINO}
-3DINO~\cite{xu2025generalizable3d} được đề xuất trong bối cảnh các phương pháp học tự giám sát (SSL - Self-Supervised Learning) cho ảnh y khoa 3D thường dựa trên các nhiệm vụ tiền đề đơn giản và dữ liệu giới hạn theo cơ quan hoặc phương thức chụp. Để tăng khả năng khái quát, công trình giới thiệu một phương pháp SSL dành cho dữ liệu thể tích và tiền huấn luyện mô hình tổng quát 3DINO-ViT trên khoảng 100.000 thể tích 3D đa phương thức từ hơn 10 cơ quan (chủ yếu là não, phổi và khớp gối). Các tác giả báo cáo 3DINO-ViT vượt các mô hình tiền huấn luyện tiên tiến trên nhiều tác vụ ảnh y khoa hạ nguồn (downstream). Đây là mô tả về dữ liệu và kết quả được công bố trong bài 3DINO; đồ án hiện tại sử dụng trọng số tiền huấn luyện (pretrained) của họ, không tự thực hiện lại giai đoạn tiền huấn luyện đó.
+\section{Mạng nền 3DINO}
+3DINO~\cite{xu2025generalizable3d} được đề xuất trong bối cảnh các phương pháp học tự giám sát (SSL) cho ảnh y khoa 3D thường dựa trên các nhiệm vụ tiền đề đơn giản và dữ liệu giới hạn theo cơ quan hoặc phương thức chụp. Để tăng khả năng khái quát, công trình giới thiệu một phương pháp SSL dành cho dữ liệu thể tích và tiền huấn luyện mô hình tổng quát 3DINO-ViT trên khoảng 100.000 thể tích 3D đa phương thức từ hơn 10 cơ quan (chủ yếu là não, phổi và khớp gối). Các tác giả báo cáo 3DINO-ViT vượt các mô hình tiền huấn luyện tiên tiến trên nhiều tác vụ ảnh y khoa hạ nguồn (downstream). Đây là mô tả về dữ liệu và kết quả được công bố trong bài 3DINO; đồ án hiện tại sử dụng trọng số tiền huấn luyện (pretrained) của họ, không tự thực hiện lại giai đoạn tiền huấn luyện đó.
 
 Backbone được dùng ở đây là Vision Transformer-Large với embedding 1024 chiều, 24 block Transformer và 16 head attention. Trọng số pretrained được giữ cố định; các thành phần được học trong nhánh EViKO gồm hai adapter, mô-đun DenseBus, deep visual prompt và đầu phân loại (Classification head).
-
-\subsection{Inflate ViT-L/16 ImageNet-21k}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.96\textwidth]{graphics/methodology/pipeline_vitl.pdf}
-  \caption{Kiến trúc EViKO trên backbone ViT-L/16 ImageNet-21k.}
-  \label{fig:vitl-pipeline}
-\end{figure}
-
-ViT-L/16 ImageNet-21k có patch kernel 2D kích thước không gian $16\times16$ và ba kênh màu. Đầu vào MRI có một kênh. Trước khi mở rộng chiều sâu, bộ lọc RGB được tổng hợp bằng phép cộng theo kênh:
-\begin{equation}
-  W^{\mathrm{gray}}_{o,u,v}=\sum_{c=1}^{3}W^{\mathrm{2D}}_{o,c,u,v}.
-  \label{eq:rgb-reduction}
-\end{equation}
-Với độ sâu kernel $D_k=12$ và chỉ số lát cắt $z,r\in\{0,\ldots,D_k-1\}$, hệ số Gaussian chuẩn hóa cho lát cắt thứ $z$ được tính như sau:
-\begin{equation}
-  \gamma_z=
-  \frac{\exp\!\left[-\frac{1}{2}\left(\frac{z-\mu}{\sigma}\right)^2\right]}
-       {\displaystyle\sum_{r=0}^{D_k-1}
-        \exp\!\left[-\frac{1}{2}\left(\frac{r-\mu}{\sigma}\right)^2\right]}.
-  \label{eq:gaussian-normalization}
-\end{equation}
-Tâm và độ rộng của phân bố được đặt tại trung điểm kernel:
-\begin{equation}
-  \mu=\frac{D_k-1}{2}, \qquad
-  \sigma=\max\!\left(\frac{D_k}{4},1\right).
-  \label{eq:gaussian-parameters}
-\end{equation}
-Mỗi lát cắt của kernel 3D nhận bộ lọc xám đã tổng hợp theo hệ số tương ứng:
-\begin{equation}
-  W^{\mathrm{3D}}_{o,1,z,u,v}=\gamma_z W^{\mathrm{gray}}_{o,u,v}.
-  \label{eq:gaussian-inflation}
-\end{equation}
-Phân bố này ưu tiên các slice ở giữa kernel, trong khi tổng trọng số theo chiều sâu vẫn bằng một. Với kernel $12\times16\times16$ và bước nhảy tương ứng, volume $120\times160\times160$ được ánh xạ thành lưới $10\times10\times10$ patch.
-
-ViT-L ban đầu có một embedding vị trí cho token phân loại (CLS - Classification Token) và một lưới patch 2D. Chúng tôi giữ nguyên embedding vị trí của CLS, còn lưới patch được xem như lưới ba chiều có trục sâu singleton rồi nội suy trilinear sang kích thước $10\times10\times10$. Bước này giúp positional embedding khớp với lưới thể tích; tự nó không thể tạo ra kiến thức giải phẫu theo chiều sâu mà quá trình tiền huấn luyện 2D chưa cung cấp.
 
 \section{Hai adapter CNN 3D}
 Hai adapter xử lý hai thời điểm khác nhau trong mỗi block. Trước lớp attention, adapter nhận trạng thái hiện tại cùng ngữ cảnh DenseBus tương ứng, nén xuống bottleneck, xử lý lưới patch bằng CNN 3D và chú ý theo kênh, rồi chiếu trở lại chiều backbone. Tín hiệu này đi vào luồng Transformer dưới dạng residual.
 
-Adapter sau lớp attention nhận biểu diễn đã qua nhánh attention nhưng chưa đi vào mạng perceptron nhiều lớp (MLP - Multi-Layer Perceptron). CNN 3D và chú ý không gian giúp nó hiệu chỉnh quan hệ lân cận. Hai adapter giữ lịch sử DenseBus riêng, thay vì trộn chung hai loại đặc trưng. CLS vẫn là token đặc biệt; chỉ các patch được sắp lại thành lưới 3D. Up-projection khởi tạo gần với nhánh identity để adapter mới không làm xáo trộn đột ngột biểu diễn pretrained ngay từ bước đầu.
+Adapter sau lớp attention nhận biểu diễn đã qua nhánh attention nhưng chưa đi vào mạng perceptron nhiều lớp (MLP). CNN 3D và chú ý không gian giúp nó hiệu chỉnh quan hệ lân cận. Hai adapter giữ lịch sử DenseBus riêng, thay vì trộn chung hai loại đặc trưng. CLS vẫn là token đặc biệt; chỉ các patch được sắp lại thành lưới 3D. Up-projection khởi tạo gần với nhánh identity để adapter mới không làm xáo trộn đột ngột biểu diễn pretrained ngay từ bước đầu.
 
 Thiết lập chính dùng bottleneck 16 chiều, một convolution kernel $3\times3\times3$, channel attention với tỷ lệ giảm 2, spatial attention kernel $7\times7\times7$, và dropout adapter 0.3. Các giá trị này mô tả cấu hình thực nghiệm chính, không phải kết luận rằng đây là lựa chọn tối ưu cho mọi backbone.
 
-\section{DenseBus}
+\section{Mô-đun DenseBus}
 Gọi $a^{\mathrm{pre}}_j$ và $a^{\mathrm{post}}_j$ là đầu ra bottleneck của hai adapter tại tầng $j$. Với tổng có trọng số, ngữ cảnh trước attention tại tầng $l$ được tạo từ các tầng trước:
 \begin{equation}
   d^{\mathrm{pre}}_l=\sum_{j<l}\alpha^{\mathrm{pre}}_{l,j}a^{\mathrm{pre}}_j,
@@ -115,7 +77,7 @@ trong đó $M$ là causal mask loại các vị trí hiện tại và tương la
 Các trọng số được chuẩn hóa bằng softmax trên những tầng quá khứ hợp lệ, nên tổng đóng góp bằng một và không truy cập thông tin từ tầng hiện tại hoặc tầng tương lai. Kích thước biểu diễn bottleneck không đổi theo số tầng lịch sử. DenseBus chỉ truyền đặc trưng adapter; các residual chính của backbone vẫn giữ nguyên.
 
 \section{Prompt thị giác nhận biết phân phối (DA-VPT) và metric guidance}
-Mỗi block có năm token prompt học được và đưa chúng vào chuỗi ngay trước cơ chế tự chú ý nhiều đầu (MHSA - Multi-Head Self-Attention). Prompt lẫn token ảnh cùng tham gia các phép chiếu truy vấn ($Q$, query), khóa ($K$, key) và giá trị ($V$, value); chúng không có một luồng attention tách biệt. Sau MHSA, token ảnh tiếp tục đi qua backbone còn prompt của block đó được bỏ đi, không truyền thẳng sang block kế tiếp. Đầu phân loại vẫn đọc CLS sau chuẩn hóa cuối, chứ không nối prompt vào vector phân loại.
+Mỗi block có năm token prompt học được và đưa chúng vào chuỗi ngay trước cơ chế tự chú ý nhiều đầu (MHSA). Prompt lẫn token ảnh cùng tham gia các phép chiếu truy vấn ($Q$, query), khóa ($K$, key) và giá trị ($V$, value); chúng không có một luồng attention tách biệt. Sau MHSA, token ảnh tiếp tục đi qua backbone còn prompt của block đó được bỏ đi, không truyền thẳng sang block kế tiếp. Đầu phân loại vẫn đọc CLS sau chuẩn hóa cuối, chứ không nối prompt vào vector phân loại.
 
 Mục tiêu phân loại dùng focal loss. DA-VPT~\cite{ren2025davpt} là nguồn cảm hứng cho metric guidance; thành phần này dùng hàm neo biểu diễn Proxy-Anchor (PA)~\cite{kim2020proxyanchor} để so sánh phép chiếu $Q$ của prompt với hai biểu diễn lấy từ đầu ra nhánh MHSA: trung bình các patch token và token CLS. Với năm prompt và năm lớp, ánh xạ prompt--lớp là một-một theo chỉ số lớp. Gọi $P_Q$ là các proxy prompt sau phép chiếu $Q$, $A_{\mathrm{patch}}$ là trung bình đầu ra patch và $A_{\mathrm{CLS}}$ là đầu ra CLS của MHSA; mục tiêu của mô hình là:
 \begin{equation}
@@ -127,10 +89,23 @@ Mục tiêu phân loại dùng focal loss. DA-VPT~\cite{ren2025davpt} là nguồ
 \end{equation}
 trong đó $\mathcal{L}_{\mathrm{PA}}$ là biến thể Proxy-Anchor~\cite{kim2020proxyanchor} có xét ánh xạ lớp của prompt; $y$ là nhãn KL của volume. Năm prompt được ánh xạ một-một với năm  KL. Metric terms được áp dụng ở block cuối trong cấu hình nhiều seed chính, với $\beta=\lambda=0.05$, margin $0.1$ và hệ số co giãn $32$. Focal loss~\cite{lin2020focal} dùng $\gamma=1.2$ để giảm ảnh hưởng của các ví dụ dễ. Đây là cấu hình metric-guided deep prompt của đồ án, lấy cảm hứng từ DA-VPT nhưng không tái lập y nguyên toàn bộ phương pháp và giao thức của bài báo.
 
-\section{Đầu phân loại và các biến thể đối chứng}
-Đầu phân loại chính dùng vector CLS sau chuẩn hóa cuối cùng để tạo logits cho năm lớp. Các đối chứng thay đổi một thành phần tại một thời điểm: bỏ DenseBus nhưng giữ adapter; bỏ metric loss nhưng giữ prompt; hoặc bỏ prompt.
+\section{CNN đối chứng tiền huấn luyện bằng MoCo}
+Để đặt EViKO cạnh các đối chứng CNN có biểu diễn tiền huấn luyện, đồ án dùng DenseNet-121~\cite{huang2017densenet} và ResNet-18\cite{he2016resnet}, tiền huấn luyện trên MRI không nhãn (Self-Supervised Learning) bằng MoCo v2-style~\cite{he2020moco,he2020mocov2}, rồi fine-tune toàn bộ cho phân loại KL. Bước này tạo đối chứng cho cả Vision Transformer fine-tune toàn bộ lẫn các phương pháp PEFT trên backbone Transformer đóng băng: CNN cũng được phép học biểu diễn từ MRI của tập train trước khi dùng nhãn cho bài toán hạ nguồn (downstream). Nhờ vậy, so sánh giúp đặt kết quả EViKO vào bối cảnh CNN đã được tiền huấn luyện trên cùng miền dữ liệu, thay vì chỉ đối chiếu với CNN khởi tạo ngẫu nhiên. Tuy nhiên, đây là so sánh giữa các hệ thống có kiến trúc, nguồn tiền huấn luyện và chiến lược thích nghi khác nhau; nó không cô lập riêng tác động nhân quả của kiến trúc.
 
-Mỗi đối chứng tháo một mắt xích để soi câu hỏi riêng: có hay không DenseBus kiểm tra tác dụng của lịch sử adapter; bật hay tắt metric loss kiểm tra tín hiệu metric trên prompt; giữ hoặc bỏ prompt kiểm tra vai trò của nhánh prompt. Một khác biệt giữa hai hàng kết quả chưa tự nó chứng minh nguyên nhân, nhất là khi seed, backbone hoặc pipeline không trùng nhau.
+Với mỗi thể tích MRI trong tập train, pipeline tạo hai view bằng hai lần lấy mẫu độc lập các phép tăng cường ở Chương 3, gồm crop 3D đa tỉ lệ và lật ngẫu nhiên. Nhãn KL không được dùng; validation và test cũng không tham gia tiền huấn luyện. Encoder truy vấn và encoder khóa đưa đặc trưng qua các projector tương ứng rồi chuẩn hóa, lần lượt tạo embedding $q$ và embedding dương $k^+$ từ hai view của cùng MRI. Một hàng đợi lưu $K$ embedding khóa từ các lượt trước làm negative. Với nhiệt độ $\tau$, mục tiêu tương phản là:
+\begin{equation}
+  \mathcal{L}_{\mathrm{MoCo}}=-\log
+  \frac{\exp(q^{\mathsf T}k^+/\tau)}
+       {\exp(q^{\mathsf T}k^+/\tau)+
+        \displaystyle\sum_{j=1}^{K}\exp(q^{\mathsf T}k_j^-/\tau)}.
+  \label{eq:moco-contrastive}
+\end{equation}
+Encoder truy vấn cùng projector của nó được cập nhật bằng gradient; encoder khóa và projector khóa được cập nhật bằng trung bình động hàm mũ (EMA):
+\begin{equation}
+  \theta_k^{(r)}\leftarrow m\theta_k^{(r)}+(1-m)\theta_q^{(r)},
+  \label{eq:moco-ema}
+\end{equation}
+trong đó $m$ là hệ số momentum và $r\in\{\mathrm{encoder},\mathrm{projector}\}$, nên cả hai mô-đun của nhánh khóa đều bám theo nhánh truy vấn bằng EMA. Sau tiền huấn luyện, đồ án chuyển encoder truy vấn sang bài toán phân loại có giám sát, bỏ hai projector và hàng đợi; các trọng số CNN sau đó được fine-tune cùng đầu phân loại năm lớp.
 
 \section{Mô hình ensemble}
 Với $M$ thành phần và vector xác suất năm lớp $p_m(x)$, hard voting lấy lớp có số phiếu lớn nhất. Soft mean tính:
@@ -149,7 +124,7 @@ Stacking đưa các vector xác suất ghép nối vào bộ phân loại meta:
   \hat{y}=g\left([p_1(x),p_2(x),\ldots,p_M(x)]\right).
   \label{eq:stacking}
 \end{equation}
-Nghiên cứu dùng chín learner thuộc ba nhóm. Các ứng viên và quy mô tìm kiếm được tóm tắt trong \Cref{tab:ensemble-search-space}; các cấu hình weighted-soft và meta-learner được fit từ dự đoán validation của đúng seed tương ứng.
+Nghiên cứu dùng tám learner thuộc ba nhóm. Các ứng viên và quy mô tìm kiếm được tóm tắt trong \Cref{tab:ensemble-search-space}; các cấu hình cần huấn luyện được fit từ dự đoán validation của đúng seed tương ứng.
 
 \begin{table}[htbp]
   \centering
@@ -161,33 +136,42 @@ Nghiên cứu dùng chín learner thuộc ba nhóm. Các ứng viên và quy mô
     \toprule
     \textbf{Thành phần} & \textbf{Phạm vi đã khảo sát} \\
     \midrule
-    Ứng viên (9 learner) &
-      \textbf{Full Fine-Tuning (4):} DenseNet-121 MoCo, ResNet-18 MoCo, 3DINO và ViT-L/16 ImageNet-21k.\newline
-      \textbf{PEFT (4):} 3DINO + AdaptFormer, Convpass, DA-VPT B2\_c050 và một baseline được mô tả trong Phụ lục.\newline
-      \textbf{EViKO (1):} 3DINO + DenseBus weighted sum + DA-VPT B2\_c050. \\
-    Tổ hợp learner & Chỉ xét tổ hợp có ít nhất hai learner: $2^9-1-9=502$ tập con. \\
-    Phương pháp ensemble (8) & Hard voting, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest; tổng cộng $502\times8=4\,016$ cấu hình. \\
+    Ứng viên (8) &
+      \textbf{Full Fine-Tuning (3):} DenseNet-121 MoCo~\cite{huang2017densenet, he2020mocov2}, ResNet-18 MoCo\cite{he2016resnet, he2020mocov2} và 3DINO~\cite{xu2025generalizable3d}.\newline
+      \textbf{PEFT (4):} Adaptformer~\cite{chen2022adaptformer}, Convpass~\cite{jie2024convpass}, DVPT~\cite{he2025dvpt}, DA-VPT~\cite{ren2025davpt} trên backbone 3DINO~\cite{xu2025generalizable3d}.\newline
+      \textbf{EViKO (1)}: EViKO trên backbone 3DINO~\cite{xu2025generalizable3d}.\\
+    Tổ hợp learner & Chỉ xét tổ hợp có ít nhất hai learner: $2^8-1-8=247$ tập con. \\
+    Phương pháp ensemble (8) & Hard voting, soft voting (mean), soft voting (median), soft voting (weighted), logistic regression, MLP, decision tree và random forest; tổng cộng $247\times8=1\,976$ cấu hình. \\
     Validation & Dự đoán của các seed 42--46; patient-grouped stratified 4-fold cross-validation, lặp 5 lần. Mọi learner dùng cùng fold trong từng lượt lặp. \\
-    Pool so sánh (5) & Full-FT-only (4 learner); PEFT-only không EViKO (4); PEFT-only mở rộng cho EViKO (5); hybrid không EViKO (8); hybrid mở rộng cho EViKO (9). Hai pool mở rộng cho phép xét EViKO nhưng không bắt buộc mọi cấu hình shortlist phải chứa nó. \\
-    Sàng lọc & Giữ tối đa 80 cấu hình mỗi pool theo validation Accuracy. Do các pool giao nhau, sau khử trùng còn 305 cấu hình duy nhất trong shortlist. \\
+    Pool so sánh (5) & Full-FT-only (3); PEFT-only không EViKO (4); PEFT-only mở rộng cho EViKO (5); hybrid không EViKO (7); hybrid mở rộng cho EViKO (8). Hai pool mở rộng cho phép xét EViKO nhưng không bắt buộc mọi cấu hình shortlist phải chứa nó. \\
+    Sàng lọc & Giữ tối đa 40 cấu hình mỗi pool theo validation Accuracy. \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\section{CNN đối chứng tiền huấn luyện bằng MoCo}
-Để đặt EViKO cạnh các đối chứng CNN có biểu diễn tiền huấn luyện, đồ án dùng DenseNet-121 và ResNet-18 3D, tiền huấn luyện trên MRI không nhãn (Self-Supervised Learning) bằng MoCo v2-style~\cite{he2020moco,chen2020mocov2}, rồi fine-tune toàn bộ cho phân loại KL. Bước này tạo đối chứng cho cả Vision Transformer fine-tune toàn bộ lẫn các phương pháp PEFT trên backbone Transformer đóng băng: CNN cũng được phép học biểu diễn từ MRI của tập train trước khi dùng nhãn cho bài toán hạ nguồn (downstream). Nhờ vậy, so sánh giúp đặt kết quả EViKO vào bối cảnh CNN đã được tiền huấn luyện trên cùng miền dữ liệu, thay vì chỉ đối chiếu với CNN khởi tạo ngẫu nhiên. Tuy nhiên, đây là so sánh giữa các hệ thống có kiến trúc, nguồn tiền huấn luyện và chiến lược thích nghi khác nhau; nó không cô lập riêng tác động nhân quả của kiến trúc.
+\section{Các biến thể đối chứng (Alabtion) của EViKO}
+Đầu phân loại chính dùng vector CLS sau chuẩn hóa cuối cùng để tạo logits cho năm lớp. Các đối chứng thay đổi một thành phần tại một thời điểm: bỏ DenseBus nhưng giữ adapter; bỏ metric loss nhưng giữ prompt; hoặc bỏ prompt.
 
-Với mỗi thể tích MRI trong tập train, pipeline tạo hai view bằng hai lần lấy mẫu độc lập các phép tăng cường ở Chương 3, gồm crop 3D đa tỉ lệ và lật ngẫu nhiên. Nhãn KL không được dùng; validation và test cũng không tham gia tiền huấn luyện. Encoder truy vấn và encoder khóa đưa đặc trưng qua các projector tương ứng rồi chuẩn hóa, lần lượt tạo embedding $q$ và embedding dương $k^+$ từ hai view của cùng MRI. Một hàng đợi lưu $K$ embedding khóa từ các lượt trước làm negative. Với nhiệt độ $\tau$, mục tiêu tương phản là:
-\begin{equation}
-  \mathcal{L}_{\mathrm{MoCo}}=-\log
-  \frac{\exp(q^{\mathsf T}k^+/\tau)}
-       {\exp(q^{\mathsf T}k^+/\tau)+
-        \displaystyle\sum_{j=1}^{K}\exp(q^{\mathsf T}k_j^-/\tau)}.
-  \label{eq:moco-contrastive}
-\end{equation}
-Encoder truy vấn cùng projector của nó được cập nhật bằng gradient; encoder khóa và projector khóa được cập nhật bằng trung bình động hàm mũ (EMA - Exponential Moving Average):
-\begin{equation}
-  \theta_k^{(r)}\leftarrow m\theta_k^{(r)}+(1-m)\theta_q^{(r)},
-  \label{eq:moco-ema}
-\end{equation}
-trong đó $m$ là hệ số momentum và $r\in\{\mathrm{encoder},\mathrm{projector}\}$, nên cả hai mô-đun của nhánh khóa đều bám theo nhánh truy vấn bằng EMA. Sau tiền huấn luyện, đồ án chuyển encoder truy vấn sang bài toán phân loại có giám sát, bỏ hai projector và hàng đợi; các trọng số CNN sau đó được fine-tune cùng đầu phân loại năm lớp.
+Mỗi đối chứng tháo một mắt xích để soi câu hỏi riêng: có hay không DenseBus kiểm tra tác dụng của lịch sử adapter; cách tổng hợp DenseBus; bật hay tắt metric loss kiểm tra tín hiệu metric trên prompt; giữ hoặc bỏ prompt kiểm tra vai trò của nhánh prompt. Bảng \Cref{tab:ablation-list} cấu trúc các ablation chính của EViKO.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các biến thể đối chứng của EViKO.}
+  \label{tab:ablation-list}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{p{4cm} p{4cm}}
+    \toprule
+    \textbf{Visual prompt} & \textbf{DenseBus Aggregation} \\
+    \midrule
+    \multirow{2}{*}{Không} & Không\\
+    & Weighted sum\\
+    \hline
+    VPT-Deep~\cite{jia2022vpt} & Weighted sum \\
+    \hline
+    \multirow{3}{*}{\textbf{DA-VPT}~\cite{ren2025davpt}}& Không \\
+    & Concat \\
+    & \textbf{Weighted sum} \\
+    \bottomrule
+  \end{tabular}
+\end{table}

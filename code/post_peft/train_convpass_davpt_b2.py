@@ -1,4 +1,4 @@
-"""Train native 3DINO ConvPass + DA-VPT B2 hybrid under the common R1 runner."""
+"""Train native 3DINO Convpass + DA-VPT B2 hybrid under the common R1 runner."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from post_peft.convpass_davpt_b2 import build_model
 
 
 def main():
-    parser = argparse.ArgumentParser("native 3DINO ConvPass + DA-VPT B2")
+    parser = argparse.ArgumentParser("native 3DINO Convpass + DA-VPT B2")
     add_common_args(parser)
     parser.add_argument("--conv_dim", type=int, default=16)
     args = parser.parse_args()

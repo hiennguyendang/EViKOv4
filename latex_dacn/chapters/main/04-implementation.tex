@@ -1,16 +1,18 @@
 \chapter{Thiết kế và hiện thực hệ thống}
 \label{chap:implementation}
 
-\section{Yêu cầu  thực nghiệm}
-Pipeline phục vụ ba hướng thí nghiệm của EViKO: PEFT trên backbone 3DINO, ViT-L/16 sau chuyển đổi 2D-to-3D, và ensemble gồm chín learner. Một lượt chạy bắt đầu từ volume MRI cùng nhãn KL, dựng backbone và module thích nghi, rồi huấn luyện trên train và theo dõi validation. Sau khi chọn checkpoint theo quy tắc đã định, evaluator mới chạy test. Ngoài metric tổng, hệ thống lưu xác suất từng lớp để tính AUC và dùng lại cho ensemble, cùng dự đoán, nhãn thật, confusion matrix, metric theo lớp và đường cong huấn luyện.
+\noindent\textit{Chương này mô tả cách hiện thực pipeline thực nghiệm, các thành phần phần mềm và giao thức huấn luyện, đánh giá dùng chung để các mô hình được so sánh trên cùng quy trình.}\par\vspace{0.6em}
 
-Phần lớn pipeline được thiết kế để chạy vừa trên GPU NVIDIA H100 MIG 20GB. Ngoại lệ là các thí nghiệm Full Fine-Tune backbone 3DINO và ViT-L/16, dùng làm đối chứng với các phương pháp PEFT, cần được chạy trên GPU NVIDIA H100 MIG 40GB.
+\section{Yêu cầu  thực nghiệm}
+Pipeline phục vụ các thí nghiệm PEFT trên backbone 3DINO, các CNN 3D được tiền huấn luyện bằng MoCo và ensemble gồm tám learner. Một lượt chạy bắt đầu từ volume MRI cùng nhãn KL, dựng backbone và module thích nghi, rồi huấn luyện trên train và theo dõi validation. Sau khi chọn checkpoint theo quy tắc đã định, evaluator mới chạy test. Ngoài metric tổng, hệ thống lưu xác suất từng lớp để tính AUC và dùng lại cho ensemble, cùng dự đoán, nhãn thật, confusion matrix, metric theo lớp và đường cong huấn luyện.
+
+Phần lớn pipeline được thiết kế để chạy vừa trên GPU NVIDIA H100 MIG 20GB.
 
 \section{Các thành phần hệ thống}
 Hệ thống được tổ chức theo các thành phần logic sau:
 \begin{enumerate}
-  \item \textbf{Bộ đọc dữ liệu:} đọc volume MRI và nhãn, áp dụng transform phù hợp cho train hoặc đánh giá, đồng thời giữ mã định danh (ID - Identifier) của mẫu để căn chỉnh dự đoán.
-  \item \textbf{Bộ tạo backbone:} nạp trọng số pretrained cho 3DINO hoặc ViT-L/16 đã chuyển sang 3D; kiểm tra các tensor cần thiết đã được nạp.
+  \item \textbf{Bộ đọc dữ liệu:} đọc volume MRI và nhãn, áp dụng transform phù hợp cho train hoặc đánh giá, đồng thời giữ mã định danh (ID) của mẫu để căn chỉnh dự đoán.
+  \item \textbf{Bộ tạo backbone:} nạp trọng số pretrained cho 3DINO; kiểm tra các tensor cần thiết đã được nạp.
   \item \textbf{Module thích nghi:} chứa hai adapter tích chập, phép tổng hợp DenseBus, prompt và các thành phần PEFT tùy cấu hình.
   \item \textbf{Engine huấn luyện:} tính loss, cập nhật tham số trainable, theo dõi Accuracy validation, lưu checkpoint và đường cong học.
   \item \textbf{Evaluator:} nạp checkpoint đã được chọn bằng validation, chạy test, lưu xác suất/dự đoán và metric.
@@ -19,9 +21,9 @@ Hệ thống được tổ chức theo các thành phần logic sau:
 
 \section{Giao thức huấn luyện}
 \subsection{Giao thức huấn luyện các phương pháp PEFT}
-Các thí nghiệm chính dùng pipeline tiền xử lý ở Chương 3. Trên máy GPU khoảng 20 GB, train dùng batch vật lý 8, đánh giá dùng batch 4, bật chế độ độ chính xác hỗn hợp tự động (AMP - Automatic Mixed Precision) với định dạng dấu phẩy động brain floating-point 16 (BF16 - Brain Floating Point 16), dùng 4 worker train và 2 worker đánh giá; không dùng gradient accumulation. Mỗi run có tối đa 30 epoch và patience 10; early stopping chỉ bắt đầu từ epoch 25. Những con số này là giao thức dùng để đối chiếu các run trong báo cáo.
+Các thí nghiệm chính dùng pipeline tiền xử lý ở Chương 3. Trên máy GPU khoảng 20 GB, train dùng batch vật lý 8, đánh giá dùng batch 4, bật chế độ độ chính xác hỗn hợp tự động (AMP) với định dạng dấu phẩy động 16 bit kiểu Brain (BF16), dùng 4 worker train và 2 worker đánh giá; không dùng gradient accumulation. Mỗi run có tối đa 30 epoch và patience 10; early stopping chỉ bắt đầu từ epoch 25. Những con số này là giao thức dùng để đối chiếu các run trong báo cáo.
 
-Optimizer là Adam với tốc độ học (LR - Learning Rate) ban đầu $10^{-4}$ và weight decay bằng 0. OneCycleLR dùng tốc độ học cực đại $3\times10^{-4}$, $pct\_start=0.2$, hệ số chia ban đầu 10, hệ số chia cuối 1000 và lịch cosine. Gradient được clip ở norm 1. Loss phân loại chính là focal loss với $\gamma=1.2$. Seed 42 là seed mặc định; các nhóm được báo cáo nhiều seed dùng 42--46.
+Optimizer là Adam với tốc độ học (LR) ban đầu $10^{-4}$ và weight decay bằng 0. OneCycleLR dùng tốc độ học cực đại $3\times10^{-4}$, $pct\_start=0.2$, hệ số chia ban đầu 10, hệ số chia cuối 1000 và lịch cosine. Gradient được clip ở norm 1. Loss phân loại chính là focal loss với $\gamma=1.2$. Seed 42 là seed mặc định; các nhóm được báo cáo nhiều seed dùng 42--46.
 
 Checkpoint chính được chọn theo Accuracy validation. Test được chạy trên checkpoint đã chọn và không dùng để chọn epoch.
 
@@ -78,6 +80,6 @@ Sau khi chọn checkpoint, evaluator lưu:
   \item dự đoán lớp, nhãn thật, xác suất năm lớp và ID mẫu;
   \item confusion matrix, metric theo từng lớp và AUC theo lớp khi xác định được;
   \item đường cong train/eval theo epoch, checkpoint và metadata cấu hình;
-  \item số tham số trainable, bộ nhớ GPU đỉnh và thông tin seed.
+  \item số tham số trainable, bộ nhớ GPU đỉnh.
 \end{itemize}
 

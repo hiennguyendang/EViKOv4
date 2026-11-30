@@ -67,7 +67,7 @@ seed 42; downstream transfer tái sử dụng encoder checkpoint từ run MoCo �
    Sau đó yêu cầu chạy 10 run FFT và để queue tự thực thi nền.
 3. Người dùng chuyển sang full fine-tune ViT-L ImageNet với năm seed, chạy tách
    SSH; sau đó yêu cầu PEFT chạy tiếp và tìm cách song song. Các trao đổi sau
-   chốt rằng PEFT native 3DINO gồm đủ method, không bỏ SSF/ConvPass, mode R1,
+   chốt rằng PEFT native 3DINO gồm đủ method, không bỏ SSF/Convpass, mode R1,
    seed 42–46.
 4. Trong lúc queue PEFT được điều chỉnh, người dùng nhiều lần hỏi log đứng yên,
    run nào đang chạy và chọn cách chạy trio/pair. Yêu cầu vận hành cuối cùng là
@@ -79,34 +79,34 @@ seed 42; downstream transfer tái sử dụng encoder checkpoint từ run MoCo �
    frozen/partial/full.
 7. Người dùng yêu cầu nối sau queue native PEFT một chuỗi: MoCo pretrain 100
    epoch; linear probe; partial fine-tune; full fine-tune năm seed; hybrid
-   ConvPass+DA-VPT B2 năm seed; DenseBus weighted-sum năm seed; DenseBus concat
+   Convpass+DA-VPT B2 năm seed; DenseBus weighted-sum năm seed; DenseBus concat
    năm seed; tiếp theo là nhóm ImageNet ViT-L/16 gồm DenseBus concat/weighted,
    bảy PEFT, winner+B2, no-adapter+B2 và linear probe, tất cả seed 42.
 8. Code audit thấy các launcher PEFT ImageNet ViT-L còn thiếu dimension CLI;
-   ConvPass còn hardcode embedding 768. Đã thêm dimension `D=1024`, depth 24,
-   heads 16, MLP 4096, và dùng dimension thực cho ConvPass. ViT-L PEFT standalone
+   Convpass còn hardcode embedding 768. Đã thêm dimension `D=1024`, depth 24,
+   heads 16, MLP 4096, và dùng dimension thực cho Convpass. ViT-L PEFT standalone
    vẫn giữ stem inflation lịch sử riêng; DenseTransformer controls dùng
    center-weighted inflation. Queue đặt preflight ViT-L trước khối ViT-L.
-9. Vì ConvPass+DA-VPT B2 chưa có CLI trực tiếp, đã tạo trainer/model riêng bên
+9. Vì Convpass+DA-VPT B2 chưa có CLI trực tiếp, đã tạo trainer/model riêng bên
    ngoài source tree native PEFT để không đổi hash của queue upstream.
 10. Người dùng vừa yêu cầu thử thêm PEFT còn lại nếu ghép hợp lý với DA-VPT B2,
-    seed 42. Code audit phân loại LoRA Q/V, AdaptFormer, EVP-FFT và SSF là các
+    seed 42. Code audit phân loại LoRA Q/V, Adaptformer, EVP-FFT và SSF là các
     nhánh feature-transform có thể ghép với 5 deep prompts của B2. VPT và DVPT
     bị loại khỏi hybrid queue vì cả hai đều thêm prompt-token mechanism thứ hai
     bên cạnh DA-VPT prompts; cách ghép này tạo prompt interaction/attribution
-    không rõ. ConvPass đã có hybrid riêng.
+    không rõ. Convpass đã có hybrid riêng.
 
 ## 4. Queue native 3DINO PEFT đang chạy
 
 Queue upstream là `code/run_80gb_native_peft_35.sh`, process PID **215879**,
 detached với parent PID 1. Nó chạy đủ bảy method native 3DINO qua năm seed:
-VPT, LoRA, AdaptFormer, DVPT, EVP-FFT, SSF và ConvPass.
+VPT, LoRA, Adaptformer, DVPT, EVP-FFT, SSF và Convpass.
 
 Log:
 
 `output/server_80gb_20261008/queue_control/native_3dino_peft_35_20261010_attempt10.log`
 
-Trong lần kiểm tra phiên này, log kết thúc ở kết quả test ConvPass (accuracy
+Trong lần kiểm tra phiên này, log kết thúc ở kết quả test Convpass (accuracy
 67.18%, QWK 0.8118), nhưng process upstream vẫn còn sống và success marker
 `All native 3DINO PEFT groups reached queue completion.` chưa được xác nhận.
 Live table lúc chụp còn một số seed cuối ở trạng thái pending; log, process và
@@ -127,15 +127,15 @@ Queue được sắp theo thứ tự sau, chạy tuần tự để không chồn
 | ResNet18 MoCo linear probe | 1 | 42 |
 | ResNet18 MoCo partial fine-tune (layer4 + head) | 1 | 42 |
 | ResNet18 MoCo full fine-tune | 5 | 42–46 |
-| Native 3DINO ConvPass + DA-VPT B2 | 5 | 42–46 |
+| Native 3DINO Convpass + DA-VPT B2 | 5 | 42–46 |
 | Native 3DINO LoRA + DA-VPT B2 | 1 | 42 |
-| Native 3DINO AdaptFormer + DA-VPT B2 | 1 | 42 |
+| Native 3DINO Adaptformer + DA-VPT B2 | 1 | 42 |
 | Native 3DINO EVP-FFT + DA-VPT B2 | 1 | 42 |
 | Native 3DINO SSF + DA-VPT B2 | 1 | 42 |
 | Native 3DINO DenseBus weighted sum | 5 | 42–46 |
 | Native 3DINO DenseBus concat | 5 | 42–46 |
 | ViT-L/16 to 3D: DenseBus concat / weighted sum | 2 | 42 |
-| ViT-L/16 to 3D: AdaptFormer, ConvPass, DVPT, EVP-FFT, LoRA, SSF, VPT | 7 | 42 |
+| ViT-L/16 to 3D: Adaptformer, Convpass, DVPT, EVP-FFT, LoRA, SSF, VPT | 7 | 42 |
 | ViT-L/16 to 3D: weighted-sum winner + DA-VPT B2 | 1 | 42 |
 | ViT-L/16 to 3D: no adapter + DA-VPT B2 | 1 | 42 |
 | ViT-L/16 to 3D: linear probe | 1 | 42 |
@@ -162,15 +162,15 @@ Thiết kế chi tiết và run prefixes: `docs/now/POST_PEFT_RESEARCH_QUEUE_202
 - `code/run_post_peft_research_queue_39.sh`: controller hậu PEFT, 39 run, chờ
   upstream success và artifact audit.
 - `code/post_peft/convpass_davpt_b2.py` và
-  `code/post_peft/train_convpass_davpt_b2.py`: ConvPass native + DA-VPT B2.
+  `code/post_peft/train_convpass_davpt_b2.py`: Convpass native + DA-VPT B2.
 - `code/post_peft/davpt_b2_peft_hybrids.py` và
   `code/post_peft/train_davpt_b2_peft_hybrids.py`: hybrid B2 cho LoRA,
-  AdaptFormer, EVP-FFT và SSF.
+  Adaptformer, EVP-FFT và SSF.
 - `code/create_post_peft_run_manifest.py`: manifest run có hash code/data/
   pretrained, môi trường và protocol.
 - `code/update_post_peft_live_results.py`: cập nhật bảng summary/detail vào
   `docs/now/HUNGPH_LIVE_RESULTS_20GB.md`.
-- Launcher ViT-L PEFT standalone đã nhận dimension CLI; ConvPass projection
+- Launcher ViT-L PEFT standalone đã nhận dimension CLI; Convpass projection
   không còn cố định ở 768.
 
 ## 7. Kiểm tra đã làm và việc còn chờ

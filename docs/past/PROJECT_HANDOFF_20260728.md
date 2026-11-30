@@ -424,7 +424,7 @@ Full table: `HUNGPH_LIVE_RESULTS.md` and `.csv`. Key results:
 | DenseNet121 | 67.91 | 84.02 | 89.92 | best overall table |
 | MobileNetV2 | 66.14 | 81.91 | 88.88 | strong compact full FT |
 | ResNet18 | 65.95 | 81.17 | 88.47 | full FT |
-| ConvPass | 65.22 | 79.15 | 88.67 | PEFT baseline |
+| Convpass | 65.22 | 79.15 | 88.67 | PEFT baseline |
 | DenseTransformer-v3 | 66.14 | 82.80 | 88.77 | canonical PEFT control |
 | EViKO-v3 old | 64.55 | 81.54 | 88.52 | historical old |
 

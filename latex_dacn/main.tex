@@ -4,6 +4,7 @@
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\usepackage{longtable}
 \usepackage{placeins}
 \usepackage[nameinlink]{cleveref}
 \usepackage{multirow}
@@ -21,8 +22,8 @@
 }
 
 \reporttype{Đồ án chuyên ngành}
-\title{EViKO: Thích nghi hiệu quả Vision Transformer cho bài toán phân loại độ thoái hóa khớp gối từ ảnh MRI bằng adapter CNN và prompt thị giác nhận biết phân phối}
-\stumajor{Khoa học Máy tính}
+\title{EViKO: DenseTransformer và Adaptive Soft Prompt Tuning cho phân loại mức độ\\ thoái hóa khớp gối\\ từ ảnh MRI 3D}
+\defcouncil{1L Liên ngành}
 \supervisor{PGS.~TS.~Quản Thành Thơ}
 \stuname{
   \begin{tabular}{@{}l@{\hspace{1em}}l@{}}
@@ -42,6 +43,82 @@
 
 \tableofcontents
 \clearpage
+\chapter*{Danh sách từ viết tắt}
+\addcontentsline{toc}{chapter}{Danh sách từ viết tắt}
+\small
+\begin{longtable}{@{}p{1.8cm}p{6.2cm}p{7.0cm}@{}}
+  \toprule
+  \endfirsthead
+  \toprule
+  \endhead
+  \bottomrule
+  \multicolumn{3}{r}{\textit{Còn tiếp}} \\
+  \endfoot
+  \bottomrule
+  \endlastfoot
+  AESP & Adapter-Enhanced Semantic Prompting & Prompt ngữ nghĩa tăng cường bằng adapter \\
+  AI & Artificial Intelligence & Trí tuệ nhân tạo \\
+  AMP & Automatic Mixed Precision & Độ chính xác hỗn hợp tự động \\
+  AUC & Area Under the Curve & Diện tích dưới đường cong \\
+  AUROC & Area Under the Receiver Operating Characteristic Curve & Diện tích dưới đường cong ROC \\
+  BERT & Bidirectional Encoder Representations from Transformers & Biểu diễn hai chiều từ Transformer \\
+  BF16 & Brain Floating Point 16 & Định dạng dấu phẩy động 16 bit kiểu Brain \\
+  CBAM & Convolutional Block Attention Module & Mô-đun chú ý khối tích chập \\
+  CI & Confidence Interval & Khoảng tin cậy \\
+  CLS & Classification Token & Token phân loại \\
+  CNN & Convolutional Neural Network & Mạng nơ-ron tích chập \\
+  COA-Tuning & Collaborative Adapter Tuning with Prompt Enhancement & Tinh chỉnh adapter cộng tác với prompt tăng cường \\
+  DA-VPT & Distribution-Aware Visual Prompt Tuning & Tinh chỉnh prompt thị giác nhận biết phân phối \\
+  DESS & Dual-Echo in Steady State & Chuỗi xung hai hồi âm ở trạng thái ổn định \\
+  DINO & Self-Distillation with No Labels & Tự chưng cất không nhãn \\
+  DPAT & Decoupled Prompt-Adapter Tuning & Tinh chỉnh prompt--adapter tách pha \\
+  DVPT & Dynamic Visual Prompt Tuning & Tinh chỉnh prompt thị giác động \\
+  DWA & Depth-Weighted Averaging & Trung bình có trọng số theo độ sâu \\
+  EMA & Exponential Moving Average & Trung bình động hàm mũ \\
+  EVP & Explicit Visual Prompting & Prompt thị giác tường minh \\
+  FT & Full Fine-Tuning & Tinh chỉnh toàn bộ \\
+  GPU & Graphics Processing Unit & Bộ xử lý đồ họa \\
+  I3D & Inflated 3D ConvNet & Mạng tích chập 3D mở rộng \\
+  ID & Identifier & Mã định danh \\
+  KL & Kellgren--Lawrence & Thang phân độ Kellgren--Lawrence \\
+  KOA & Knee Osteoarthritis & Thoái hóa khớp gối \\
+  L2P & Learning to Prompt & Học cách tạo prompt \\
+  LoRA & Low-Rank Adaptation & Thích nghi hạng thấp \\
+  LR & Learning Rate & Tốc độ học \\
+  MAE & Masked Autoencoder & Bộ mã hóa tự giám sát với ảnh bị che \\
+  Med-SA & Medical Segment Anything Adapter & Adapter cho Segment Anything trong y khoa \\
+  MHSA & Multi-Head Self-Attention & Tự chú ý nhiều đầu \\
+  MIG & Multi-Instance GPU & GPU đa phiên bản \\
+  MIM3D & Masked Image Modeling for 3D Medical Images & Mô hình hóa ảnh y khoa 3D bị che \\
+  MLP & Multi-Layer Perceptron & Mạng perceptron nhiều lớp \\
+  MOAKS & MRI Osteoarthritis Knee Score & Thang điểm MRI đánh giá thoái hóa khớp gối \\
+  MoCo & Momentum Contrast & Đối sánh tương phản theo động lượng \\
+  MRI & Magnetic Resonance Imaging & Chụp cộng hưởng từ \\
+  NDA & NIH Data Archive & Kho lưu trữ dữ liệu của NIH \\
+  NIH & National Institutes of Health & Viện Y tế Quốc gia Hoa Kỳ \\
+  NLP & Natural Language Processing & Xử lý ngôn ngữ tự nhiên \\
+  NOAH & Neural prOmpt seArcH & Tìm kiếm kiến trúc prompt bằng mạng nơ-ron \\
+  OAI & Osteoarthritis Initiative & Sáng kiến nghiên cứu thoái hóa khớp \\
+  OvR & One-vs-Rest & Một lớp so với các lớp còn lại \\
+  PA & Proxy-Anchor & Neo đại diện lớp \\
+  PEFT & Parameter-Efficient Fine-Tuning & Tinh chỉnh hiệu quả tham số \\
+  PGM & Peak GPU Memory & Bộ nhớ GPU cực đại \\
+  QWK & Quadratic Weighted Kappa & Hệ số kappa có trọng số bậc hai \\
+  RGB & Red, Green, Blue & Đỏ, lục và lam \\
+  ROC & Receiver Operating Characteristic & Đặc tính hoạt động của bộ thu \\
+  ROC-AUC & Receiver Operating Characteristic--Area Under the Curve & Diện tích dưới đường cong đặc tính hoạt động của bộ thu \\
+  SSF & Scaling and Shifting Features & Co giãn và dịch chuyển đặc trưng \\
+  SSL & Self-Supervised Learning & Học tự giám sát \\
+  UNETR & U-Net Transformer & Transformer dạng U-Net \\
+  ViT & Vision Transformer & Transformer thị giác \\
+  VNG & VNG Corporation & Công ty VNG \\
+  VPT & Visual Prompt Tuning & Tinh chỉnh prompt thị giác \\
+  VRAM & Video Random Access Memory & Bộ nhớ truy cập ngẫu nhiên video \\
+  WHO & World Health Organization & Tổ chức Y tế Thế giới \\
+  xAI & Explainable Artificial Intelligence & Trí tuệ nhân tạo có khả năng giải thích \\
+\end{longtable}
+\normalsize
+\clearpage
 \listoffigures
 \clearpage
 \listoftables
@@ -58,13 +135,13 @@
 \input{chapters/main/05-evaluation}
 \input{chapters/main/06-conclusion}
 
-% Include every entry from the BibTeX database without maintaining a key list here.
-\nocite{*}
+% The active bibliography contains cited entries only; unsrtnat numbers them by first citation.
 \bibliographystyle{unsrtnat}
 \bibliography{refs/references}
 
 \appendix
 \include{chapters/back/appendix-a}
 \include{chapters/back/appendix-b}
+\include{chapters/back/appendix-c}
 
 \end{document}

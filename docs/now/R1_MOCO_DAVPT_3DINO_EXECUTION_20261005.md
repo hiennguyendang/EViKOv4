@@ -55,7 +55,7 @@ The user explicitly instructed the queue to start. This controller records the a
 | `mobilenetv2_full_ft_seed42` | MobileNetV2 MoCo full fine-tuning seed 42 | **BLOCKED** |
 | `mobilenetv2_moco_e100_seed42` | MobileNetV2 MoCo E100 seed 42 | **BLOCKED** |
 | `mobilenetv2_moco_pilot_seed42` | MobileNetV2 MoCo one-epoch admission pilot seed 42 | **BLOCKED_ADMISSION_HEADROOM** |
-| `native_convpass_seed42` | Native 3DINO ConvPass seed 42 | **SKIPPED_COMPLETE** |
+| `native_convpass_seed42` | Native 3DINO Convpass seed 42 | **SKIPPED_COMPLETE** |
 | `native_ssf_seed42` | Native 3DINO SSF seed 42 | **SKIPPED_COMPLETE** |
 | `resnet18_full_ft_seed42` | ResNet18 MoCo full fine-tuning seed 42 | **SKIPPED_COMPLETE** |
 | `resnet18_moco_e100_seed42` | ResNet18 MoCo E100 seed 42 | **SKIPPED_COMPLETE** |

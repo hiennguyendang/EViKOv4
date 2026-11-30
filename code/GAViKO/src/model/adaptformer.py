@@ -1,5 +1,5 @@
 # This implementation is adapted from:
-# https://github.com/ShoufaChen/AdaptFormer/blob/main/models/adapter.py
+# https://github.com/ShoufaChen/Adaptformer/blob/main/models/adapter.py
 # Original author: Shoufa Chen
 # License: MIT
 
@@ -98,7 +98,7 @@ class Transformer(nn.Module):
 
         return self.norm(x)
 
-class AdaptFormer(nn.Module):
+class Adaptformer(nn.Module):
     def __init__(self,
                  *,
                  image_size,

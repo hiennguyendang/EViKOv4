@@ -163,7 +163,7 @@ all model-family admissions and the scientific queue.**
 | 3. R1 DA-VPT B3_c075, seed 42 | Current R1 output absent. Historical B3 has the same legacy path/worker limitation. |
 | 4. Resolve cWinner from B1/B2/B3 seed 42 | **Not resolvable yet.** The current R1 B2 candidate has test Accuracy 0.676039 and a metric/prediction bundle, but lacks `run_provenance.json`, `source_manifest.json`, dataset/preflight provenance and canonical `command.txt` (only `queue_command.txt`). Its ECE is present, but no reliability plot is present. It is not complete under the requested provenance contract. |
 | 5–7. Current R1 D1/E2/E3 at cWinner | Outputs absent; cWinner is unresolved. Historical D1/E2/E3 use `c=0.025`, so they cannot substitute if the selected winner differs. |
-| 8–9. Native 3DINO SSF and ConvPass, seed 42 | Target outputs absent. |
+| 8–9. Native 3DINO SSF and Convpass, seed 42 | Target outputs absent. |
 | 10–13. ResNet18/MobileNetV2 MoCo pilots and E100+full-FT | Target pilot and final directories absent. No admission pilot has run. |
 | 14. Custom above-winner, seeds 42–46 | Absent and correctly deferred until exact winner configuration is recorded. |
 
@@ -271,7 +271,7 @@ source code/env_20gb.sh
 Use `c=0.025` for B1 and `c=0.075` for B3. D1/E2/E3 replace the
 `ml_last_n`/`last_prompt_to_head` pair exactly as in the queue document, and
 replace both coefficients only after cWinner has been resolved. Native SSF and
-ConvPass use the same supervised common arguments with respectively
+Convpass use the same supervised common arguments with respectively
 `--model_variant ssf_3dino` and
 `--model_variant convpass_3dino --conv_dim 16`.
 

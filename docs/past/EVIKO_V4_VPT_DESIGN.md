@@ -1,4 +1,4 @@
-# EViKO v4 — Thiết kế: Context-Aware Visual Prompting trên ConvPass (CA-VPT)
+# EViKO v4 — Thiết kế: Context-Aware Visual Prompting trên Convpass (CA-VPT)
 
 > **Mục đích tài liệu:** spec đủ chi tiết để **Fable implement** mà không phải suy diễn lại. Đây là thiết kế,
 > CHƯA code. Tất cả là **opt-in, mặc định TẮT** → lõi dense (`config.py`/`adapters.py`/`dense.py` + 7 unit-test)
@@ -8,9 +8,9 @@
 ---
 
 ## 0. TL;DR
-Thêm **Visual Prompt Tuning context-aware** vào spine ConvPass v4: mỗi layer chèn `M` prompt-token vào
+Thêm **Visual Prompt Tuning context-aware** vào spine Convpass v4: mỗi layer chèn `M` prompt-token vào
 self-attention của ViT frozen (VPT-deep), nhưng prompt **không tĩnh** — chúng được **sinh ra từ bottleneck
-context của chính ConvPass/DenseBus** cho từng input. Tái dùng down/up-proj của adapter → cực nhẹ (~40K param).
+context của chính Convpass/DenseBus** cho từng input. Tái dùng down/up-proj của adapter → cực nhẹ (~40K param).
 Ba biến thể nguồn context để so sánh: `densebus | local | both`.
 
 ---
@@ -35,7 +35,7 @@ for l, blk in enumerate(bb.blocks):
     x = x + m + up_post
 ```
 
-**ConvPass adapter** — `adapters.py::DenseConvAdapter.forward(x_norm, dense_in, concat_prev) -> (up, a_patch)`:
+**Convpass adapter** — `adapters.py::DenseConvAdapter.forward(x_norm, dense_in, concat_prev) -> (up, a_patch)`:
 - `g = QuickGELU(down(x_norm))` với `down: Linear(D -> dp)` (dp=16).
 - patch qua `MultiScaleConv3d` + CBAM-attn → `a_patch (B, n_patch, dp)` = **bottleneck đẩy lên bus**.
 - `up = up(drop(a)) * scale`, `up: Linear(dp -> D)`, **zero-init → identity tại init**.
@@ -55,9 +55,9 @@ softmax(W) các bottleneck layer trước (chỉ ở `dense_mode='full'`; `adjac
   `attn([P; xn])`, lấy lại phần token thật, bỏ prompt. Cho MHSA frozen thêm key/value học được. **P TĨNH** —
   cùng prompt cho mọi ảnh.
 - **Context-aware (mục tiêu):** `P` **sinh theo input** — `P = f(context(x))`. Ở đây `context` lấy từ chính
-  đặc trưng bệnh nhân đã được ConvPass/DenseBus nén lại → prompt "hiểu" ảnh hiện tại.
+  đặc trưng bệnh nhân đã được Convpass/DenseBus nén lại → prompt "hiểu" ảnh hiện tại.
 
-**Vì sao bổ trợ ConvPass (không trùng):** ConvPass **sửa token cũ** (nhánh residual song song); VPT **thêm
+**Vì sao bổ trợ Convpass (không trùng):** Convpass **sửa token cũ** (nhánh residual song song); VPT **thêm
 token mới vào attention** (cấp key/value mới cho MHSA frozen). Hai trục can thiệp khác nhau → kỳ vọng cộng hưởng.
 
 ---
@@ -69,7 +69,7 @@ Sinh prompt cho 1 layer từ context vector. Tham số hoá theo layer (per-laye
 
 ```python
 class VptPromptGen(nn.Module):
-    """Sinh M prompt-token context-aware cho VPT-deep, tái dùng up-proj của ConvPass.
+    """Sinh M prompt-token context-aware cho VPT-deep, tái dùng up-proj của Convpass.
        ctx_dim = dp (local hoặc densebus) hoặc 2*dp (both)."""
     def __init__(self, depth, dp, dim, M, ctx_dim, up_proj):
         super().__init__()
@@ -275,7 +275,7 @@ raw+ML cũ tiếp tục dùng raw prompt làm proxy và không đổi hành vi.
 
 ## 6. Quyết định "tái dùng up-proj" (quan trọng)
 - **Khuyến nghị:** truyền `self.pre.adapters[l].up` (hoặc 1 up dùng chung) làm `up_proj` cho `VptPromptGen`
-  → prompt và adapter chia sẻ không gian nâng dp→D → đúng tinh thần "prompt sinh từ ConvPass" + rẻ nhất.
+  → prompt và adapter chia sẻ không gian nâng dp→D → đúng tinh thần "prompt sinh từ Convpass" + rẻ nhất.
 - Rủi ro: gradient prompt chảy vào `up` của adapter (đang cũng train) → có thể nhiễu. Nếu muốn tách sạch để
   đọc đóng góp riêng, dùng `up` riêng (thêm ~384K param). **Đề xuất chạy cả 2 như 1 ablation phụ** (`--vpt_share_up`).
 
@@ -295,7 +295,7 @@ vpt_pool: str = "attn"         # {"attn","mean"} cách pool context trên n_patc
 `--no_vpt_share_up`, `--vpt_pool`) và gán vào run_cfg (giống pattern các flag Tier-1 đã có).
 
 `EvikoConvModel.__init__`: nhận các tham số VPT; nếu `use_vpt` thì khởi tạo `self.vpt_gen`, `self.vpt_pool`,
-lưu `self.M`, `self.vpt_ctx`. Yêu cầu `use_adapter=True` (VPT dựa vào bottleneck ConvPass) → assert hoặc
+lưu `self.M`, `self.vpt_ctx`. Yêu cầu `use_adapter=True` (VPT dựa vào bottleneck Convpass) → assert hoặc
 fallback local-context-tự-tính nếu ai đó bật VPT mà `--no_adapter` (đề xuất: **assert `use_adapter` khi `use_vpt`**).
 
 `meta.json` (train.py): thêm các field VPT để `viz.py`/`factory` dựng lại đúng model khi eval.
@@ -318,7 +318,7 @@ fallback local-context-tự-tính nếu ai đó bật VPT mà `--no_adapter` (đ
 1. **M (vpt_len):** thử {2, 5, 10}. M lớn → biểu đạt mạnh hơn nhưng loãng attention nhiều hơn ở init.
 2. **vpt_pool:** `attn` (pooling học được) vs `mean`. attn linh hoạt hơn, mean rẻ & ổn định.
 3. **W_gen per-layer vs chia sẻ:** per-layer (spec hiện tại) tốn hơn nhưng biểu đạt theo độ sâu; nếu overfit → chia sẻ 1 W_gen.
-4. **share_up:** True (rẻ, gắn ConvPass) vs False (tách sạch, đọc đóng góp riêng).
+4. **share_up:** True (rẻ, gắn Convpass) vs False (tách sạch, đọc đóng góp riêng).
 5. **Gate identity bit-exact** (γ init 0 trên `a_vpt−a_base`): chỉ thêm nếu thấy init nhiễu 0.5% gây bất ổn (khó xảy ra).
 6. **Prompt cho pre-attn của tất cả layer** vs chỉ `deep_half` (dùng lại `_adapter_active`). Đề xuất: theo `_adapter_active`.
 
@@ -329,7 +329,7 @@ Chạy trên 3DINO ViT-L, baseline = cấu hình `full/weighted_sum/dp16` (= `s2
 
 | Run | Flag thêm | Trả lời câu hỏi |
 |---|---|---|
-| `s3c_vpt_local`    | `--use_vpt --vpt_ctx local`    | VPT context từ layer hiện tại có thêm gì trên ConvPass? |
+| `s3c_vpt_local`    | `--use_vpt --vpt_ctx local`    | VPT context từ layer hiện tại có thêm gì trên Convpass? |
 | `s3c_vpt_densebus` | `--use_vpt --vpt_ctx densebus` | ⭐ prompt điều kiện hoá bởi DenseBus (story chính) |
 | `s3c_vpt_both`     | `--use_vpt --vpt_ctx both`     | gộp 2 nguồn có tốt hơn? |
 | `s3c_vpt_static`   | `--use_vpt --vpt_ctx local` + W_gen đóng băng 0 | **ablation quan trọng:** VPT TĨNH (như VPT gốc) — để đo phần "context-aware" đóng góp thêm bao nhiêu so với prompt tĩnh |

@@ -1,4 +1,4 @@
-# EViKO v4 — Menu nâng cấp Adapter (từ research round ConvPass & hậu duệ)
+# EViKO v4 — Menu nâng cấp Adapter (từ research round Convpass & hậu duệ)
 
 > Tổng hợp từ vòng deep-research (22 nguồn primary, ~90 claim, verify đối kháng). Mỗi mục = 1 dòng
 > ablation chạy được. Map thẳng vào code hiện tại: `DenseConvAdapter` ([adapters.py:127](code/eviko_conv/adapters.py#L127)),
@@ -8,16 +8,16 @@
 > Nguyên tắc chọn: accuracy gần trần label-noise (~65.71%) → ưu tiên cái **rẻ, đẩy QWK, hoặc mạnh story
 > (interpretability / "surpass full-FT" / param-efficiency)**. Ưu tiên method có code công khai.
 
-## Bối cảnh ConvPass gốc (để biết mình đang đứng đâu)
-ConvPass gốc (Jie & Deng, [arXiv:2207.07039](https://arxiv.org/abs/2207.07039)): bypass = **3 conv**
+## Bối cảnh Convpass gốc (để biết mình đang đứng đâu)
+Convpass gốc (Jie & Deng, [arXiv:2207.07039](https://arxiv.org/abs/2207.07039)): bypass = **3 conv**
 (1×1 down → **3×3** conv ở bottleneck h=8 → 1×1 up) song song **cả MHSA lẫn MLP**, có **scaling factor `s`
 học được** (search trên {0.01,0.1,1,10,100}), token reshape về lưới không gian trước conv, **[cls] coi như
 1 ảnh riêng**. ~0.33M param (<0.5%). VTAB-1K 76.6% > NOAH 75.5% > full-FT 68.9%. Điểm mạnh: inductive bias
 conv bù cho MHSA, **đặc biệt lợi ở low-data** (đúng ca của bạn). Điểm yếu thừa nhận: conv kiểu ResNet dễ bị
 lừa dưới domain-shift đối kháng; gain **khiêm tốn trên task chuyên biệt (y tế/vệ tinh)**.
 
-**→ Hệ quả cho bạn:** bạn đã có 3 thứ ConvPass KHÔNG có (multiscale-dilated reparam, CBAM, DenseBus).
-Nhưng **thiếu 2 thứ ConvPass CÓ mà bạn bỏ**: (i) **scaling factor `s` học được**, (ii) đặt adapter song song
+**→ Hệ quả cho bạn:** bạn đã có 3 thứ Convpass KHÔNG có (multiscale-dilated reparam, CBAM, DenseBus).
+Nhưng **thiếu 2 thứ Convpass CÓ mà bạn bỏ**: (i) **scaling factor `s` học được**, (ii) đặt adapter song song
 cả 2 sublayer (bạn có pre/post — ok). Bổ sung (i) là quick-win #1 bên dưới.
 
 ---
@@ -42,9 +42,9 @@ cả 2 sublayer (bạn có pre/post — ok). Bổ sung (i) là quick-win #1 bên
 > (`ordinal_ce_loss`), [model.py](code/eviko_conv/model.py) (E6), thread qua [factory.py](code/eviko_conv/factory.py)/[train.py](code/eviko_conv/train.py)/[viz.py](code/eviko_conv/viz.py).
 
 
-**E1. Scaling factor `s` học được mỗi adapter (ConvPass).**
+**E1. Scaling factor `s` học được mỗi adapter (Convpass).**
 - Cơ chế: nhân output bypass bằng scalar học được `s` trước khi cộng residual; up zero-init + `s` cho phép
-  điều tiết biên độ, ổn định ở low-data. ConvPass search `s` ∈ {0.01…100}.
+  điều tiết biên độ, ổn định ở low-data. Convpass search `s` ∈ {0.01…100}.
 - Δcode: thêm `self.s = nn.Parameter(tensor(init))` trong `DenseConvAdapter.__init__`, nhân vào `up` ở
   [adapters.py:200-201](code/eviko_conv/adapters.py#L200). Ablation: s∈{0.1,1,10} hoặc học.
 - Lợi/cost: ổn định + gain nhỏ / **+2 param/adapter** (~0). Khó: **easy**. [2207.07039]
@@ -166,7 +166,7 @@ cả 2 sublayer (bạn có pre/post — ok). Bổ sung (i) là quick-win #1 bên
 - **Tuning > kiến trúc:** benchmark cho thấy khi tune kỹ hyperparam, nhiều PEFT (kể cả bias-only) **ngang
   nhau** trên VTAB-1K. ⇒ mọi so sánh adapter phải **tune công bằng `s`, lr, wd** — nếu không, "gain" là ảo.
   [2402.02242]
-- **Gain trên task y tế/chuyên biệt vốn khiêm tốn** (ConvPass tự thừa nhận) ⇒ đừng kỳ vọng nhảy vọt
+- **Gain trên task y tế/chuyên biệt vốn khiêm tốn** (Convpass tự thừa nhận) ⇒ đừng kỳ vọng nhảy vọt
   accuracy; nhắm QWK/MAE/calibration + story.
 - CORN > CORAL (bỏ ràng buộc weight-sharing, linh hoạt hơn) — nếu dùng ordinal head thì ưu tiên CORN
   (bạn đã wire). [CORN [arXiv:2111.08851](https://arxiv.org/abs/2111.08851)]

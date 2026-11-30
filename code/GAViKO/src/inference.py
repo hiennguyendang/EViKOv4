@@ -2,7 +2,7 @@ import torchio as tio
 import pandas as pd
 from data.dataset import CustomDataset,CustomDatasetPrediction
 from torch.utils.data import DataLoader
-from model.adaptformer import AdaptFormer
+from model.adaptformer import Adaptformer
 from model.vision_transformer import VisionTransformer
 from model.dvpt import DynamicVisualPromptTuning
 from model.evp import ExplicitVisualPrompting
@@ -51,7 +51,7 @@ def inference(config):
         model = VisionTransformer(**config['model'])
 
     elif config['model']['method'] == 'adaptformer':
-        model = AdaptFormer(**config['model'])
+        model = Adaptformer(**config['model'])
 
     elif config['model']['method'] == 'bitfit':
         model = VisionTransformer(**config['model'])

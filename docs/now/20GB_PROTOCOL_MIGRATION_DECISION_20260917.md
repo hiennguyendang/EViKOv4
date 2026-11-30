@@ -550,9 +550,9 @@ declares a model-specific ablation.
 
 | Status | Run | Seeds |
 |---|---|---|
-| NOW | ConvPass (2022), ViT-B ImageNet-21k | `42` |
+| NOW | Convpass (2022), ViT-B ImageNet-21k | `42` |
 | NOW | ViT-LoRA (2023), ViT-B ImageNet-21k | `42` |
-| PENDING | AdaptFormer (2022) | `42` |
+| PENDING | Adaptformer (2022) | `42` |
 | PENDING | DVPT (2025) | `42` |
 | PENDING | EVP (2023) | `42` |
 | PENDING | SSF (2022) | `42` |
@@ -590,7 +590,7 @@ cross-family ordering while preserving each row's declared protocol and seeds.
 | 7 | I-JEPA no-adapter + DA-VPT `B2_c050` | `42` |
 | 8 | 3DINO + DenseBus Weighted Sum | `42/43/44/45/46` |
 | 9 | 3DINO + DenseBus Weighted Sum + DA-VPT `B2_c050` | `42/43/44` |
-| 10 | ConvPass (2022), ViT-B ImageNet-21k | `42` |
+| 10 | Convpass (2022), ViT-B ImageNet-21k | `42` |
 | 11 | ViT-LoRA (2023), ViT-B ImageNet-21k | `42` |
 | 12 | Old / EViKO-v3 | `42` |
 | 13 | New / DenseTransformer | `42/43/44` |
@@ -640,7 +640,7 @@ for the other.
 
 The path-specific identity is: Old / EViKO-v3 uses the legacy replicated
 patch-kernel inflation and old CONCAT-window path; New / DenseTransformer uses
-the center-weighted Gaussian patch inflation and canonical new path. ConvPass,
+the center-weighted Gaussian patch inflation and canonical new path. Convpass,
 ViT-LoRA and the pending VPT-2022 row use ViT-B ImageNet-21k; VPT-2022 is the
 raw VPT-Deep control and does not use DenseBus.
 
@@ -756,8 +756,8 @@ BF16 AMP, NW8/NW4 and fresh output directories.
 
 The user-locked order is:
 
-- NOW: ConvPass and ViT-LoRA, both using ViT-B ImageNet-21k.
-- PENDING: ViT-B full fine-tuning, VPT (2022), AdaptFormer, DVPT, EVP and
+- NOW: Convpass and ViT-LoRA, both using ViT-B ImageNet-21k.
+- PENDING: ViT-B full fine-tuning, VPT (2022), Adaptformer, DVPT, EVP and
   SSF.
 - Ours rows are controlled by the separate inventory above; do not move them
   into this PEFT list merely because they use a ViT backbone.

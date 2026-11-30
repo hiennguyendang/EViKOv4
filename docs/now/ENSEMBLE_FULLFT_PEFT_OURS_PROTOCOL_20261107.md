@@ -4,6 +4,12 @@ Status: approved design for the ensemble campaign.
 
 Date: 2026-11-07.
 
+Statistical-comparison addendum: see
+`docs/now/STATISTICAL_COMPARISON_PLAN_20261114.md` for the paired tests,
+Holm correction, test-selection caveat, and the planned Ours/no-Ours ensemble
+contrasts. This addendum does not change the validation-only ensemble recipe
+selection rules below.
+
 CV amendment: 2026-11-08. The validation ensemble procedure is fixed to
 repeated, patient-grouped stratified 4-fold CV with five repeats.
 
@@ -75,8 +81,8 @@ from each run's `meta.json`, command artifact, and run manifest.
 
 The PEFT/Ours pool contains:
 
-1. AdaptFormer;
-2. ConvPass;
+1. Adaptformer;
+2. Convpass;
 3. vanilla DVPT;
 4. DA-VPT `B2_c050`;
 5. 3DINO + DenseBus concat;
@@ -272,8 +278,8 @@ ensemble method and weight search.
 Search the eight PEFT/Ours candidates:
 
 ```text
-AdaptFormer
-ConvPass
+Adaptformer
+Convpass
 DVPT
 DA-VPT B2_c050
 Ours-1

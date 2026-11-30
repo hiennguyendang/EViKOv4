@@ -28,8 +28,8 @@
 | Ours | 3DINO + DenseBus Weighted Sum + DA-VPT B2_c050 R1 | 42/43/44/45/46 | 5/5 | 67.16 ± 0.54 % | 81.76 ± 0.37 % | 89.22 ± 0.34 % | 2.919.637 | 11.28 MB | 7.51 GB | ijepa_r1 | ✅ DONE | 5/5 FULL |
 | Optional control | 3DINO + DenseBus Weighted Sum R1 | 42/43/44 | 1/3 | 66.87 % | 82.09 % | 89.28 % | 2.796.757 | 10.81 MB | 7.39 GB | ijepa_r1 | ⏳ PARTIAL (1/3) | 1/3 FULL |
 | PEFT | Native 3DINO SSF R1 | 42 | 1/1 | 61.55 % | 74.94 % | 85.80 % | 549.893 | 2.18 MB | 13.08 GB | ijepa_r1 | ✅ DONE | 1/1 FULL |
-| PEFT | Native 3DINO ConvPass R1 | 42 | 1/1 | 67.36 % | 81.35 % | 88.97 % | 1.960.453 | 7.57 MB | 7.21 GB | ijepa_r1 | ✅ DONE | 1/1 FULL |
-| PEFT | ConvPass (2022) | 42 | 0/1 | — | — | — | — | — | — | unspecified | ⏳ PENDING | 0/1 FULL |
+| PEFT | Native 3DINO Convpass R1 | 42 | 1/1 | 67.36 % | 81.35 % | 88.97 % | 1.960.453 | 7.57 MB | 7.21 GB | ijepa_r1 | ✅ DONE | 1/1 FULL |
+| PEFT | Convpass (2022) | 42 | 0/1 | — | — | — | — | — | — | unspecified | ⏳ PENDING | 0/1 FULL |
 | PEFT | ViT-LoRA (2023) | 42 | 0/1 | — | — | — | — | — | — | unspecified | ⏳ PENDING | 0/1 FULL |
 | Ours | **Old / EViKO-v3** | 42 | 0/1 | — | — | — | — | — | — | unspecified | ⏳ PENDING | 0/1 FULL |
 | Ours | **New / DenseTransformer** | 42/43/44 | 0/3 | — | — | — | — | — | — | unspecified | ⏳ PENDING | 0/3 FULL |
@@ -61,8 +61,8 @@
 | Ours | 3DINO + DenseBus Weighted Sum + DA-VPT B2_c050 R1 | 42/43/44/45/46 | 5/5 | 65.18 ± 1.99 % | 82.35 ± 0.67 % | 89.00 ± 0.48 % | 2.919.637 | 11.28 MB | 7.51 GB | ijepa_r1 | ✅ DONE | 5/5 FULL |
 | Optional control | 3DINO + DenseBus Weighted Sum R1 | 42/43/44 | 1/3 | 66.87 % | 82.09 % | 89.28 % | 2.796.757 | 10.81 MB | 7.39 GB | ijepa_r1 | ⏳ PARTIAL (1/3) | 1/3 FULL |
 | PEFT | Native 3DINO SSF R1 | 42 | 1/1 | 62.10 % | 76.14 % | 86.04 % | 549.893 | 2.18 MB | 13.08 GB | ijepa_r1 | ✅ DONE | 1/1 FULL |
-| PEFT | Native 3DINO ConvPass R1 | 42 | 1/1 | 65.53 % | 82.09 % | 89.03 % | 1.960.453 | 7.57 MB | 7.21 GB | ijepa_r1 | ✅ DONE | 1/1 FULL |
-| PEFT | ConvPass (2022) | 42 | 0/1 | — | — | — | — | — | — | unspecified | ⏳ PENDING | 0/1 FULL |
+| PEFT | Native 3DINO Convpass R1 | 42 | 1/1 | 65.53 % | 82.09 % | 89.03 % | 1.960.453 | 7.57 MB | 7.21 GB | ijepa_r1 | ✅ DONE | 1/1 FULL |
+| PEFT | Convpass (2022) | 42 | 0/1 | — | — | — | — | — | — | unspecified | ⏳ PENDING | 0/1 FULL |
 | PEFT | ViT-LoRA (2023) | 42 | 0/1 | — | — | — | — | — | — | unspecified | ⏳ PENDING | 0/1 FULL |
 | Ours | **Old / EViKO-v3** | 42 | 0/1 | — | — | — | — | — | — | unspecified | ⏳ PENDING | 0/1 FULL |
 | Ours | **New / DenseTransformer** | 42/43/44 | 0/3 | — | — | — | — | — | — | unspecified | ⏳ PENDING | 0/3 FULL |
@@ -125,8 +125,8 @@ Artifact status is read from the declared queue paths below. `TEST METRICS PRESE
 | 3DINO + DenseBus Weighted Sum R1 | 43 | `/network-volume/evk/output/migration_20gb_20260917/ijepa_r1/ours/3dino_densebus_weighted_sum_r1_seed43` | `unspecified` | PENDING | — | — | — | — |
 | 3DINO + DenseBus Weighted Sum R1 | 44 | `/network-volume/evk/output/migration_20gb_20260917/ijepa_r1/ours/3dino_densebus_weighted_sum_r1_seed44` | `unspecified` | PENDING | — | — | — | — |
 | Native 3DINO SSF R1 | 42 | `/network-volume/evk/output/migration_20gb_20260917/ijepa_r1/ours/3dino_ssf_native_seed42` | `ijepa_r1` | TEST METRICS PRESENT | ✓ | ✓ | ✓ | ✓ |
-| Native 3DINO ConvPass R1 | 42 | `/network-volume/evk/output/migration_20gb_20260917/ijepa_r1/ours/3dino_convpass_native_seed42` | `ijepa_r1` | TEST METRICS PRESENT | ✓ | ✓ | ✓ | ✓ |
-| ConvPass (2022) | 42 | `/network-volume/evk/output/migration_20gb_20260917/baselines/convpass_seed42` | `unspecified` | PENDING | — | — | — | — |
+| Native 3DINO Convpass R1 | 42 | `/network-volume/evk/output/migration_20gb_20260917/ijepa_r1/ours/3dino_convpass_native_seed42` | `ijepa_r1` | TEST METRICS PRESENT | ✓ | ✓ | ✓ | ✓ |
+| Convpass (2022) | 42 | `/network-volume/evk/output/migration_20gb_20260917/baselines/convpass_seed42` | `unspecified` | PENDING | — | — | — | — |
 | ViT-LoRA (2023) | 42 | `/network-volume/evk/output/migration_20gb_20260917/baselines/lora_seed42` | `unspecified` | PENDING | — | — | — | — |
 | Old / EViKO-v3 | 42 | `/network-volume/evk/output/migration_20gb_20260917/ijepa_r1/ours/old_eviko_v3_seed42` | `unspecified` | PENDING | — | — | — | — |
 | New / DenseTransformer | 42 | `/network-volume/evk/output/migration_20gb_20260917/ijepa_r1/ours/new_densetransformer_seed42` | `unspecified` | PENDING | — | — | — | — |
@@ -154,7 +154,7 @@ Artifact status is read from the declared queue paths below. `TEST METRICS PRESE
 
 ## Server 80GB — Full fine-tuning + native 3DINO PEFT
 
-> Mỗi hàng là một nhóm method/backbone riêng; checkpoint được chọn bằng validation Accuracy (`best_acc.pt`) rồi test một lần. SD là độ lệch chuẩn mẫu giữa các seed đạt đủ điều kiện. Peak GPU là bộ nhớ allocated. Mọi PEFT ở đây dùng native 3DINO, R1, seed 42–46; SSF và ConvPass được giữ thành các nhóm riêng, không gộp với kết quả server 20GB. Mỗi nhóm seed phải giữ cùng worker profile.
+> Mỗi hàng là một nhóm method/backbone riêng; checkpoint được chọn bằng validation Accuracy (`best_acc.pt`) rồi test một lần. SD là độ lệch chuẩn mẫu giữa các seed đạt đủ điều kiện. Peak GPU là bộ nhớ allocated. Mọi PEFT ở đây dùng native 3DINO, R1, seed 42–46; SSF và Convpass được giữ thành các nhóm riêng, không gộp với kết quả server 20GB. Mỗi nhóm seed phải giữ cùng worker profile.
 > Artifact root: `/network-volume/hungph/EViKO/output/server_80gb_20261008` · Input pipeline mục tiêu: `ijepa_r1` · Seeds mục tiêu: `42/43/44/45/46`.
 
 | Method | Backbone | Seeds | Done | Test Accuracy | Test QWK | Test Macro AUC | Trainable params | Peak GPU allocated | Pipeline | Workers | Status |
@@ -163,11 +163,11 @@ Artifact status is read from the declared queue paths below. `TEST METRICS PRESE
 | Full fine-tuning | ImageNet-21k ViT-L/16 inflated to 3D, full fine-tuning | 42/43/44/45/46 | 5/5 | 56.76 ± 2.28% | 67.61 ± 3.04% | 83.15 ± 1.84% | 306.415.621 | 32.93 GB | ijepa_r1 | NW8/EW4 | DONE |
 | PEFT | Native 3DINO ViT-L/24 + Raw VPT-Deep | 42/43/44/45/46 | 5/5 | 59.13 ± 0.84% | 72.25 ± 1.75% | 84.44 ± 0.64% | 83.973 | 6.60 GB | ijepa_r1 | NW6/EW3 | DONE |
 | PEFT | Native 3DINO ViT-L/24 + LoRA Q/V | 42/43/44/45/46 | 5/5 | 63.31 ± 0.64% | 78.65 ± 0.88% | 87.78 ± 0.47% | 398.341 | 7.21 GB | ijepa_r1 | NW6/EW3 | DONE |
-| PEFT | Native 3DINO ViT-L/24 + AdaptFormer | 42/43/44/45/46 | 5/5 | 66.12 ± 0.26% | 80.95 ± 0.63% | 89.05 ± 0.31% | 3.226.117 | 6.79 GB | ijepa_r1 | NW6/EW3 | DONE |
+| PEFT | Native 3DINO ViT-L/24 + Adaptformer | 42/43/44/45/46 | 5/5 | 66.12 ± 0.26% | 80.95 ± 0.63% | 89.05 ± 0.31% | 3.226.117 | 6.79 GB | ijepa_r1 | NW6/EW3 | DONE |
 | PEFT | Native 3DINO ViT-L/24 + DVPT | 42/43/44/45/46 | 5/5 | 63.90 ± 0.55% | 78.52 ± 0.74% | 88.15 ± 0.24% | 1.115.645 | 8.41 GB | ijepa_r1 | NW6/EW3 | DONE |
 | PEFT | Native 3DINO ViT-L/24 + EVP (FFT) | 42/43/44/45/46 | 5/5 | 61.44 ± 0.50% | 74.83 ± 0.71% | 85.93 ± 0.36% | 2.896.389 | 7.26 GB | ijepa_r1 | NW6/EW3 | DONE |
 | PEFT | Native 3DINO ViT-L/24 + SSF | 42/43/44/45/46 | 5/5 | 61.32 ± 0.75% | 76.10 ± 0.41% | 86.21 ± 0.12% | 549.893 | 13.09 GB | ijepa_r1 | NW6/EW3 | DONE |
-| PEFT | Native 3DINO ViT-L/24 + ConvPass | 42/43/44/45/46 | 5/5 | 66.04 ± 1.12% | 80.61 ± 1.46% | 88.82 ± 0.68% | 1.960.453 | 7.25 GB | ijepa_r1 | NW6/EW3 | DONE |
+| PEFT | Native 3DINO ViT-L/24 + Convpass | 42/43/44/45/46 | 5/5 | 66.04 ± 1.12% | 80.61 ± 1.46% | 88.82 ± 0.68% | 1.960.453 | 7.25 GB | ijepa_r1 | NW6/EW3 | DONE |
 
 ### Seed artifact audit
 
@@ -195,11 +195,11 @@ Artifact status is read from the declared queue paths below. `TEST METRICS PRESE
 | Native 3DINO ViT-L/24 + LoRA Q/V | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_lora_r1_seed44` | `accuracy` | ✓ | 0.8004 | ✓ | ✓ | TESTED; FULL BUNDLE |
 | Native 3DINO ViT-L/24 + LoRA Q/V | 45 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_lora_r1_seed45` | `accuracy` | ✓ | 0.7811 | ✓ | ✓ | TESTED; FULL BUNDLE |
 | Native 3DINO ViT-L/24 + LoRA Q/V | 46 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_lora_r1_seed46` | `accuracy` | ✓ | 0.7827 | ✓ | ✓ | TESTED; FULL BUNDLE |
-| Native 3DINO ViT-L/24 + AdaptFormer | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_adaptformer_r1_seed42` | `accuracy` | ✓ | 0.7946 | ✓ | ✓ | TESTED; FULL BUNDLE |
-| Native 3DINO ViT-L/24 + AdaptFormer | 43 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_adaptformer_r1_seed43` | `accuracy` | ✓ | 0.8028 | ✓ | ✓ | TESTED; FULL BUNDLE |
-| Native 3DINO ViT-L/24 + AdaptFormer | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_adaptformer_r1_seed44` | `accuracy` | ✓ | 0.7976 | ✓ | ✓ | TESTED; FULL BUNDLE |
-| Native 3DINO ViT-L/24 + AdaptFormer | 45 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_adaptformer_r1_seed45` | `accuracy` | ✓ | 0.8108 | ✓ | ✓ | TESTED; FULL BUNDLE |
-| Native 3DINO ViT-L/24 + AdaptFormer | 46 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_adaptformer_r1_seed46` | `accuracy` | ✓ | 0.8110 | ✓ | ✓ | TESTED; FULL BUNDLE |
+| Native 3DINO ViT-L/24 + Adaptformer | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_adaptformer_r1_seed42` | `accuracy` | ✓ | 0.7946 | ✓ | ✓ | TESTED; FULL BUNDLE |
+| Native 3DINO ViT-L/24 + Adaptformer | 43 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_adaptformer_r1_seed43` | `accuracy` | ✓ | 0.8028 | ✓ | ✓ | TESTED; FULL BUNDLE |
+| Native 3DINO ViT-L/24 + Adaptformer | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_adaptformer_r1_seed44` | `accuracy` | ✓ | 0.7976 | ✓ | ✓ | TESTED; FULL BUNDLE |
+| Native 3DINO ViT-L/24 + Adaptformer | 45 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_adaptformer_r1_seed45` | `accuracy` | ✓ | 0.8108 | ✓ | ✓ | TESTED; FULL BUNDLE |
+| Native 3DINO ViT-L/24 + Adaptformer | 46 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_adaptformer_r1_seed46` | `accuracy` | ✓ | 0.8110 | ✓ | ✓ | TESTED; FULL BUNDLE |
 | Native 3DINO ViT-L/24 + DVPT | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_dvpt_r1_seed42` | `accuracy` | ✓ | 0.7852 | ✓ | ✓ | TESTED; FULL BUNDLE |
 | Native 3DINO ViT-L/24 + DVPT | 43 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_dvpt_r1_seed43` | `accuracy` | ✓ | 0.7685 | ✓ | ✓ | TESTED; FULL BUNDLE |
 | Native 3DINO ViT-L/24 + DVPT | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_dvpt_r1_seed44` | `accuracy` | ✓ | 0.7838 | ✓ | ✓ | TESTED; FULL BUNDLE |
@@ -215,11 +215,11 @@ Artifact status is read from the declared queue paths below. `TEST METRICS PRESE
 | Native 3DINO ViT-L/24 + SSF | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_ssf_r1_seed44` | `accuracy` | ✓ | 0.7416 | ✓ | ✓ | TESTED; FULL BUNDLE |
 | Native 3DINO ViT-L/24 + SSF | 45 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_ssf_r1_seed45` | `accuracy` | ✓ | 0.7704 | ✓ | ✓ | TESTED; FULL BUNDLE |
 | Native 3DINO ViT-L/24 + SSF | 46 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_ssf_r1_seed46` | `accuracy` | ✓ | 0.7590 | ✓ | ✓ | TESTED; FULL BUNDLE |
-| Native 3DINO ViT-L/24 + ConvPass | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_convpass_r1_seed42` | `accuracy` | ✓ | 0.7878 | ✓ | ✓ | TESTED; FULL BUNDLE |
-| Native 3DINO ViT-L/24 + ConvPass | 43 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_convpass_r1_seed43` | `accuracy` | ✓ | 0.8046 | ✓ | ✓ | TESTED; FULL BUNDLE |
-| Native 3DINO ViT-L/24 + ConvPass | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_convpass_r1_seed44` | `accuracy` | ✓ | 0.7922 | ✓ | ✓ | TESTED; FULL BUNDLE |
-| Native 3DINO ViT-L/24 + ConvPass | 45 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_convpass_r1_seed45` | `accuracy` | ✓ | 0.8195 | ✓ | ✓ | TESTED; FULL BUNDLE |
-| Native 3DINO ViT-L/24 + ConvPass | 46 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_convpass_r1_seed46` | `accuracy` | ✓ | 0.8068 | ✓ | ✓ | TESTED; FULL BUNDLE |
+| Native 3DINO ViT-L/24 + Convpass | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_convpass_r1_seed42` | `accuracy` | ✓ | 0.7878 | ✓ | ✓ | TESTED; FULL BUNDLE |
+| Native 3DINO ViT-L/24 + Convpass | 43 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_convpass_r1_seed43` | `accuracy` | ✓ | 0.8046 | ✓ | ✓ | TESTED; FULL BUNDLE |
+| Native 3DINO ViT-L/24 + Convpass | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_convpass_r1_seed44` | `accuracy` | ✓ | 0.7922 | ✓ | ✓ | TESTED; FULL BUNDLE |
+| Native 3DINO ViT-L/24 + Convpass | 45 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_convpass_r1_seed45` | `accuracy` | ✓ | 0.8195 | ✓ | ✓ | TESTED; FULL BUNDLE |
+| Native 3DINO ViT-L/24 + Convpass | 46 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/native_3dino_peft/3dino_convpass_r1_seed46` | `accuracy` | ✓ | 0.8068 | ✓ | ✓ | TESTED; FULL BUNDLE |
 
 <!-- END 80GB LIVE RESULTS -->
 
@@ -236,9 +236,9 @@ Artifact status is read from the declared queue paths below. `TEST METRICS PRESE
 | ResNet18 MoCo + linear probe | 42 | 42 | 50.18% | 50.56% | 75.50% | 2.565 | — | 2.62 GiB | DONE |
 | ResNet18 MoCo + partial fine-tuning (layer4 + head) | 42 | 42 | 61.37% | 73.97% | 84.97% | 24.911.365 | — | 2.80 GiB | DONE |
 | ResNet18 MoCo + full fine-tuning | 42,43,44,45,46 | 42,43,44,45,46 | 66.70 ± 0.64% | 82.18 ± 0.75% | 89.47 ± 0.14% | 33.162.565 | — | 3.68 GiB | DONE |
-| Native 3DINO + ConvPass + DA-VPT B2 | 42,43,44,45,46 | 42,43,44,45,46 | 66.03 ± 0.63% | 81.32 ± 0.88% | 89.03 ± 0.24% | 2.083.333 | — | 7.41 GiB | DONE |
+| Native 3DINO + Convpass + DA-VPT B2 | 42,43,44,45,46 | 42,43,44,45,46 | 66.03 ± 0.63% | 81.32 ± 0.88% | 89.03 ± 0.24% | 2.083.333 | — | 7.41 GiB | DONE |
 | Native 3DINO + LoRA + DA-VPT B2 | 42 | 42 | 64.85% | 79.33% | 88.34% | 521.221 | — | 7.38 GiB | DONE |
-| Native 3DINO + AdaptFormer + DA-VPT B2 | 42,43,44,45,46 | 42,43,44,45,46 | 65.86 ± 1.20% | 81.16 ± 1.45% | 88.97 ± 0.27% | 3.348.997 | — | 7.05 GiB | DONE |
+| Native 3DINO + Adaptformer + DA-VPT B2 | 42,43,44,45,46 | 42,43,44,45,46 | 65.86 ± 1.20% | 81.16 ± 1.45% | 88.97 ± 0.27% | 3.348.997 | — | 7.05 GiB | DONE |
 | Native 3DINO + SSF + DA-VPT B2 | 42 | 42 | 62.84% | 77.49% | 86.85% | 672.773 | — | 13.29 GiB | DONE |
 | Native 3DINO, no adapter + DA-VPT B2 | 42,43,44,45,46 | 42,43,44,45,46 | 59.43 ± 1.31% | 72.66 ± 1.15% | 84.77 ± 0.44% | 128.005 | — | 6.57 GiB | DONE |
 | Native 3DINO + DenseBus weighted sum | 42,43,44,45,46 | 42,43,44,45,46 | 66.31 ± 0.73% | 81.23 ± 0.86% | 89.20 ± 0.33% | 2.796.757 | — | 7.43 GiB | DONE |
@@ -260,17 +260,17 @@ Artifact status is read from the declared queue paths below. `TEST METRICS PRESE
 | ResNet18 MoCo + full fine-tuning | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/resnet_moco/resnet18_moco_full_ft_seed44` | ✓ | 0.6626 | DONE |
 | ResNet18 MoCo + full fine-tuning | 45 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/resnet_moco/resnet18_moco_full_ft_seed45` | ✓ | 0.6663 | DONE |
 | ResNet18 MoCo + full fine-tuning | 46 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/resnet_moco/resnet18_moco_full_ft_seed46` | ✓ | 0.6650 | DONE |
-| Native 3DINO + ConvPass + DA-VPT B2 | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_convpass_davpt_b2_r1_seed42` | ✓ | 0.6552 | DONE |
-| Native 3DINO + ConvPass + DA-VPT B2 | 43 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_convpass_davpt_b2_r1_seed43` | ✓ | 0.6552 | DONE |
-| Native 3DINO + ConvPass + DA-VPT B2 | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_convpass_davpt_b2_r1_seed44` | ✓ | 0.6552 | DONE |
-| Native 3DINO + ConvPass + DA-VPT B2 | 45 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_convpass_davpt_b2_r1_seed45` | ✓ | 0.6577 | DONE |
-| Native 3DINO + ConvPass + DA-VPT B2 | 46 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_convpass_davpt_b2_r1_seed46` | ✓ | 0.6528 | DONE |
+| Native 3DINO + Convpass + DA-VPT B2 | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_convpass_davpt_b2_r1_seed42` | ✓ | 0.6552 | DONE |
+| Native 3DINO + Convpass + DA-VPT B2 | 43 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_convpass_davpt_b2_r1_seed43` | ✓ | 0.6552 | DONE |
+| Native 3DINO + Convpass + DA-VPT B2 | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_convpass_davpt_b2_r1_seed44` | ✓ | 0.6552 | DONE |
+| Native 3DINO + Convpass + DA-VPT B2 | 45 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_convpass_davpt_b2_r1_seed45` | ✓ | 0.6577 | DONE |
+| Native 3DINO + Convpass + DA-VPT B2 | 46 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_convpass_davpt_b2_r1_seed46` | ✓ | 0.6528 | DONE |
 | Native 3DINO + LoRA + DA-VPT B2 | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_lora_davpt_b2_r1_seed42` | ✓ | 0.6515 | DONE |
-| Native 3DINO + AdaptFormer + DA-VPT B2 | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_adaptformer_davpt_b2_r1_seed42` | ✓ | 0.6761 | DONE |
-| Native 3DINO + AdaptFormer + DA-VPT B2 | 43 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_adaptformer_davpt_b2_r1_seed43` | ✓ | 0.6650 | DONE |
-| Native 3DINO + AdaptFormer + DA-VPT B2 | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_adaptformer_davpt_b2_r1_seed44` | ✓ | 0.6675 | DONE |
-| Native 3DINO + AdaptFormer + DA-VPT B2 | 45 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_adaptformer_davpt_b2_r1_seed45` | ✓ | 0.6687 | DONE |
-| Native 3DINO + AdaptFormer + DA-VPT B2 | 46 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_adaptformer_davpt_b2_r1_seed46` | ✓ | 0.6589 | DONE |
+| Native 3DINO + Adaptformer + DA-VPT B2 | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_adaptformer_davpt_b2_r1_seed42` | ✓ | 0.6761 | DONE |
+| Native 3DINO + Adaptformer + DA-VPT B2 | 43 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_adaptformer_davpt_b2_r1_seed43` | ✓ | 0.6650 | DONE |
+| Native 3DINO + Adaptformer + DA-VPT B2 | 44 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_adaptformer_davpt_b2_r1_seed44` | ✓ | 0.6675 | DONE |
+| Native 3DINO + Adaptformer + DA-VPT B2 | 45 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_adaptformer_davpt_b2_r1_seed45` | ✓ | 0.6687 | DONE |
+| Native 3DINO + Adaptformer + DA-VPT B2 | 46 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_adaptformer_davpt_b2_r1_seed46` | ✓ | 0.6589 | DONE |
 | Native 3DINO + SSF + DA-VPT B2 | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_ssf_davpt_b2_r1_seed42` | ✓ | 0.6196 | DONE |
 | Native 3DINO, no adapter + DA-VPT B2 | 42 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_no_adapter_davpt_b2_r1_seed42` | ✓ | 0.5951 | DONE |
 | Native 3DINO, no adapter + DA-VPT B2 | 43 | `/network-volume/hungph/EViKO/output/server_80gb_20261008/post_peft_queue/native_3dino/3dino_no_adapter_davpt_b2_r1_seed43` | ✓ | 0.5963 | DONE |

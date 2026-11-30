@@ -10,28 +10,6 @@
   note         = {Accessed: 2026-11-15}
 }
 
-@article{bedson2005prevalence,
-  author  = {Bedson, J.},
-  title   = {The Prevalence and History of Knee Osteoarthritis in General Practice: A Case-Control Study},
-  journal = {Family Practice},
-  year    = {2005},
-  volume  = {22},
-  number  = {1},
-  pages   = {103--108},
-  doi     = {10.1093/fampra/cmh700}
-}
-
-@article{prieto2014incidence,
-  author  = {Prieto-Alhambra, Daniel and Judge, Andrew and Javaid, M. Kassim and Cooper, Cyrus and Diez-Perez, Adolfo and Arden, Nigel K.},
-  title   = {Incidence and Risk Factors for Clinically Diagnosed Knee, Hip and Hand Osteoarthritis: Influences of Age, Gender and Osteoarthritis Affecting Other Joints},
-  journal = {Annals of the Rheumatic Diseases},
-  year    = {2014},
-  volume  = {73},
-  number  = {9},
-  pages   = {1659--1664},
-  doi     = {10.1136/annrheumdis-2013-203355}
-}
-
 @article{roemer2014role,
   author  = {Roemer, Frank W. and Eckstein, Felix and Hayashi, Daichi and Guermazi, Ali},
   title   = {The Role of Imaging in Osteoarthritis},
@@ -54,7 +32,7 @@
 
 @article{zhang2025mrtransformer,
   author  = {Zhang, Chaojie and Chen, Shengjia and Cigdem, Ozkan and Rajamohan, Haresh Rengaraj and Cho, Kyunghyun and Kijowski, Richard and Deniz, Cem M.},
-  title   = {{MR-Transformer}: A Vision Transformer-Based Deep Learning Model for Total Knee Replacement Prediction Using {MRI}},
+  title   = {{MR-Transformer}: A Vision Transformer-based Deep Learning Model for Total Knee Replacement Prediction Using {MRI}},
   journal = {Radiology: Artificial Intelligence},
   year    = {2025},
   volume  = {7},
@@ -63,16 +41,16 @@
   doi     = {10.1148/ryai.240373}
 }
 
-% Crossref has no DOI record for this arXiv preprint; the title and authors
-% follow arXiv:2302.04303 as cited in the predecessor paper.
-@misc{zhang2023weightinflation,
-  author        = {Zhang, Ying and Huang, S. C. and Zhou, Z. and Lungren, Matthew P. and Yeung, Serena},
-  title         = {Adapting Pre-trained Vision Transformers from 2D to 3D through Weight Inflation Improves Medical Image Segmentation},
-  year          = {2023},
-  howpublished  = {arXiv preprint arXiv:2302.04303},
-  eprint        = {2302.04303},
-  archivePrefix = {arXiv},
-  url           = {https://arxiv.org/abs/2302.04303}
+@inproceedings{zhang2022weightinflation,
+  author    = {Zhang, Yuhui and Huang, Shih-Cheng and Zhou, Zhengping and Lungren, Matthew P. and Yeung, Serena},
+  title     = {Adapting Pre-trained Vision Transformers from 2D to 3D through Weight Inflation Improves Medical Image Segmentation},
+  booktitle = {Proceedings of the 2nd Machine Learning for Health symposium},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {193},
+  year      = {2022},
+  pages     = {391--404},
+  publisher = {PMLR},
+  url       = {https://proceedings.mlr.press/v193/zhang22a.html}
 }
 
 @inproceedings{li2021prefixtuning,
@@ -158,6 +136,16 @@
   doi     = {10.1016/j.joca.2008.06.016}
 }
 
+@article{yeoh2023transfer,
+  author  = {Yeoh, Pauline Shan Qing and Lai, Khin Wee and Goh, Siew Li and Hasikin, Khairunnisa and Wu, Xiang and Li, Pei},
+  title   = {Transfer learning-assisted 3D deep learning models for knee osteoarthritis detection: Data from the {Osteoarthritis Initiative}},
+  journal = {Frontiers in Bioengineering and Biotechnology},
+  year    = {2023},
+  volume  = {11},
+  pages   = {1164655},
+  doi     = {10.3389/fbioe.2023.1164655}
+}
+
 @article{guida2021knee3dcnn,
   author  = {Guida, Carmine and Zhang, Ming and Shan, Juan},
   title   = {Knee Osteoarthritis Classification Using 3D CNN and MRI},
@@ -181,20 +169,21 @@
 @inproceedings{carreira2017quo,
   author    = {Carreira, Joao and Zisserman, Andrew},
   title     = {Quo Vadis, Action Recognition? A New Model and the Kinetics Dataset},
-  booktitle = {Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition},
+  booktitle = {2017 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)},
   year      = {2017},
   pages     = {4724--4733},
   doi       = {10.1109/CVPR.2017.502}
 }
 
 @article{xu2025generalizable3d,
-  author  = {Xu, Tony and Hosseini, Sepehr and Anderson, Chris and Rinaldi, Anthony and Krishnan, Rahul G. and Martel, Anne L. and Goubran, Maged},
-  title   = {A Generalizable 3D Framework and Model for Self-Supervised Learning in Medical Imaging},
-  journal = {npj Digital Medicine},
-  year    = {2025},
-  volume  = {8},
-  number  = {1},
-  doi     = {10.1038/s41746-025-02035-w}
+  author     = {Xu, Tony and Hosseini, Sepehr and Anderson, Chris and Rinaldi, Anthony and Krishnan, Rahul G. and Martel, Anne L. and Goubran, Maged},
+  title      = {A generalizable 3D framework and model for self-supervised learning in medical imaging},
+  journal    = {npj Digital Medicine},
+  year       = {2025},
+  volume     = {8},
+  number     = {1},
+  articleno  = {639},
+  doi        = {10.1038/s41746-025-02035-w}
 }
 
 @inproceedings{jia2022vpt,
@@ -209,7 +198,7 @@
 
 @inproceedings{chen2022adaptformer,
   author    = {Chen, Shoufa and Ge, Chongjian and Tong, Zhan and Wang, Jiangliu and Song, Yibing and Wang, Jue and Luo, Ping},
-  title     = {AdaptFormer: Adapting Vision Transformers for Scalable Visual Recognition},
+  title     = {Adaptformer: Adapting Vision Transformers for Scalable Visual Recognition},
   booktitle = {Advances in Neural Information Processing Systems},
   volume    = {35},
   year      = {2022},
@@ -234,6 +223,18 @@
   year      = {2025},
   pages     = {4353--4363},
   doi       = {10.1109/CVPR52734.2025.00411}
+}
+
+@inproceedings{pmlr-v250-dutt24a,
+  author    = {Dutt, Raman and Ericsson, Linus and Sanchez, Pedro and Tsaftaris, Sotirios A. and Hospedales, Timothy},
+  title     = {Parameter-Efficient Fine-Tuning for Medical Image Analysis: The Missed Opportunity},
+  booktitle = {Proceedings of The 7nd International Conference on Medical Imaging with Deep Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {250},
+  year      = {2024},
+  pages     = {406--425},
+  publisher = {PMLR},
+  url       = {https://proceedings.mlr.press/v250/dutt24a.html}
 }
 
 @article{li2025padapter,
@@ -276,7 +277,7 @@
   url           = {https://arxiv.org/abs/2106.09685}
 }
 
-@misc{chen2020mocov2,
+@misc{he2020mocov2,
   author        = {Chen, Xinlei and Fan, Haoqi and Girshick, Ross and He, Kaiming},
   title         = {Improved Baselines with Momentum Contrastive Learning},
   year          = {2020},
@@ -400,7 +401,8 @@
 @inproceedings{lian2022ssf,
   author    = {Lian, Dongze and Zhou, Daquan and Feng, Jiashi and Wang, Xinchao},
   title     = {Scaling \& Shifting Your Features: A New Baseline for Efficient Model Tuning},
-  booktitle = {Advances in Neural Information Processing Systems 35},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {35},
   year      = {2022},
   pages     = {109--123},
   doi       = {10.52202/068431-0009}
@@ -441,7 +443,7 @@
 
 @article{berrimi2024multiview,
   author  = {Berrimi, Mohamed and Hans, Didier and Jennane, Rachid},
-  title   = {A semi-supervised multiview-MRI network for the detection of knee osteoarthritis},
+  title   = {A semi-supervised multiview-MRI network for the detection of {Knee Osteoarthritis}},
   journal = {Computerized Medical Imaging and Graphics},
   year    = {2024},
   volume  = {114},
@@ -577,13 +579,14 @@
 
 @article{pedoia2018cnn,
   author  = {Pedoia, Valentina and Norman, Berk and Mehany, Sarah N. and Bucknor, Matthew D. and Link, Thomas M. and Majumdar, Sharmila},
-  title   = {3D Convolutional Neural Networks for Detection and Severity Staging of Meniscus and PFJ Cartilage Morphological Degenerative Changes in Osteoarthritis and Anterior Cruciate Ligament Subjects},
+  title   = {3D convolutional neural networks for detection and severity staging of meniscus and PFJ cartilage morphological degenerative changes in osteoarthritis and anterior cruciate ligament subjects},
   journal = {Journal of Magnetic Resonance Imaging},
   year    = {2019},
   volume  = {49},
   number  = {2},
   pages   = {400--410},
-  doi     = {10.1002/jmri.26246}
+  doi     = {10.1002/jmri.26246},
+  note    = {Published online 2018}
 }
 
 
@@ -647,4 +650,101 @@
   booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
   pages     = {3570--3580},
   year      = {2025}
+}
+
+@article{wang2026confidence,
+  author  = {Wang, Z. and Chetouani, A. and Chen, Y. H. and Ru, Y. and Chen, F. and Jarraya, M. and Bauer, F. and Zhang, L. and Hans, D. and Jennane, R.},
+  title   = {Confidence-driven deep learning framework for early detection of knee osteoarthritis},
+  journal = {IEEE Transactions on Biomedical Engineering},
+  volume  = {73},
+  number  = {2},
+  pages   = {530--541},
+  year    = {2026},
+  doi     = {10.1109/TBME.2025.3587003}
+}
+
+@article{nguyen2020semixup,
+  author  = {Nguyen, Huy Hoang and Saarakkala, Simo and Blaschko, Matthew B. and Tiulpin, Aleksei},
+  title   = {Semixup: In- and out-of-manifold regularization for deep semi-supervised knee osteoarthritis severity grading from plain radiographs},
+  journal = {IEEE Transactions on Medical Imaging},
+  volume  = {39},
+  number  = {12},
+  pages   = {4346--4356},
+  year    = {2020},
+  doi     = {10.1109/TMI.2020.3017007}
+}
+
+@article{karim2021deepknee,
+  author  = {Karim, Md Rezaul and Jiao, J. and D{\"o}hmen, T. and Cochez, M. and Beyan, O. and Rebholz-Schuhmann, D. and Decker, S.},
+  title   = {DeepKneeExplainer: Explainable knee osteoarthritis diagnosis from radiographs and magnetic resonance imaging},
+  journal = {IEEE Access},
+  volume  = {9},
+  pages   = {39757--39780},
+  year    = {2021},
+  doi     = {10.1109/ACCESS.2021.3062493}
+}
+
+@article{irfan2026kneexrai,
+  author  = {Irfan, A. A. and Khatim, N. A. and Irfan, A. A. and Zaki, A. and Suwarsono, E. A. and Arief, M. M.},
+  title   = {Knee-XRAI: An explainable AI framework for automatic Kellgren-Lawrence grading of knee osteoarthritis},
+  journal = {arXiv preprint arXiv:2604.23435},
+  year    = {2026},
+  doi     = {10.48550/arXiv.2604.23435}
+}
+
+@inproceedings{ali2026mosaic,
+  author    = {Ali, B. and Khan, S. and Qureshi, R. and Asim, M. and Nawaz, M. and Azam, B.},
+  title     = {MOSAIC: Multimodal OA staging with adaptive interpretable clinical constraints for evidence-grounded knee MRI grading},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) Workshops},
+  pages     = {6866},
+  year      = {2026}
+}
+
+@article{sharma2025osteofusion,
+  author  = {Sharma, N. and Sapra, R. and Gulia, S. and Dhaliwal, P.},
+  title   = {Osteo-Fusion: A multimodal decision-chaining approach for automated knee osteoarthritis detection \& severity classification},
+  journal = {Intelligence-Based Medicine},
+  volume  = {12},
+  pages   = {100268},
+  year    = {2025},
+  doi     = {10.1016/j.ibmed.2025.100268}
+}
+
+@article{wang2025biomarkers,
+  author  = {Wang, T. and Liu, H. and Zhao, W. and Cao, P. and Li, J. and Chen, T. and Ruan, G. and Zhang, Y. and Wang, X. and Dang, Q. and Zhang, M. and Tack, A. and Hunter, D. and Ding, C. and Li, S.},
+  title   = {Predicting knee osteoarthritis progression using neural network with longitudinal MRI radiomics, and biochemical biomarkers: A modeling study},
+  journal = {PLOS Medicine},
+  volume  = {22},
+  number  = {8},
+  pages   = {e1004665},
+  year    = {2025},
+  doi     = {10.1371/journal.pmed.1004665}
+}
+
+@article{hoyer2025digitaltwin,
+  author  = {Hoyer, G. and Gao, K. T. and Gassert, F. G. and Luitjens, J. and Jiang, F. and Majumdar, S. and Pedoia, V.},
+  title   = {Foundations of a knee joint digital twin from qMRI biomarkers for osteoarthritis and knee replacement},
+  journal = {npj Digital Medicine},
+  volume  = {8},
+  number  = {1},
+  year    = {2025},
+  doi     = {10.1038/s41746-025-01507-3}
+}
+
+@article{teh2024multimodal,
+  author  = {Teh, X. Y. and Yeoh, P. S. Q. and Wang, T. and Wu, X. and Hasikin, K. and Lai, K. W.},
+  title   = {Knee osteoarthritis diagnosis with unimodal and multi-modal neural networks: Data from the Osteoarthritis Initiative},
+  journal = {IEEE Access},
+  volume  = {12},
+  pages   = {146698--146717},
+  year    = {2024},
+  doi     = {10.1109/ACCESS.2024.3472654}
+}
+
+@article{harari2025cmanet,
+  author  = {Harari, R. and Rajabzadeh-Oghaz, H. and Hosseini, F. and Shali, M. G. and Altaweel, A. and Haouchine, N. and Rikhteg, F.},
+  title   = {CMANet: Cross-modal attention network for 3-D knee MRI and report-guided osteoarthritis assessment},
+  journal = {medRxiv},
+  year    = {2025},
+  doi     = {10.1101/2025.06.08.25329119}
 }

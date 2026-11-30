@@ -1,0 +1,184 @@
+\chapter{Phân tích thống kê ghép cặp}
+\label{app:supplementary-statistics}
+
+\noindent\textit{Phụ lục phân tích các chênh lệch ghép cặp giữa những mô hình đại diện. Các ước lượng được tổng hợp qua seed và bootstrap theo cụm bệnh nhân để bổ sung góc nhìn về độ biến thiên của kết quả.}\par\vspace{0.6em}
+
+\section{Phân tích ý nghĩa thống kê}
+\label{app:paired-statistics}
+
+Phân tích dùng dự đoán đã lưu của năm seed và ghép cặp theo cùng bệnh nhân. Tập test có 1{,}636 lần chụp từ 825 bệnh nhân; 811 bệnh nhân có dữ liệu hai gối và 14 bệnh nhân có một gối. Bootstrap phân cấp lấy mẫu cụm bệnh nhân và seed ghép cặp với 10{,}000 lần lặp. Mỗi nhóm dùng các đại diện được liệt kê ở Bảng~\ref{tab:statistical-contrast-models}; danh sách đầy đủ 14 phép so sánh nằm ở Bảng~\ref{tab:pairwise-comparisons}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các mô hình và đại diện của mỗi nhóm.}
+  \label{tab:statistical-contrast-models}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabularx}{\textwidth}{l X}
+    \toprule
+    \textbf{Nhóm} & \textbf{Đại diện} \\
+    \midrule
+    \multicolumn{2}{l}{\textbf{Single models}}\\
+    Full FT & DenseNet-121 MoCo v2 \\
+    PEFT & Adaptformer \\
+    Ours & EViKO (full)\\
+    \midrule
+    \multicolumn{2}{l}{\textbf{Ensemble models}}\\
+    Full FT & Soft voting (mean): DenseNet-121 MoCo + ResNet-18 MoCo\\
+    PEFT w/o EViKO & Hard vote: Adaptformer + Convpass\\
+    PEFT w/ EViKO & Hard vote: Adaptformer + Convpass + EViKO\\
+    Hybrid w/o EViKO & Soft vote (weighted): DenseNet-121 MoCo + ResNet-18 MoCo + Adaptformer \\
+    Hybrid w/ EViKO & Soft vote (mean): DenseNet-121 MoCo + ResNet-18 MoCo + Adaptformer + EViKO \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Các contrast được chia thành bốn nhóm: so sánh mô hình đơn (S), ensemble với ensemble (E), ensemble với mô hình đơn (ES), và ablation (A). Hai chỉ số báo cáo là Accuracy và quadratic weighted kappa (QWK). Chênh lệch $\Delta$ được tính theo A trừ B; khoảng tin cậy 95\% lấy từ bootstrap ghép cặp theo bệnh nhân và seed.
+\begin{table}[htbp]
+  \centering
+  \caption{Tổng hợp 14 phép so sánh ghép cặp.}
+  \label{tab:pairwise-comparisons}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{l l l}
+    \toprule
+    \textbf{ID} & \textbf{Mô hình/cấu hình A} & \textbf{Mô hình/cấu hình B} \\
+    \midrule
+    S1 & EViKO & Full FT (single) \\
+    S2 & EViKO & PEFT (single) \\
+    E1 & PEFT w/ EViKO & PEFT w/o EViKO \\
+    E2 & Hybrid w/ EViKO & Full FT (ensemble) \\
+    E3 & Hybrid w/ EViKO & PEFT w/ EViKO \\
+    E4 & Hybrid w/ EViKO & Hybrid w/o EViKO \\
+    ES1 & PEFT w/ EViKO & PEFT (single) \\
+    ES2 & PEFT w/ EViKO & EViKO \\
+    ES3 & Hybrid w/ EViKO & Full FT (single) \\
+    ES4 & Hybrid w/ EViKO & PEFT (single) \\
+    ES5 & Hybrid w/ EViKO & EViKO \\
+    A1 & EViKO full & EViKO w/o Adapters \\
+    A2 & EViKO full & EViKO w/o DenseBus \\
+    A3 & EViKO full & EViKO w/o DA-VPT \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+
+\FloatBarrier
+
+Trong các bảng dưới đây, A và B theo từng ID ở Bảng~\ref{tab:pairwise-comparisons}. Accuracy và QWK được báo cáo dưới dạng phần trăm; $\Delta$ là hiệu số ghép cặp A trừ B, tính bằng điểm phần trăm (pp) và lấy trung bình qua năm seed 42--46. Khoảng tin cậy 95\% được tính cho hiệu số trung bình bằng bootstrap phân cấp theo cụm bệnh nhân và seed ghép cặp với 10{,}000 lần lặp. Trong các bảng phía dưới, giá trị ở hai cột A (\%) và B (\%) là ước lượng trung bình $\pm$ độ lệch chuẩn từ phân phối bootstrap nên có thể chênh lệch không đáng kể ($0{,}01\text{--}0{,}06\text{ pp}$) so với trung bình mẫu thô báo cáo ở bảng tổng hợp chính.
+
+\subsection{So sánh giữa các mô hình đơn lẻ}
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh EViKO với các mô hình đơn đại diện qua năm seed.}
+  \label{tab:pairwise-single-models}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{l l c c c c }
+    \toprule
+    \textbf{ID} & \textbf{Metric} & \textbf{A (\%)} & \textbf{B (\%)} & \textbf{$\Delta$ (pp)} & \textbf{95\% CI(pp)} \\
+    \midrule
+    S1 & Accuracy & $67.15 \pm 0.57$ & $66.97 \pm 0.57$ & $+0.18 \pm 0.70$ & $[-1.29,+1.70]$ \\
+    & QWK & $81.74 \pm 0.40$ & $82.59 \pm 0.62$ & $-0.86 \pm 0.61$ & $[-2.15,+0.40]$ \\
+    \addlinespace[2pt]
+    S2 & Accuracy & $67.15 \pm 0.57$ & $66.10 \pm 0.28$ & $+1.05 \pm 0.70$ & $[-0.26,+2.33]$ \\
+    & QWK & $81.74 \pm 0.40$ & $80.89 \pm 0.66$ & $+0.84 \pm 0.99$ & $[-0.42,+2.11]$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+Ở nhóm mô hình đơn, khoảng tin cậy 95\% của cả bốn chênh lệch đều chứa 0; các giá trị trung bình cho thấy hướng khác biệt, nhưng chưa xác lập được ưu thế ổn định giữa các mô hình đơn.
+
+\subsection{So sánh giữa các ensemble}
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh các cấu hình ensemble qua năm seed.}
+  \label{tab:pairwise-ensembles}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{l l c c c c}
+    \toprule
+    \textbf{ID} & \textbf{Metric} & \textbf{A (\%)} & \textbf{B (\%)} & \textbf{$\Delta$ (pp)} & \textbf{95\% CI(pp)} \\
+    \midrule
+    E1 & Accuracy & $67.84 \pm 0.62$ & $67.13 \pm 0.84$ & $+0.71 \pm 0.68$ & $[-0.17,+1.59]$ \\
+    & QWK & $82.09 \pm 0.66$ & $81.42 \pm 1.00$ & $+0.67 \pm 0.52$ & $[-0.01,+1.36]$ \\
+    \addlinespace[2pt]
+    E2 & Accuracy & $68.29 \pm 0.49$ & $67.62 \pm 0.46$ & $+0.67 \pm 0.51$ & $[-0.27,+1.60]$ \\
+    & QWK & $83.06 \pm 0.21$ & $82.85 \pm 0.32$ & $+0.20 \pm 0.28$ & $[-0.45,+0.86]$ \\
+    \addlinespace[2pt]
+    E3 & Accuracy & $68.29 \pm 0.49$ & $67.84 \pm 0.62$ & $+0.45 \pm 0.38$ & $[-0.53,+1.44]$ \\
+    & QWK & $83.06 \pm 0.21$ & $82.09 \pm 0.66$ & $+0.97 \pm 0.72$ & $[+0.03,+1.98]$ \\
+    \addlinespace[2pt]
+    E4 & Accuracy & $68.29 \pm 0.49$ & $67.65 \pm 0.83$ & $+0.64 \pm 0.77$ & $[-0.40,+1.69]$ \\
+    & QWK & $83.06 \pm 0.21$ & $82.84 \pm 0.48$ & $+0.22 \pm 0.34$ & $[-0.46,+0.88]$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+Khoảng tin cậy của E1, E2 và E4 đều chứa 0 ở cả Accuracy lẫn QWK, nên chưa có bằng chứng rõ rằng thêm EViKO vào ensemble PEFT hoặc hybrid luôn cải thiện kết quả. Riêng E3, QWK có khoảng tin cậy [0.03, 1.98], nhưng khoảng tin cậy Accuracy vẫn chứa 0.
+
+\subsection{So sánh ensemble với mô hình đơn lẻ}
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh ensemble với các mô hình đơn lẻ qua năm seed.}
+  \label{tab:pairwise-ensemble-single}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{l l c c c c}
+    \toprule
+    \textbf{ID} & \textbf{Metric} & \textbf{A (\%)} & \textbf{B (\%)} & \textbf{$\Delta$ (pp)} & \textbf{95\% CI(pp)} \\
+    \midrule
+    ES1 & Accuracy & $67.84 \pm 0.62$ & $66.10 \pm 0.28$ & $+1.74 \pm 0.65$ & $[+0.70,+2.84]$ \\
+    & QWK & $82.09 \pm 0.66$ & $80.89 \pm 0.66$ & $+1.19 \pm 0.90$ & $[+0.20,+2.22]$ \\
+    \addlinespace[2pt]
+    ES2 & Accuracy & $67.84 \pm 0.62$ & $67.15 \pm 0.57$ & $+0.68 \pm 0.57$ & $[-0.16,+1.55]$ \\
+    & QWK & $82.09 \pm 0.66$ & $81.74 \pm 0.40$ & $+0.35 \pm 0.78$ & $[-0.54,+1.17]$ \\
+    \addlinespace[2pt]
+    ES3 & Accuracy & $68.29 \pm 0.49$ & $66.97 \pm 0.57$ & $+1.32 \pm 0.45$ & $[+0.24,+2.41]$ \\
+    & QWK & $83.06 \pm 0.21$ & $82.59 \pm 0.62$ & $+0.46 \pm 0.48$ & $[-0.39,+1.31]$ \\
+    \addlinespace[2pt]
+    ES4 & Accuracy & $68.29 \pm 0.49$ & $66.10 \pm 0.28$ & $+2.19 \pm 0.56$ & $[+0.94,+3.51]$ \\
+    & QWK & $83.06 \pm 0.21$ & $80.89 \pm 0.66$ & $+2.16 \pm 0.54$ & $[+1.10,+3.28]$ \\
+    \addlinespace[2pt]
+    ES5 & Accuracy & $68.29 \pm 0.49$ & $67.15 \pm 0.57$ & $+1.14 \pm 0.47$ & $[+0.09,+2.23]$ \\
+    & QWK & $83.06 \pm 0.21$ & $81.74 \pm 0.40$ & $+1.32 \pm 0.47$ & $[+0.42,+2.23]$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+Ở ES1, ensemble PEFT có EViKO cao hơn Adaptformer theo cả hai metric, với khoảng tin cậy hoàn toàn trên 0. Ở ES3, hybrid có EViKO cao hơn DenseNet-121 MoCo v2 về Accuracy, còn chênh lệch QWK chưa rõ. ES4 và ES5 cho thấy hybrid có EViKO cao hơn Adaptformer và EViKO đơn lẻ ở cả Accuracy lẫn QWK; ngược lại, ES2 chưa phân biệt rõ ensemble PEFT có EViKO với EViKO đơn lẻ.
+
+\subsection{So sánh EViKO với các ablation}
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh EViKO với ba cấu hình ablation qua năm seed.}
+  \label{tab:pairwise-ablations}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{l l c c c c}
+    \toprule
+    \textbf{ID} & \textbf{Metric} & \textbf{A (\%)} & \textbf{B (\%)} & \textbf{$\Delta$ (pp)} & \textbf{95\% CI(pp)} \\
+    \midrule
+    A1 & Accuracy & $67.15 \pm 0.57$ & $59.43 \pm 1.31$ & $+7.73 \pm 1.65$ & $[+5.49,+9.85]$ \\
+    & QWK & $81.74 \pm 0.40$ & $72.66 \pm 1.15$ & $+9.08 \pm 1.44$ & $[+6.96,+11.25]$ \\
+    \addlinespace[2pt]
+    A2 & Accuracy & $67.15 \pm 0.57$ & $66.81 \pm 1.08$ & $+0.34 \pm 0.81$ & $[-0.71,+1.47]$ \\
+    & QWK & $81.74 \pm 0.40$ & $81.91 \pm 1.10$ & $-0.18 \pm 0.80$ & $[-1.02,+0.85]$ \\
+    \addlinespace[2pt]
+    A3 & Accuracy & $67.15 \pm 0.57$ & $66.23 \pm 0.71$ & $+0.92 \pm 0.54$ & $[-0.15,+2.01]$ \\
+    & QWK & $81.74 \pm 0.40$ & $81.21 \pm 0.88$ & $+0.53 \pm 0.61$ & $[-0.32,+1.44]$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+Trong ba ablation, khác biệt lớn nhất xuất hiện khi bỏ hai adapter: EViKO đầy đủ cao hơn cấu hình này 7.73 điểm Accuracy và 9.08 điểm QWK, với cả hai khoảng tin cậy đều nằm trên 0. Khi bỏ DenseBus, chênh lệch Accuracy nhỏ (+0.34 điểm) còn QWK hơi âm ($-0.18$ điểm); cả hai khoảng tin cậy đều chứa 0. Bỏ DA-VPT cho chênh lệch trung bình dương ở cả hai metric (+0.92 Accuracy và +0.53 QWK), nhưng các khoảng tin cậy cũng chứa 0. Vì vậy, kết quả hiện tại cho thấy đóng góp rõ nhất gắn với nhóm adapter; chưa đủ bằng chứng để kết luận riêng DenseBus hoặc DA-VPT tạo ra mức cải thiện ổn định trong các phép so sánh này.

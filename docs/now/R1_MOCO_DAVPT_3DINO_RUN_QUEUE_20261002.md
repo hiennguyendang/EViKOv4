@@ -111,14 +111,14 @@ The order below is serial because the target server runs one GPU job at a time.
 | 5 | 3DINO weighted-sum DA-VPT `E2_ml_last6_cWinner` | 42 | B1/B2/B3 cWinner decision | blocked until cWinner |
 | 6 | 3DINO weighted-sum DA-VPT `E3_ml_last9_cWinner` | 42 | B1/B2/B3 cWinner decision | blocked until cWinner |
 | 7 | 3DINO native SSF | 42 | native 3DINO R1 preflight | queued |
-| 8 | 3DINO native ConvPass | 42 | native 3DINO R1 preflight | queued |
+| 8 | 3DINO native Convpass | 42 | native 3DINO R1 preflight | queued |
 | 9 | ResNet18 MoCo admission pilot | 42 | shared MoCo code | server pilot |
 | 10 | ResNet18 MoCo E100 + full fine-tuning | 42 | pilot passes | pending pilot |
 | 11 | MobileNetV2 MoCo admission pilot | 42 | shared MoCo code | server pilot |
 | 12 | MobileNetV2 MoCo E100 + full fine-tuning | 42 | pilot passes | pending pilot |
 | 13 | 3DINO custom above-winner | 42/43/44/45/46 | exact winner config | deferred |
 
-The native SSF/ConvPass rows are placed after the DA-VPT coefficient gate so
+The native SSF/Convpass rows are placed after the DA-VPT coefficient gate so
 the main benchmark and its method comparisons are not mixed with the
 cWinner-dependent branch. They can be moved earlier if the server queue is
 being optimized for runtime rather than scientific dependency.
@@ -230,10 +230,10 @@ The implementation is in
 existing SSF placements around native attention/MLP operations rather than
 using the old ViT-B/12-block implementation.
 
-### Native 3DINO ConvPass
+### Native 3DINO Convpass
 
 The new `convpass_3dino` variant uses native ViT-L/24 blocks, native 1000-token
-3D patch layout, pre/post ConvPass bypasses, and SDPA attention. The default
+3D patch layout, pre/post Convpass bypasses, and SDPA attention. The default
 adapter bottleneck is `conv_dim=16`, matching the existing project settings.
 
 ```bash
@@ -243,8 +243,8 @@ python -u -m densetransformer_3dino.train \
   --out_dir <R1 output>/ours/3dino_convpass_seed42
 ```
 
-This is a native-3DINO port of the existing project ConvPass design. It must
-not be reported under the old ViT-B ConvPass row.
+This is a native-3DINO port of the existing project Convpass design. It must
+not be reported under the old ViT-B Convpass row.
 
 ## Shared MoCo implementation
 
@@ -324,7 +324,7 @@ failed admissions, downloads, and reruns.
 | DenseNet full FT, 4 seeds | 12--14 h | Existing E100 full FT seed42 was 10,531 s; add serial overhead |
 | B1/B3, 2 runs | 6--7 h | Existing R1 B2/G2 runs are about 3 h each |
 | D1/E2/E3, 3 runs | 9--11 h | Same native 3DINO family; E2/E3 still need server throughput confirmation |
-| native SSF + ConvPass | 5--8 h | No local GPU measurement; native 24-block estimate only |
+| native SSF + Convpass | 5--8 h | No local GPU measurement; native 24-block estimate only |
 | ResNet/MobileNet MoCo pilots | 0.7--1.5 h | Short pilots; server measurement required |
 | ResNet/MobileNet final MoCo E100 | 20--32 h | Provisional range, not measured locally |
 | ResNet/MobileNet full FT | 4--7 h | Provisional range from existing CNN/DenseNet supervised runs |

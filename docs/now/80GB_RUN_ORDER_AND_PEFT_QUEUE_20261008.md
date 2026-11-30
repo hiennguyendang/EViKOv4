@@ -10,7 +10,7 @@ views that are not available from the 20 GB migration:
 
 It also runs all seven standard PEFT methods on native 3DINO ViT-L/24. The
 2026-10-10 user instruction supersedes the earlier method/backbone assignment
-below: no ConvPass or SSF exception. The canonical protocol is in
+below: no Convpass or SSF exception. The canonical protocol is in
 `80GB_SERVER_PROTOCOL_20261008.md`.
 
 The 20 GB results remain the historical anchor. Do not overwrite their output
@@ -35,9 +35,9 @@ The repository currently contains the following PEFT families:
 | Method | Paper role | Current code path | Current status relevant to this queue |
 |---|---|---|---|
 | Raw VPT / VPT-Deep | learned shallow/deep visual prompts | `code/baselines/vpt/` | ViT-B baseline pending; seed 42 pilot first |
-| ConvPass | convolutional bypass adapters | `code/baselines/convpass/` and native 3DINO runner | assigned to the 20 GB queue; not repeated here |
+| Convpass | convolutional bypass adapters | `code/baselines/convpass/` and native 3DINO runner | assigned to the 20 GB queue; not repeated here |
 | ViT-LoRA | low-rank attention adaptation | `code/baselines/lora/` | ViT-B baseline pending; native 3DINO port is not the same existing entrypoint |
-| AdaptFormer | bottleneck adapter in transformer blocks | `code/baselines/adaptformer/` | baseline code exists; no accepted result in the 20 GB table |
+| Adaptformer | bottleneck adapter in transformer blocks | `code/baselines/adaptformer/` | baseline code exists; no accepted result in the 20 GB table |
 | DVPT | prompt-to-image-token/context visual prompting | `code/baselines/dvpt/` | baseline code exists; no accepted result in the 20 GB table |
 | SSF | scale-and-shift feature adaptation | `code/baselines/ssf/` and native 3DINO runner | assigned to the 20 GB queue; not repeated here |
 | EVP (FFT) | input/frequency visual prompt adaptation | `code/baselines/evp/` | mandatory five-seed queue with `input_type=fft` |
@@ -46,11 +46,11 @@ The repository currently contains the following PEFT families:
 | EViKO DenseTransformer adapters | project pre/post DenseBus adapters | `code/baselines/densetransformer_3dino/` and `code/eviko_conv/` | project family; report separately from generic PEFT baselines |
 
 The seven standard methods in the current 80 GB queue are raw VPT, ViT-LoRA,
-AdaptFormer, DVPT, EVP(FFT), SSF, and ConvPass. All use the native 3DINO
+Adaptformer, DVPT, EVP(FFT), SSF, and Convpass. All use the native 3DINO
 checkpoint, `ijepa_r1`, and seeds 42–46. This is a new run lineage and does not
 reuse seed-42 metrics from the separate 20 GB server.
 
-The existing native 3DINO SSF/ConvPass implementations are distinct from the
+The existing native 3DINO SSF/Convpass implementations are distinct from the
 older ViT-B implementations. Their names must include the backbone, for
 example `native_3dino_ssf` versus `vitb_imagenet_ssf`.
 
@@ -113,10 +113,10 @@ Run the complete matrix below. Method code lives in
 |---|---|---|---|
 | Raw VPT-Deep | prompts at all 24 blocks; 8 prompts, prompt dim 64 | 42–46 | `3dino_vpt_r1` |
 | LoRA | rank 4, alpha 4 on Q/V in all blocks | 42–46 | `3dino_lora_r1` |
-| AdaptFormer | bottleneck 64 at all blocks | 42–46 | `3dino_adaptformer_r1` |
+| Adaptformer | bottleneck 64 at all blocks | 42–46 | `3dino_adaptformer_r1` |
 | DVPT | 50 prompts, latent dim 20, per-block shared MLP | 42–46 | `3dino_dvpt_r1` |
 | EVP (FFT) | scale factor 4, frequency parameter 0.25 | 42–46 | `3dino_evp_fft_r1` |
-| ConvPass | conv bottleneck 16, pre/post bypasses | 42–46 | `3dino_convpass_r1` |
+| Convpass | conv bottleneck 16, pre/post bypasses | 42–46 | `3dino_convpass_r1` |
 | SSF | scale/shift across patch, block and final features | 42–46 | `3dino_ssf_r1` |
 
 Use `/network-volume/hungph/data/unified_xray_mri_label.csv`, MRI root
@@ -174,7 +174,7 @@ solo timing/memory probe followed by an N-way probe. Admit N only if:
 - no sustained disk `iowait` or read-latency increase indicates input thrash.
 
 EVP-FFT stays serial unless a dedicated I/O benchmark admits a pair. The queue
-tests VPT+LoRA, AdaptFormer+DVPT, and ConvPass+SSF as two-session candidates;
+tests VPT+LoRA, Adaptformer+DVPT, and Convpass+SSF as two-session candidates;
 it does not increase above two sessions in this run batch.
 
 Operationally, an N-process pilot can reduce wall-clock time, but it does not

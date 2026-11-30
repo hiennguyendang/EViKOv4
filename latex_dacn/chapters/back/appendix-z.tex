@@ -1,0 +1,144 @@
+\chapter{Phân tích prompt DA-VPT: ý nghĩa thị giác và nhận biết phân phối theo lớp}
+\label{app:davpt-explainability}
+
+\noindent\textit{Phụ lục này khảo sát cách prompt DA-VPT liên hệ với đặc trưng và lớp KL, đồng thời tổng hợp các phép thử che prompt để làm rõ vai trò của từng prompt.}\par\vspace{0.6em}
+
+Phân tích này tập trung vào ba câu hỏi: các prompt DA-VPT chú ý đến vùng nào trong ảnh MRI; prompt có biểu hiện gắn với lớp KL được chỉ định hay không; và việc che prompt làm thay đổi hiệu năng phân loại như thế nào. Thí nghiệm dùng DA-VPT B2 với năm prompt, trên năm seed 42--46. Prompt có chỉ số $c$ được gán cho lớp KL$c$ theo thiết kế Proxy-Anchor. Các kết quả full-test là phân tích chẩn đoán trên test split đã được xem trong những lượt đánh giá trước, không phải xác nhận độc lập trên một tập giữ kín mới.
+
+\section{Trực quan hóa attention của prompt}
+
+Hình~\ref{fig:davpt-prompt-attention} minh họa attention từ từng prompt đến các patch ảnh ở khối Transformer cuối, trên cùng một ca validation có nhãn KL2. Có thể thấy P0, P1 và P2 tạo các vùng phản hồi mạnh tương đối tập trung; P3 và P4 có phân bố rộng hơn ở một số mặt phẳng. Dù vị trí và độ tập trung khác nhau, các bản đồ vẫn có vùng chồng lấp. Điều này gợi ý các prompt không phải những bản sao giống hệt nhau, nhưng cũng không truy vấn các vùng hoàn toàn tách biệt.
+
+Phân tích trên toàn bộ ca test lượng hóa mức tập trung bằng chênh lệch tỷ trọng attention có điều kiện trong 10\% patch nổi bật nhất của prompt được gán so với trung bình bốn prompt còn lại. Bảng~\ref{tab:davpt-attention-concentration} tổng hợp kết quả tại block cuối. Giá trị dương nghĩa là attention của prompt được gán tập trung hơn tương đối vào nhóm patch nổi bật; giá trị âm nghĩa là phân bố rộng hơn.
+
+Các lớp tạo thành hai xu hướng khá rõ: prompt KL1/KL2 dồn nhiều trọng số tương đối hơn vào nhóm patch nổi bật, còn prompt KL3/KL4 phân bố rộng hơn; KL0 chưa có hướng ổn định. Mẫu hình này bổ sung cho hình minh họa, nhưng không cho biết các patch ấy tương ứng với vùng giải phẫu nào.
+
+Các bản đồ được chuẩn hóa có điều kiện trên patch key, nên chỉ cho thấy phân bố tương đối giữa các patch; chúng không biểu thị tổng attention hay xác định vị trí tổn thương. Trên toàn bộ test, bản đồ block 23 có độ ổn định giữa seed cao nhất trong các block được khảo sát (Spearman $0{,}598$, overlap top-10\% là $0{,}549$), nhưng mức trùng lặp vẫn một phần; các block 6 và 12 thấp hơn rõ rệt. Vì vậy, xu hướng cuối mạng có thể tái hiện tương đối, song không nên xem một bản đồ đơn lẻ là lời giải thích ổn định về giải phẫu.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{graphics/results/davpt_prompt_attention_kl2_seed42.png}
+  \caption{Attention từ năm prompt đến các patch ảnh tại khối Transformer cuối trên một ca MRI validation KL2. Mỗi hàng tương ứng với một prompt được gán cho một lớp KL.}
+  \label{fig:davpt-prompt-attention}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Chênh lệch tỷ trọng attention có điều kiện trong top-10\% patch của prompt được gán so với trung bình bốn prompt còn lại tại block 23 trên tập test.}
+  \label{tab:davpt-attention-concentration}
+  \begin{tabular}{cc}
+    \toprule
+    Lớp KL / prompt & Chênh lệch khối lượng\\
+    \midrule
+    KL0 / P0 & $-0{,}038$\\
+    KL1 / P1 & $+0{,}122$\\
+    KL2 / P2 & $+0{,}153$\\
+    KL3 / P3 & $-0{,}094$\\
+    KL4 / P4 & $-0{,}167$\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+
+Trong Hình~\ref{fig:davpt-prompt-attention}, phản hồi của P2 trên ca KL2 có vẻ tập trung hơn một số prompt khác, phù hợp với xu hướng tập trung cao hơn của prompt KL2 trong thống kê toàn tập. Sự tương ứng này chỉ giúp nối minh họa với xu hướng định lượng; một ca không đại diện cho toàn bộ bệnh nhân KL2, và hình dạng trên ba mặt phẳng không cho biết patch nằm tại mô hay tổn thương nào.
+
+\FloatBarrier
+
+\section{Mối liên hệ giữa prompt và lớp KL được gán}
+
+Bảng~\ref{tab:davpt-prompt-class-metrics} tóm tắt mức liên hệ giữa prompt được gán và đặc trưng của từng lớp trên 1.636 ca test, lấy trung bình qua năm seed. $\Delta$ cosine là cosine của prompt được gán trừ trung bình cosine của bốn prompt còn lại; AUROC là one-vs-rest theo điểm cosine của prompt được gán; Top-1 khớp lớp là tỷ lệ prompt có cosine cao nhất trùng nhãn thật; $\rho$ Spearman là tương quan giữa cosine margin của prompt được gán so với prompt cạnh tranh mạnh nhất và biên logit nền của lớp thật.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Mức liên hệ giữa prompt được gán và lớp KL trên tập test, trung bình qua năm seed.}
+  \label{tab:davpt-prompt-class-metrics}
+  \begin{tabular}{lcccc}
+    \toprule
+    Lớp / prompt & $\Delta$ cosine & AUROC OvR & Top-1 khớp lớp (\%) & $\rho$ Spearman \\
+    \midrule
+    KL0 / P0 & 0,158 & 0,906 & 92,8 & 0,949 \\
+    KL1 / P1 & 0,048 & 0,741 & 15,3 & 0,853 \\
+    KL2 / P2 & 0,100 & 0,865 & 62,4 & 0,915 \\
+    KL3 / P3 & 0,303 & 0,965 & 66,4 & 0,940 \\
+    KL4 / P4 & 0,397 & 0,992 & 68,0 & 0,911 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Độ khớp trong không gian đặc trưng không đồng đều giữa các lớp. KL3 và KL4 có chênh lệch cosine lớn nhất (0,303 và 0,397), đi cùng AUROC cao (0,965 và 0,992); KL0 và KL2 cũng có tín hiệu phân biệt, còn KL1 yếu nhất với chênh lệch 0,048 và AUROC 0,741. Vì KL4 chỉ có 50 ca, các chỉ số của lớp này cần được đọc cùng quy mô mẫu nhỏ.
+
+Tỷ lệ Top-1 cho thấy prompt có điểm cosine cao nhất trùng lớp thật ở 92,8\% ca KL0, nhưng chỉ 15,3\% ca KL1; KL2--KL4 nằm trong khoảng 62,4--68,0\%. Ở KL1, prompt P0 đứng đầu ở 64,1\% ca và P2 ở 20,4\%, trong khi P1 chỉ ở 15,3\%. KL3 và KL4 cũng thường chọn prompt của lớp kề: P2 đứng đầu ở 25,5\% ca KL3, còn P3 ở 31,6\% ca KL4. Đây là phép chọn prompt theo điểm cosine, không phải ma trận nhầm lẫn của bộ phân loại cuối.
+
+Tương quan Spearman từ 0,853 đến 0,949 cho thấy trong từng lớp, ca có khoảng cách cosine lớn hơn giữa prompt được gán và prompt cạnh tranh thường cũng có biên logit thật lớn hơn. Kết quả này liên kết mức tách biệt của prompt với độ chắc chắn tương đối của bộ phân loại, nhưng hai đại lượng đều được tính từ cùng mô hình và cùng biểu diễn. Vì vậy, đây là tương quan mô tả, không chứng minh prompt gây ra biên logit lớn hơn hay prompt được gán là thành phần duy nhất quyết định lớp.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{graphics/results/davpt_prompt_class.pdf}
+  \caption{Quan hệ giữa lớp KL thật và prompt có cosine cao nhất.}
+  \label{fig:davpt-prompt-class-relation}
+\end{figure}
+\FloatBarrier
+\clearpage
+
+\section{Hiệu năng khi che prompt}
+
+Che prompt được thực hiện bằng cách chặn prompt đó khỏi các vị trí key/value trong cơ chế tự chú ý ở cả 24 khối Transformer; trọng số mô hình không được cập nhật. Lượt chạy lại full-test với eval batch 4 cho baseline Accuracy trung bình $67{,}152\%$ (SD $0{,}566$ điểm phần trăm), gần với trung bình từ các file đánh giá đã lưu. Khi che riêng từng prompt, Accuracy tổng thể tăng trung bình từ $0{,}024$ đến $0{,}159$ điểm phần trăm; che cả năm prompt tăng $0{,}073$ điểm phần trăm (SD giữa seed $0{,}152$). Các thay đổi nhỏ này không cho thấy prompt là điều kiện cần để duy trì Accuracy tổng thể, cũng không đủ để kết luận việc bỏ prompt cải thiện mô hình.
+
+Việc Accuracy tổng thể gần như không đổi không đồng nghĩa các dự đoán giữ nguyên: che cả năm prompt làm đổi $4{,}108\%$ nhãn dự đoán. Trung bình qua seed, QWK thay đổi từ $0{,}8174$ lên $0{,}8202$ và Macro-F1 từ $61{,}56\%$ lên $62{,}34\%$. Một số ca chuyển từ đúng sang sai trong khi số khác chuyển từ sai sang đúng; các token CLS và patch vẫn có thể duy trì nhiều đường thông tin trong checkpoint đã huấn luyện. Phép can thiệp chỉ đo độ nhạy tức thời của checkpoint, không cho biết mô hình sẽ học ra sao nếu được huấn luyện từ đầu mà thiếu prompt.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Thay đổi Accuracy trong từng lớp khi che prompt được gán cho lớp đó trên tập test, trung bình và độ lệch chuẩn qua năm seed.}
+  \label{tab:davpt-test-class-masking}
+  \begin{tabular}{lcc}
+    \toprule
+    Lớp thật / prompt bị che & Số ca & $\Delta$ Acc(pp) \\
+    \midrule
+    KL0 / P0 & 636 & $+0{,}25 \pm 0{,}34$ \\
+    KL1 / P1 & 296 & $-0{,}61 \pm 1{,}38$ \\
+    KL2 / P2 & 440 & $-0{,}09 \pm 0{,}38$ \\
+    KL3 / P3 & 214 & $+0{,}09 \pm 1{,}60$ \\
+    KL4 / P4 & 50 & $+0{,}80 \pm 1{,}79$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{graphics/results/masking_summary.pdf}
+  \caption{Quan hệ giữa lớp KL thật và prompt có cosine cao nhất.}
+  \label{fig:davpt-prompt-class-relation}
+\end{figure}
+\FloatBarrier
+
+Trên test, che P1 làm Accuracy KL1 giảm nhiều nhất; các lớp còn lại thay đổi ít. Quy mô từng lớp giúp đọc các mức chênh lệch này thận trọng hơn: với 50 ca KL4, chỉ một dự đoán đổi đã tương ứng 2 điểm phần trăm Accuracy; mức tăng trung bình +0,80 điểm và độ lệch chuẩn 1,79 điểm vì vậy chưa cho thấy cải thiện ổn định. Ở KL1, mức giảm trung bình 0,61 điểm tương đương khoảng hai ca trong mỗi lần đánh giá 296 ca, nhỏ hơn độ lệch chuẩn 1,38 điểm. Mức giảm KL1 là tín hiệu đáng theo dõi, nhưng biến thiên giữa seed cho thấy chưa thể kết luận prompt P1 luôn cần thiết.
+
+Trong lượt che đồng thời cả năm prompt, recall trung bình theo lớp thay đổi lần lượt $-0{,}3$, $+2{,}0$, $-0{,}6$, $-0{,}4$ và $+2{,}0$ điểm phần trăm từ KL0 đến KL4. Hai mức tăng ở KL1 và KL4 đi cùng giảm nhẹ ở các lớp khác; riêng KL4 chỉ có 50 ca nên mức tăng 2 điểm tương ứng xấp xỉ một ca trên mỗi seed trung bình. Cùng với biến thiên theo seed và các thay đổi QWK/Macro-F1 nhỏ, kết quả này cho thấy masking làm dịch chuyển một số dự đoán giữa các lớp, nhưng chưa chứng minh lợi ích ổn định hay vai trò cần thiết của từng prompt.
+
+\subsubsection*{Đối chiếu prompt được gán với các prompt còn lại}
+Để kiểm tra prompt được gán có đóng góp đặc hiệu cho lớp hay không, ta lấy hiệu ứng che prompt đó trừ trung bình hiệu ứng che bốn prompt còn lại trên cùng lớp. Bảng~\ref{tab:davpt-matched-prompt-specificity} trình bày chênh lệch trên biên logit lớp thật và Accuracy. Vì hiệu ứng Accuracy được tính bằng Accuracy sau khi che trừ Accuracy nền, chênh lệch đặc hiệu âm có nghĩa việc che prompt được gán làm giảm Accuracy nhiều hơn trung bình khi che các prompt khác; dấu dương biểu thị mức giảm ít hơn hoặc mức tăng lớn hơn.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Tính đặc hiệu của hiệu ứng che prompt được gán so với che các prompt còn lại.}
+  \label{tab:davpt-matched-prompt-specificity}
+  \begin{tabular}{lcc}
+    \toprule
+    Lớp thật & Seed dương & $\Delta$ Acc đặc hiệu(pp) \\
+    \midrule
+    KL0 & 3/5 & $+0{,}22$ \\
+    KL1 & 1/5 & $-0{,}96$ \\
+    KL2 & 2/5 & $+0{,}07$ \\
+    KL3 & 3/5 & $+0{,}33$ \\
+    KL4 & 4/5 & $-0{,}20$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Ở KL1, chênh lệch Accuracy đặc hiệu -0,96 điểm cho thấy việc che P1 gây bất lợi cho lớp này nhiều hơn trung bình khi che bốn prompt còn lại. Tuy nhiên, điều đó không đồng nghĩa P1 là prompt có điểm tương đồng cao nhất cho phần lớn ca KL1: phép so khớp đặc trưng chọn P1 cao nhất chỉ ở 15,3\% ca, đứng đầu là P0. Hai kết quả không mâu thuẫn vì chúng đo hai khía cạnh khác nhau. Điểm cosine đo prompt nào gần đặc trưng patch của bệnh nhân hơn; phép che đo dự đoán của mô hình hiện tại nhạy đến đâu khi một đường tương tác bị chặn. Một prompt không đứng đầu về độ gần vẫn có thể ảnh hưởng đến biên quyết định, nhất là ở vùng giao thoa giữa các lớp.
+
+Các lớp còn lại không cho thấy một mẫu hình đặc hiệu nhất quán. Chênh lệch Accuracy đặc hiệu dương ở KL0, KL2 và KL3, nghĩa là che prompt được gán ít bất lợi hơn (hoặc có lợi hơn) so với che trung bình các prompt khác; ở KL4 chênh lệch hơi âm nhưng nhỏ. Bởi vậy, dấu của một giá trị trung bình không đủ để khẳng định quan hệ chức năng ổn định.

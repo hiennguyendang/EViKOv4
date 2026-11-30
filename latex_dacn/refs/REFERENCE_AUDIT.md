@@ -4,14 +4,14 @@ The bibliography was selected for direct relevance to the current work:
 
 - KL grading and MRI context: Kellgren & Lawrence; Roemer et al.; Peterfy et al.; Guida et al.
 - Transformer and 2D-to-3D transfer: ViT; I3D as a kernel-inflation precedent; 3DINO.
-- PEFT and prompt learning: VPT; LoRA; AdaptFormer; ConvPass; DA-VPT; DVPT; EVP; SSF; CBAM.
+- PEFT and prompt learning: VPT; LoRA; Adaptformer; Convpass; DA-VPT; DVPT; EVP; SSF; CBAM.
 - Cross-layer information flow and CNN baselines: DenseNet; DenseFormer; ResNet; MoCo.
 - Metric learning and prediction combination: Proxy Anchor; Cohen's agreement coefficient; Hanley & McNeil; Dietterich; Wolpert.
 - Additional knee-MRI, volumetric-pretraining, prompting, and medical-Transformer context was selected from reference lists in the supplied predecessor and method papers. The predecessor papers themselves remain excluded.
 
 ## Crossref checks
 
-The DOI-bearing records below were checked through the Crossref works API for title, authors, year, venue, pagination and DOI. Crossref did not provide an abstract field for many records; the local PDFs supplied with the project were used to confirm the research role and terminology for 3DINO, DA-VPT, DVPT, ConvPass and DenseFormer.
+The DOI-bearing records below were checked through the Crossref works API for title, authors, year, venue, pagination and DOI. Crossref did not provide an abstract field for many records; the local PDFs supplied with the project were used to confirm the research role and terminology for 3DINO, DA-VPT, DVPT, Convpass and DenseFormer.
 
 | Reference key | Crossref record checked |
 |---|---|
@@ -59,7 +59,7 @@ The DOI-bearing records below were checked through the Crossref works API for ti
 
 The report currently contains 45 distinct bibliography records, and all 45 are cited in Chapters 1--2. The 18 additions above were selected for relevance to knee MRI/OA, volumetric medical imaging, 2D-to-3D/3D Transformer context, self-supervised pretraining, or prompt learning. For `pedoia2018cnn`, Crossref records online publication in 2018 and print publication in 2019; the BibTeX year follows the 2019 volume 49, issue 2 citation.
 
-Crossref confirms the DenseNet CVPR 2017 page range as 2261--2269; the earlier draft had an incorrect range and has been corrected. The SSF record confirms pages 109--123. ConvPass is indexed with both the ECAI 2024 event and the *Frontiers in Artificial Intelligence and Applications* series (IOS Press); the BibTeX entry retains both fields. DenseFormer metadata uses the NeurIPS 2024 record, not an unrelated paper with the same name. The 2D-to-3D I3D paper uses DOI 10.1109/CVPR.2017.502 and pages 4724--4733.
+Crossref confirms the DenseNet CVPR 2017 page range as 2261--2269; the earlier draft had an incorrect range and has been corrected. The SSF record confirms pages 109--123. Convpass is indexed with both the ECAI 2024 event and the *Frontiers in Artificial Intelligence and Applications* series (IOS Press); the BibTeX entry retains both fields. DenseFormer metadata uses the NeurIPS 2024 record, not an unrelated paper with the same name. The 2D-to-3D I3D paper uses DOI 10.1109/CVPR.2017.502 and pages 4724--4733.
 
 LoRA and MoCo v2 are cited by their arXiv identifiers because Crossref title/DOI queries did not return an exact DOI-bearing record for these works. Their author lists, titles, and identifiers were checked against the arXiv records; no DOI is invented. The Vision Transformer paper is cited by its ICLR proceedings record and arXiv identifier because no Crossref DOI is available. Crossref did not provide abstracts for several proceedings records; supplied PDFs were used to confirm method descriptions where available.
 

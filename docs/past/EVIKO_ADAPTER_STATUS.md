@@ -2,7 +2,7 @@
 
 > **Mục đích:** (Phần 1) chốt rõ upgrade nào **ĐÃ LÀM / CHƯA LÀM** trong menu `EVIKO_ADAPTER_UPGRADES.md`,
 > đối chiếu trực tiếp với code `code/eviko_conv/`. (Phần 2) danh sách kỹ thuật adapter **mới 2024–2026**
-> đáng thử, kể cả hướng **đập-đi-xây-lại** (không bắt buộc giữ ConvPass/DenseBus).
+> đáng thử, kể cả hướng **đập-đi-xây-lại** (không bắt buộc giữ Convpass/DenseBus).
 >
 > Audit code: 2026-07-09. Mốc so mọi run = **QWK/acc 65.71%** (trần label-noise ~0.81 QWK).
 > Nguyên tắc: KHÔNG chạy đua accuracy tuyệt đối → nhắm **QWK/MAE/calibration + story (đóng góp có kiểm
@@ -19,7 +19,7 @@ Mọi upgrade Tier-1 đều đã code + wire vào CLI flag, **mặc định = h�
 
 | Exp | Cơ chế | Flag | Vị trí code (đã verify) | Trạng thái |
 |---|---|---|---|---|
-| **E1** | scaling factor `s` học được (ConvPass) | `--adapter_scale 0.1` / `--adapter_scale_learn` | `config.py:43-44`; `adapters.py:185-190` (param/buffer) + `:246` (`up*self.scale`) | ✅ |
+| **E1** | scaling factor `s` học được (Convpass) | `--adapter_scale 0.1` / `--adapter_scale_learn` | `config.py:43-44`; `adapters.py:185-190` (param/buffer) + `:246` (`up*self.scale`) | ✅ |
 | **E2** | Mona scaled-LayerNorm input `x̂=s₁·LN(x)+s₂·x` | `--adapter_in_ln` | `config.py:45`; `adapters.py:191-196` + forward `:219-221` | ✅ |
 | **E3** | distance-weighted ordinal loss `CE + Σ Pₖ(k−y)²` | `--loss ordinal_ce` | `losses.py:52-66` (`ordinal_ce_loss`) + `build_criterion:78-80` | ✅ |
 | **E4** | conv multi-kernel thật 3/5/7 (Mona) | `--conv_mode multikernel` | `config.py:41`; `adapters.py:82-83,95` | ✅ |
@@ -98,7 +98,7 @@ bỏ qua cấu hình phi-chuẩn (`adapters.py:124-125`). Chỉ nhánh mặc đ�
 
 ---
 
-### 2.1 PEFT / adapter thị giác mới (ngoài ConvPass/Mona/RepAdapter)
+### 2.1 PEFT / adapter thị giác mới (ngoài Convpass/Mona/RepAdapter)
 
 - **Mona** — [2408.08345] (CVPR 2025). ✅✅ Xác nhận: 3 DWConv 3/5/7 average + scaled-LN input `s₁·LN(x)+s₂·x`.
   → **Bạn đã port (E2,E4).** Không mới với bạn nữa; giữ làm mốc.
@@ -106,7 +106,7 @@ bỏ qua cấu hình phi-chuẩn (`adapters.py:124-125`). Chỉ nhánh mặc đ�
   **sparse mixture-of-adapters + shared params động**. ⚠️ *"3D" của họ là **point-cloud** (1.88% param), KHÔNG
   phải voxel MRI* → hiệu quả **không chuyển thẳng** sang volumetric. *Fit: trung bình. Redesign.*
 - **Fair PEFT benchmark** — [2409.16434]. ✅✅ *"Với implement + tune công bằng, đa số PEFT method (VPT,
-  Adapter, AdaptFormer, ConvPass, RepAdapter, BitFit, LoRA, SSF, FacT…) cho kết quả tương đương."* → **Đây là
+  Adapter, Adaptformer, Convpass, RepAdapter, BitFit, LoRA, SSF, FacT…) cho kết quả tương đương."* → **Đây là
   lá chắn phương pháp**: mọi ablation của bạn phải tune công bằng `s`/lr/wd. *Fit: bắt buộc đọc.*
 - **RepAdapter reparam** — [2402.02242]. ✅✅ merge adapter → 0 chi phí infer (bạn đã biết; M3, bị chặn bởi
   phi-tuyến).
@@ -208,7 +208,7 @@ bỏ qua cấu hình phi-chuẩn (`adapters.py:124-125`). Chỉ nhánh mặc đ�
 
 > **Kết luận chiến lược:** đừng đập-đi-xây-lại vội. Bốn thứ đáng làm **ngay** đều **rẻ và drop-in** (soft-label,
 > ORCU, attentive-fusion baseline, dual-head) — chúng đánh đúng trục "QWK/calibration + framing" mà không cần bỏ
-> ConvPass/DenseBus. Redesign (Mamba/frequency) chỉ nên khi (a) đã tune công bằng theo [2409.16434] mà Δ vẫn yếu,
+> Convpass/DenseBus. Redesign (Mamba/frequency) chỉ nên khi (a) đã tune công bằng theo [2409.16434] mà Δ vẫn yếu,
 > **và** (b) có bằng chứng nhánh mới thắng trên chính data KL của bạn. Nhớ: **trần ~0.81 QWK là của dataset**, mọi
 > hướng ở đây nhắm QWK/MAE/calibration/story — không hứa nhảy accuracy.
 

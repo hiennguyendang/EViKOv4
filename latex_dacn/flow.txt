@@ -33,7 +33,7 @@
 
 6. Giới thiệu EViKO như cách phối hợp các vai trò đó. 
 - Backbone ViT được đóng băng. 
-- Adapter CNN 3D trước lớp attention điều chỉnh đặc trưng theo kênh; adapter sau lớp attention tinh chỉnh cấu trúc không gian - lấy cảm hứng từ ConvPass. 
+- Adapter CNN 3D trước lớp attention điều chỉnh đặc trưng theo kênh; adapter sau lớp attention tinh chỉnh cấu trúc không gian - lấy cảm hứng từ Convpass. 
 - DenseBus weighted sum truyền ngữ cảnh adapter giữa các tầng - lấy cảm hứng từ DenseFormer. 
 - Deep visual prompt tham gia attention và nhận metric guidance giúp khai thác đặc trưng hiệu quả hơn - lấy cảm hứng từ DA-VPT. 
 => Mỗi thành phần xử lý một phần khác nhau của việc thích nghi.
@@ -41,7 +41,7 @@
 7. Đặt câu hỏi ensemble. 
 - Accuracy đơn lẻ không cho biết các mô hình mắc lỗi trên cùng bệnh nhân hay ở những ca khác nhau, và liệu chúng có bổ trợ lẫn nhau.
 - Dùng chín learner thuộc Full Fine-Tuning, PEFT và EViKO; tìm trên 502 tập hợp mô hình với bốn cách voting và bốn meta-learner, tổng cộng 4.016 cấu hình.
-- Kết quả được nêu là soft-mean gồm DenseNet-121, ResNet-18, AdaptFormer và EViKO đạt 68,29% test accuracy.
+- Kết quả được nêu là soft-mean gồm DenseNet-121, ResNet-18, Adaptformer và EViKO đạt 68,29% test accuracy.
 => Kết hợp các góc nhìn khác nhau giúp khắc phục hiệu quả điểm mù của từng mô hình riêng lẻ
 
 8. Nêu 3 contribution. 

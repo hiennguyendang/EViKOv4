@@ -9,7 +9,7 @@ The active post-PEFT queue now has **40 runs**, capped at **3 concurrent
 trainers** with NW6/EW3 per trainer. All ImageNet ViT-L runs and their preflight
 were removed from this queue. Four 3DINO DenseBus concat + DA-VPT B2 runs
 (seeds 43–46) initially replaced those slots; seed 42 has now been added for a
-five-seed group. Four 3DINO AdaptFormer + DA-VPT B2 runs (seeds 43–46) extend
+five-seed group. Four 3DINO Adaptformer + DA-VPT B2 runs (seeds 43–46) extend
 the existing seed-42 hybrid.
 
 ## Requested queue
@@ -20,9 +20,9 @@ the existing seed-42 hybrid.
 | ResNet18 MoCo linear probe | 1 | 42 | `resnet_moco/resnet18_moco_linear_seed42` |
 | ResNet18 MoCo partial fine-tuning (layer4 + head) | 1 | 42 | `resnet_moco/resnet18_moco_partial_ft_seed42` |
 | ResNet18 MoCo full fine-tuning | 5 | 42–46 | `resnet_moco/resnet18_moco_full_ft_seed*` |
-| Native 3DINO ConvPass + DA-VPT B2 hybrid | 5 | 42–46 | `native_3dino/3dino_convpass_davpt_b2_r1_seed*` |
+| Native 3DINO Convpass + DA-VPT B2 hybrid | 5 | 42–46 | `native_3dino/3dino_convpass_davpt_b2_r1_seed*` |
 | Native 3DINO LoRA + DA-VPT B2 hybrid | 1 | 42 | `native_3dino/3dino_lora_davpt_b2_r1_seed42` |
-| Native 3DINO AdaptFormer + DA-VPT B2 hybrid | 5 | 42–46 | `native_3dino/3dino_adaptformer_davpt_b2_r1_seed*` |
+| Native 3DINO Adaptformer + DA-VPT B2 hybrid | 5 | 42–46 | `native_3dino/3dino_adaptformer_davpt_b2_r1_seed*` |
 | Native 3DINO SSF + DA-VPT B2 hybrid | 1 | 42 | `native_3dino/3dino_ssf_davpt_b2_r1_seed42` |
 | Native 3DINO no-adapter + DA-VPT B2 | 5 | 42–46 | `native_3dino/3dino_no_adapter_davpt_b2_r1_seed*` |
 | Native 3DINO DenseBus weighted sum | 5 | 42–46 | `native_3dino/3dino_densebus_weighted_sum_r1_seed*` |
@@ -43,7 +43,7 @@ Controller: `code/run_post_peft_research_queue_47.sh` (the filename is retained;
 the controller's task total is now 40). The current 35-run controller is allowed
 to finish first; a chained continuation reruns its completion checks, preserves
 completed outputs, and then launches the new DenseBus seed-42 run and four
-AdaptFormer seeds. Snapshot:
+Adaptformer seeds. Snapshot:
 `output/server_80gb_20261008/queue_control/post_peft_r1_20261010/source_snapshots/run_post_peft_research_queue_40_no_vitl_plus_adaptformer_20261012.sh`.
 Continuation launcher:
 `output/server_80gb_20261008/queue_control/post_peft_r1_20261010/continue_with_adaptformer_after_35.sh`.
@@ -82,10 +82,10 @@ seed list is 42, 43 and 44.
 
 ## Native 3DINO and MoCo notes
 
-- The native 3DINO ConvPass + DA-VPT B2 group uses five prompts/proxies,
+- The native 3DINO Convpass + DA-VPT B2 group uses five prompts/proxies,
   `beta=lambda=.05`, mean-pool metric guidance on the last block, task gradient
-  to prompts, a CLS head and native ConvPass residuals before and after each
-  block. LoRA, AdaptFormer and SSF seed-42 hybrids apply feature-space PEFT
+  to prompts, a CLS head and native Convpass residuals before and after each
+  block. LoRA, Adaptformer and SSF seed-42 hybrids apply feature-space PEFT
   branches alongside DA-VPT's raw deep prompts. VPT and DVPT are not combined
   with DA-VPT B2 in this queue because they add another prompt-token mechanism.
 - Five no-adapter native 3DINO DA-VPT B2 runs use seeds 42–46, five raw

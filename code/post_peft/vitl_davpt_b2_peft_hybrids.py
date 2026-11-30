@@ -10,8 +10,8 @@ from baselines.densetransformer.src.model import (
     semantic_proxy_anchor_loss,
 )
 from baselines.densetransformer_3dino.src.native_peft import (
-    AdaptFormerAdapter,
-    ConvPassAdapter,
+    AdaptformerAdapter,
+    ConvpassAdapter,
     NativeEVPPromptGenerator,
     SSFBlockParams,
     _LoRAQKV,
@@ -78,15 +78,15 @@ class ViTLPEFTDAVPTB2(UnifiedVisionTransformer):
                 attention.to_qkv = _LoRAQKV(attention.to_qkv, self.dim, rank=4, alpha=4)
         elif method == "adaptformer":
             self.peft_adapters = nn.ModuleList(
-                [AdaptFormerAdapter(self.dim, down_dim=64) for _ in range(self.transformer.depth)]
+                [AdaptformerAdapter(self.dim, down_dim=64) for _ in range(self.transformer.depth)]
             )
         elif method == "convpass":
             grid_size = tuple(int(value) for value in self.patch_size)
             self.convpass_pre = nn.ModuleList(
-                [ConvPassAdapter(self.dim, 16, grid_size) for _ in range(self.transformer.depth)]
+                [ConvpassAdapter(self.dim, 16, grid_size) for _ in range(self.transformer.depth)]
             )
             self.convpass_post = nn.ModuleList(
-                [ConvPassAdapter(self.dim, 16, grid_size) for _ in range(self.transformer.depth)]
+                [ConvpassAdapter(self.dim, 16, grid_size) for _ in range(self.transformer.depth)]
             )
         elif method == "evp_fft":
             patch = (self.frame_patch_size, self.image_patch_size, self.image_patch_size)

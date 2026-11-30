@@ -11,7 +11,7 @@ open issues. It is not part of the rendered thesis.
 - The report follows `latex_dacn/sample_template` and the three reports in
   `latex_dacn/sample_report`.
 - In report/paper prose, spell the method **Adaptformer**. Preserve the canonical
-  paper-title capitalization `AdaptFormer` in bibliography metadata.
+  paper-title capitalization `Adaptformer` in bibliography metadata.
 - Build intermediates belong in `latex_dacn/build/`; the directory is ignored
   by Git. The final PDF is `latex_dacn/main.pdf`.
 - The current report draft is in Vietnamese. Use clear academic wording and
@@ -405,7 +405,7 @@ this discrepancy here.
 
 - In manuscript prose, method lists, and result tables in both LaTeX deliverables,
   write the method name as `Convpass` (lowercase `p`). Keep the cited paper's
-  title capitalization `ConvPass` in bibliography metadata for citation accuracy.
+  title capitalization `Convpass` in bibliography metadata for citation accuracy.
 
 ## 2026-11-19 Result tables from the experiment report
 
@@ -493,3 +493,41 @@ this discrepancy here.
 - Added a compact five-grade table in B.1 comparing each assigned prompt's conditional top-10% patch-attention share with the other prompts. The discussion distinguishes relative concentration from total attention, describes partial cross-seed overlap, and explains how prompt-to-patch attention can affect the CLS-only head through shared MHSA.
 - Expanded B.3 to distinguish prediction changes from Accuracy changes, explain class-support granularity for KL1/KL4, define the matched-versus-other masking contrast, and interpret the different alignment and masking signals for KL1 and KL4. Added the softmax renormalization effect of masking prompt key/value columns and retained the limits of fixed-checkpoint, previously inspected test-set analysis.
 - Rebuilt `latex_dacn/main.pdf` successfully (63 pages) and visually checked Appendix B, printed pages 46–52. The new attention table and masking discussion render without clipping; LaTeX reports no unresolved references or citations.
+
+## 2026-11-22 OAI dataset source in Chapter 2
+
+- Added a paragraph to Chapter 2 identifying the project MRI DESS volumes and
+  KL labels as OAI-derived, describing OAI as a 4,796-participant multicenter
+  longitudinal study, linking its public NDA portal, and citing Yeoh et al.
+  (2023), who used 400 baseline DESS volumes from 400 OAI participants for 3D
+  transfer-learning experiments. The Yeoh record was checked against Crossref
+  (DOI `10.3389/fbioe.2023.1164655`).
+- Clarified that the project's 8,149 count refers to MRI volume samples across
+  its splits, not 8,149 unique people. Do not copy Yeoh's 400-subject subset or
+  preprocessing details into this report as if they described our experiment.
+- Follow-up provenance check: confirm the exact OAI package/release used by
+  the project and whether train/validation/test separation is grouped by
+  participant, since the OAI cohort is longitudinal and the project count is
+  larger than the cohort's participant count.
+- Rebuilt `latex_dacn/main.pdf` (75 pages) and visually reviewed printed page
+  8; the new paragraph and MRI figure fit without clipping. The Yeoh citation
+  resolves in the bibliography.
+
+## 2026-11-29 Appendix reorganization
+
+- Appendix A now contains, in order: DVPT vs DA-VPT; Adaptformer/Convpass alone versus their DA-VPT hybrids; and the ViT-L/16 2D-to-3D method, protocol, results, and limitations. The former Appendix A ensemble-weight and paired-statistics sections now live in `chapters/back/appendix-c.tex` under a title and introduction matching that content.
+- Chapter 5's PEFT table now keeps the single PEFT baselines and EViKO; the two adapter--DA-VPT rows and detailed comparison are in Appendix A. The setup paragraph points to these appendix comparisons.
+- Keep `appendix-b.tex` excluded from `main.tex` as previously requested. Since `appendix-c.tex` follows Appendix A while Appendix B remains excluded, LaTeX will render that file as the second displayed appendix (B); its filename does not set the displayed letter.
+- Source changes were made on 2026-11-29; no PDF build was requested or run for this reorganization.
+
+## 2026-11-29 Unified single-model results table
+
+- Combined the Full Fine-Tuning and PEFT result tables in Chapter 5 into one comparison table grouped as Full Fine-Tuning, PEFT on 3DINO, and EViKO. The separate discussion paragraphs were consolidated below it.
+- Re-ranked bold and underline formatting across the combined table, not within the former table groups. The adapter--DA-VPT hybrid comparison remains in Appendix A.
+- Source-only edit; PDF was not rebuilt in this change.
+
+## 2026-11-30 Mean ensemble confusion matrices
+
+- Generated element-wise mean raw-count confusion matrices for the Accuracy-leading rows in the current ensemble table: Hybrid w/ EViKO (soft mean, config `adb4472b9a57b1bb`) and PEFT w/ EViKO (hard vote, config `212bcf613dbcba7a`).
+- Used saved test probability caches for seeds 42--46; no model inference was run. Recomputed per-seed Accuracy and QWK matched `test_metrics_by_config_seed.csv` before plotting.
+- Outputs are under `output/local_ensemble_full_12_candidate_reduced_cpu_20261111/group_top80_single_report_20261113/confusion_matrix_gallery/mean_seed42_46/`. Cell annotations show mean count and row percentage; no SD/error bars. Reusable generation script: `code/ensemble/plot_selected_ensemble_mean_confusions.py`.

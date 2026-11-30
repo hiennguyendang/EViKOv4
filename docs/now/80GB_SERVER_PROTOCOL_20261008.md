@@ -168,7 +168,7 @@ measured on this server.
 
 The 80 GB device may support two, three, or four PEFT processes, but this is an
 operational option, not an assumption. On 2026-10-10 the user assigned all
-seven standard PEFT methods to native 3DINO on this server, including ConvPass
+seven standard PEFT methods to native 3DINO on this server, including Convpass
 and SSF. Their prior 20 GB seed-42 metrics remain in the old table and are not
 merged with the new 80 GB lineage. DA-VPT and ViaPT/C3 remain separate project
 families. Do not split a method's seed group across servers without creating a

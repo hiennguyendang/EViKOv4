@@ -249,7 +249,7 @@ weighted-sum row.
 
 ### 3.2 Remaining NOW baselines
 
-10. ConvPass with ViT-B ImageNet-21k, seed `42`.
+10. Convpass with ViT-B ImageNet-21k, seed `42`.
 11. ViT-LoRA with ViT-B ImageNet-21k, seed `42`.
 12. Old / EViKO-v3, seed `42`.
 13. New / DenseTransformer, seeds `42/43/44`.
@@ -269,7 +269,7 @@ Open this section only after Stage 0-4 and the complete NOW queue.
 2. MobileNetV2, seed `42`.
 3. EfficientNet-B0, seed `42`.
 4. Raw VPT-Deep control, seed `42`.
-5. AdaptFormer, seed `42`.
+5. Adaptformer, seed `42`.
 6. DVPT, seed `42`.
 7. EVP, seed `42`.
 8. SSF, seed `42`.
@@ -354,7 +354,7 @@ run's command and hashes match the intended scientific row.
 - I-JEPA Concat and Weighted Sum seeds 43/44.
 - 3DINO legacy Weighted Sum seeds 43–46 and optional R1-control seeds 43/44.
 - Exact legacy-pipeline `ijepa_r1/ours/3dino_densebus_weighted_sum_davpt_b2_c050_seed{42,43,44}` runs remain pending; the existing `winner_davpt` folder is R1 seed 42 and is grouped with R1 seeds 43/44 for live reporting.
-- ConvPass seed 42, ViT-LoRA seed 42, Old/EViKO-v3 seed 42, New/DenseTransformer seeds 42/43/44, 3DINO linear seed 42.
+- Convpass seed 42, ViT-LoRA seed 42, Old/EViKO-v3 seed 42, New/DenseTransformer seeds 42/43/44, 3DINO linear seed 42.
 
 The `output/migration_20gb_20260917/ours/` I-JEPA folders are older duplicates;
 specifically, `ours/ijepa_linear_seed42` and

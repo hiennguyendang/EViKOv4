@@ -803,7 +803,7 @@ Useful source anchors:
   'code/baselines/densetransformer/src/model.py';
 - task/ML gradient routing and checkpoint loop:
   'code/baselines/common/engine.py' and 'code/baselines/common/runner.py';
-- native SSF/ConvPass alternatives:
+- native SSF/Convpass alternatives:
   'code/baselines/densetransformer_3dino/src/native_peft.py';
 - image-token generator/Lite-GRU branch:
   'code/baselines/densetransformer_3dino/src/generator.py';
