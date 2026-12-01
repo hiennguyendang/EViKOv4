@@ -1,15 +1,20 @@
 \section{Experimental Setup}
 \label{sec:experiments}
 
-\subsection{Training protocol and checkpoint selection}
-All reported runs use a physical training batch of eight volumes and an evaluation batch of four, without gradient accumulation, and brain floating-point 16 (BF16) automatic mixed precision (AMP). Models are trained for at most 30 epochs, with patience 10 and early stopping enabled from epoch 25. Optimization uses Adam with initial learning rate $10^{-4}$ and zero weight decay. OneCycleLR uses maximum learning rate $3\times10^{-4}$, $\texttt{pct\_start}=0.2$, initial and final division factors of 10 and 1,000, and a cosine schedule. Gradients are clipped at norm 1. Classification uses focal loss with $\gamma=1.2$. Seeds 42--46 are used for the multi-seed comparisons.
+\subsection{Training and checkpoint selection}
+The primary 3DINO PEFT and supervised CNN comparisons use seeds 42--46. Downstream training uses a physical batch of eight volumes without gradient accumulation; evaluation uses batch size four. We use BF16 automatic mixed precision, four training workers and two evaluation workers, Adam with initial learning rate $10^{-4}$ and zero weight decay, and OneCycleLR with maximum learning rate $3\times10^{-4}$, $\texttt{pct\_start}=0.2$, division factors 10 and 1,000, and cosine annealing. Gradients are clipped to norm 1. Models train for at most 30 epochs with patience 10; early stopping is enabled from epoch 25. Classification uses focal loss with $\gamma=1.2$. The CNN pretraining stage follows the separate MoCo protocol in Section~\ref{sec:materials-and-methods} and uses batch size 10.
 
-Checkpoint selection is based on validation accuracy; test metrics are computed only for the selected checkpoint. Metrics for a model are taken from that same checkpoint rather than mixed across checkpoints. Compute groups used different DataLoader worker counts: the 20-GB runs used 4 training and 2 evaluation workers, while 80-GB full-fine-tuning and PEFT groups used 8/4 and 6/3, respectively. Since workers participate in random augmentation, these groups do not have identical augmentation streams and should not be interpreted as a perfectly controlled hardware-independent comparison. The graphics processing unit (GPU) type, software versions, and exact MoCo pretraining recipe should be completed from the run manifests: \textbf{[compute and pretraining provenance to verify]}.
+The checkpoint for each run is selected by validation Accuracy, and all test metrics for that run are computed from the same selected checkpoint. MoCo pretraining uses only unlabeled training volumes; one seed-42 pretrained checkpoint per CNN architecture is shared across the five supervised fine-tuning seeds. Thus, the reported CNN standard deviations describe downstream fine-tuning variation conditional on a fixed pretrained encoder.
 
-\subsection{Comparison groups}
-Single-model experiments compare the proposed 3DINO adaptation with a no-adapter prompt control, a two-adapter model without DenseBus, weighted-sum DenseBus controls with and without metric-guided prompting, and vanilla dynamic prompts. Full fine-tuning baselines include 3DINO, ViT-L/16, and MoCo v2-style DenseNet-121 and ResNet-18. PEFT baselines include VPT-Deep, LoRA, Adaptformer, DVPT, EVP, SSF, and Convpass. The 2D-to-3D ViT-L/16 pilot consists of six configurations with seed 42 only; it is reported separately from the five-seed 3DINO experiments.
+\subsection{Metrics and paired analysis}
+We report accuracy, quadratic weighted kappa (QWK), macro area under the receiver operating characteristic curve (AUC), and macro F1. For $K=5$ ordered grades, QWK is
+\begin{equation}
+ \begin{aligned}
+ \kappa&=1-\frac{\sum_{i,j}w_{ij}O_{ij}}{\sum_{i,j}w_{ij}E_{ij}},\\
+ w_{ij}&=\left(\frac{i-j}{K-1}\right)^2,
+ \end{aligned}
+ \label{eq:paper-qwk}
+\end{equation}
+where $O$ is the observed confusion matrix and $E_{ij}=n_{i\cdot}n_{\cdot j}/N$ is the expected count under chance agreement~\citep{cohen1960agreement}. Macro AUC is the unweighted mean of five one-versus-rest ROC-AUC scores computed from class probabilities~\citep{hanley1982meaning}. Multi-seed entries are mean $\pm$ sample standard deviation across seeds, not patient-level confidence intervals.
 
-\subsection{Evaluation metrics}
-We report accuracy, quadratic weighted kappa (QWK), macro area under the receiver operating characteristic (ROC) curve (AUC), and macro F1 score (F1). QWK accounts for the ordered distance between grades~\citep{cohen1960agreement}; ROC-AUC is computed from class probabilities~\citep{hanley1982meaning}. Trainable parameter counts are included where available. Multi-seed results are mean $\pm$ sample standard deviation (SD) across seeds, not patient-level confidence intervals. Per-class precision, recall, F1, support, and area under the curve calculated one versus rest (OvR), together with a checkpoint-matched confusion matrix and training curves, remain to be inserted after auditing the corresponding artifacts: \textbf{[class-wise metrics, confusion matrix, and learning curves pending audit]}.
-
-\paperplaceholderwide[3.5cm]{Training and validation loss, validation accuracy, and validation QWK for the primary EViKO configuration, plotted over epochs and summarized across seeds 42--46.}{Learning curves of the primary weighted-sum EViKO configuration.}
+For selected contrasts, we additionally use 10,000 hierarchical paired bootstrap replicates, resampling test subjects as clusters and preserving seed pairing. The reported intervals are unadjusted across contrasts and are used as uncertainty summaries rather than as a family-wise hypothesis test. The test set contains 1,636 volumes from 825 subjects; repeated knees from a subject remain in the same bootstrap cluster.

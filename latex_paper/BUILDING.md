@@ -6,6 +6,6 @@ The Wiley template loads `fontspec`, so compile with XeLaTeX rather than pdfLaTe
 powershell -ExecutionPolicy Bypass -File .\latex_paper\build_paper.ps1
 ```
 
-The script runs XeLaTeX, BibTeX, then two XeLaTeX passes. The PDF and all auxiliary build files are written under `latex_paper/build/`.
+The script refreshes the TeX inputs in `latex_paper/build/`, then runs XeLaTeX, BibTeX, and two XeLaTeX passes there. This keeps the tracked legacy `latex_paper/main.aux` and stale copied inputs from affecting citations or cross-references. Every generated file stays under `latex_paper/build/`; the script does not overwrite the project-root `main.pdf`.
 
 The bundled Wiley class currently emits nonfatal incomplete-conditional and box warnings, although the PDF is produced and the rendered pages are intact. The vendor class is left unchanged; compare it with the official class source before attempting a class-level repair.
