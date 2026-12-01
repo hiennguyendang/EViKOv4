@@ -1,31 +1,69 @@
 \chapter{Nhật ký hiện thực}
 \label{app:diary-log}
 
-\noindent\textit{Phụ lục này trình bày chi tiết công việc của từng thành viên trong đồ án này qua từng giai đoạn.}\par\vspace{0.6em}
+\noindent\textit{Phụ lục này trình bày chi tiết công việc của từng thành viên trong đồ án qua bảy giai đoạn (sprint) từ 14/9 đến 20/12.}\par\vspace{0.6em}
 
-\begin{table}[!htbp]
-  \centering
-  \caption{Nhật ký hiện thực đồ án.}
-  \label{tab:vitl-3dino-seed42}
-  \scriptsize
-  \setlength{\tabcolsep}{2.5pt}
-  \begin{tabularx}{\textwidth}{p{2cm} X X}
-    \toprule
-    \textbf{Giai đoạn} & \textbf{Nguyễn Đăng Hiên} & \textbf{Phan Nguyễn Hoàng Nam} \\
-    \midrule
-    \textbf{14/9-27/9} & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.  & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. \\
-    \hline
-    \textbf{28/9-11/10} & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. \\
-    \hline
-    \textbf{12/10-25/10} & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.  & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. \\
-    \hline
-    \textbf{26/10-8/11} & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.  & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. \\
-    \hline
-    \textbf{9/11-22/10} & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.  & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. \\
-    \hline
-    \textbf{23/11-6/12} & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.  & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. \\
-    \hline
-    \textbf{7/12-20/12} & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.  & Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
+{\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}p{2.2cm} >{\raggedright\arraybackslash}p{6.1cm} >{\raggedright\arraybackslash}p{6.1cm}@{}}
+  \caption{Nhật ký hiện thực đồ án theo từng sprint.}
+  \label{tab:diary-log} \\
+  \toprule
+  \textbf{Giai đoạn} & \textbf{Nguyễn Đăng Hiên} & \textbf{Phan Nguyễn Hoàng Nam} \\
+  \midrule
+  \endfirsthead
+  \caption[]{Nhật ký hiện thực đồ án theo từng sprint (tiếp theo).} \\
+  \toprule
+  \textbf{Giai đoạn} & \textbf{Nguyễn Đăng Hiên} & \textbf{Phan Nguyễn Hoàng Nam} \\
+  \midrule
+  \endhead
+  \multicolumn{3}{r}{\textit{Còn tiếp}} \\
+  \endfoot
+  \bottomrule
+  \endlastfoot
+  \textbf{Sprint 1}\newline 14/9--27/9 &
+    - Tìm hiểu bài toán phân độ thoái hóa khớp gối (KOA) trên MRI 3D và bộ dữ liệu OAI.\newline
+    - Chuẩn hóa giao thức huấn luyện/đánh giá (chia tập theo bệnh nhân, batch 8/4, BF16 AMP trên GPU 20 GB).\newline
+    - Khảo sát backbone 3DINO, DenseBus và DA-VPT; thử nghiệm bước đầu các biến thể prompt (Context-aware VPT, ViaPT). &
+    - Khảo cứu tài liệu nền tảng về CNN 3D, Vision Transformer và các kỹ thuật PEFT (Adapter, VPT).\newline
+    - Phân tích bài toán lệch lớp (KL4 chỉ chiếm 2.93\%) và yêu cầu đối chứng công bằng giữa ViT và CNN.\newline
+    - Bắt đầu nghiên cứu hướng tiền huấn luyện tự giám sát (SSL) cho mạng CNN 3D. \\
+  \midrule
+  \textbf{Sprint 2}\newline 28/9--11/10 &
+    - Thiết kế và chạy thí nghiệm đối chứng EViKO trên backbone I-JEPA so với 3DINO.\newline
+    - Phân tích kết quả thực nghiệm và lập kế hoạch hàng đợi chạy các baseline PEFT trên 3DINO. &
+    - Khảo cứu, so sánh các phương pháp SSL (SimCLR, MoCo, BYOL, SwAV) và chọn MoCo v2 phù hợp với batch nhỏ.\newline
+    - Hiện thực quy trình tiền huấn luyện MoCo v2 cho CNN 3D trên tập train OAI. \\
+  \midrule
+  \textbf{Sprint 3}\newline 12/10--25/10 &
+    - Ôn thi giữa kỳ.\newline
+    - Tiếp nối định hướng Sprint 2: thiết kế kịch bản thực nghiệm hoàn chỉnh đa seed và tự nghiên cứu kiến trúc lai Adapter--Prompt (DA-VPT, DVPT) cùng kỹ thuật mở rộng trọng số 2D-to-3D cho ViT-L/16. &
+    - Ôn thi giữa kỳ.\newline
+    - Tiếp nối định hướng Sprint 2: hoàn thiện thiết kế thực nghiệm đối chứng cho CNN tiền huấn luyện MoCo v2 và tự nghiên cứu các baseline PEFT (AdaptFormer, Convpass, VPT-Deep) cùng hướng học kết hợp (Ensemble Learning). \\
+  \midrule
+  \textbf{Sprint 4}\newline 26/10--8/11 &
+    - Chạy thí nghiệm các cấu hình lai Adapter--Prompt (Hybrid DA-VPT, Hybrid DVPT) và các thí nghiệm loại bỏ thành phần (Ablation DenseBus, prompt, metric loss).\newline
+    - Triển khai đối chứng chuyển đổi 2D-to-3D cho ViT-L/16 ImageNet-21k. &
+    - Hoàn tất thí nghiệm tiền huấn luyện MoCo v2 và Full Fine-Tuning cho DenseNet-121, ResNet-18 cùng các baseline PEFT trên 3DINO.\newline
+    - Phân tích ma trận nhầm lẫn và thiết kế khung Ensemble Learning (Stratified Group 4-fold CV theo bệnh nhân, chạy pilot seed 42). \\
+  \midrule
+  \textbf{Sprint 5}\newline 9/11--22/11 &
+    - Chạy đầy đủ thí nghiệm đa seed (42--46) và tổng hợp checkpoint cho các cấu hình chính.\newline
+    - Khởi tạo khung LaTeX theo mẫu ĐHBK (HCMUT); viết bản thảo Chương 1, Chương 3, Chương 4 và Chương 5. &
+    - Triển khai và chạy đầy đủ thí nghiệm Ensemble Learning đa seed (247 tổ hợp, 8 phương pháp tổng hợp, 5 nhóm đối chứng).\newline
+    - Viết Chương 2 (Cơ sở lý thuyết và nghiên cứu liên quan) và phần mô tả phương pháp đối chứng, ensemble. \\
+  \midrule
+  \textbf{Sprint 6}\newline 23/11--6/12 &
+    - Bổ sung thí nghiệm đối chứng PEFT (LoRA, SSF, EVP) và chạy kiểm định thống kê ghép cặp (bootstrap 10\,000 lần theo cụm bệnh nhân và seed).\newline
+    - Hoàn thiện Chương 5, Phụ lục B và Phụ lục C. &
+    - Phối hợp hoàn thiện báo cáo ĐACN (Chương 2, phần Ensemble, Chương 6, Danh sách từ viết tắt).\newline
+    - Rà soát đồng bộ số liệu, biểu đồ, trích dẫn và chỉnh sửa các lỗi hình thức theo góp ý GVHD. \\
+  \midrule
+  \textbf{Sprint 7}\newline 7/12--20/12 &
+    - Rà soát lần cuối toàn văn báo cáo, số liệu thực nghiệm và mã nguồn đóng gói.\newline
+    - Phối hợp biên soạn slide và chuẩn bị trả lời phản biện kỹ thuật cho buổi bảo vệ ĐACN. &
+    - Hoàn thiện hình thức báo cáo theo quy chuẩn khoa (bảng so sánh, tiểu dẫn/tiểu kết, tài liệu tham khảo).\newline
+    - Phối hợp biên soạn slide, diễn tập trình bày và bảo vệ ĐACN. \\
+\end{longtable}
+}

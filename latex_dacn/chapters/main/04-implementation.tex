@@ -62,7 +62,7 @@ Các CNN có hai giai đoạn tách biệt. Giai đoạn tự giám sát chỉ �
     \toprule
     \textbf{Giai đoạn} & & \textbf{Thiết lập} \\
     \midrule
-    & Dữ liệu & Không dùng nhãn,tạo view qua hai độc lập bằng crop 3D và lật ngẫu nhiên. Batch 10, 4 worker, BF16 AMP, seed 42. \\
+    & Dữ liệu & Không dùng nhãn, tạo hai view độc lập bằng crop 3D và lật ngẫu nhiên. Batch 10, 4 worker, BF16 AMP, seed 42. \\
     MoCo v2-style & Mục tiêu & Encoder truy vấn và encoder khóa; projector MLP có lớp ẩn 1\,024 và embedding 128 chiều; hàng đợi $K=4\,096$, nhiệt độ $\tau=0.2$, momentum $m=0.999$. \\
     & Tối ưu & 100 epoch, AdamW với learning rate $10^{-4}$ và weight decay $10^{-4}$; learning rate cố định, không dùng scheduler. Trọng số encoder truy vấn tại E100 là đầu vào cho downstream. \\
     \hline

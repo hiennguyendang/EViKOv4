@@ -149,10 +149,10 @@ Nghiên cứu dùng tám learner thuộc ba nhóm. Các ứng viên và quy mô 
   \end{tabularx}
 \end{table}
 
-\section{Các biến thể đối chứng (Alabtion) của EViKO}
+\section{Các biến thể đối chứng (Ablation) của EViKO}
 Đầu phân loại chính dùng vector CLS sau chuẩn hóa cuối cùng để tạo logits cho năm lớp. Các đối chứng thay đổi một thành phần tại một thời điểm: bỏ DenseBus nhưng giữ adapter; bỏ metric loss nhưng giữ prompt; hoặc bỏ prompt.
 
-Mỗi đối chứng tháo một mắt xích để soi câu hỏi riêng: có hay không DenseBus kiểm tra tác dụng của lịch sử adapter; cách tổng hợp DenseBus; bật hay tắt metric loss kiểm tra tín hiệu metric trên prompt; giữ hoặc bỏ prompt kiểm tra vai trò của nhánh prompt. Bảng \Cref{tab:ablation-list} cấu trúc các ablation chính của EViKO.
+Mỗi đối chứng tháo một mắt xích để soi câu hỏi riêng: có hay không DenseBus kiểm tra tác dụng của lịch sử adapter; cách tổng hợp DenseBus; bật hay tắt metric loss kiểm tra tín hiệu metric trên prompt; giữ hoặc bỏ prompt kiểm tra vai trò của nhánh prompt. \Cref{tab:ablation-list} cấu trúc các ablation chính của EViKO.
 
 \begin{table}[htbp]
   \centering
