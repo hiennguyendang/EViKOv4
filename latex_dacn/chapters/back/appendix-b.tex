@@ -1,61 +1,98 @@
-\chapter{Các đối chiếu bổ sung về PEFT và ViT-L/16}
+\chapter{Các đối chiếu bổ sung về PEFT và ViT-L ImageNet-21k}
 \label{app:supplementary-peft-vitl}
 
-\noindent\textit{Phụ lục này mở rộng các đối chiếu về prompt và tổ hợp adapter--prompt trên backbone 3DINO, sau đó trình bày phép chuyển ViT-L/16 từ ảnh 2D sang đầu vào MRI 3D cùng các kết quả và giới hạn liên quan.}\par\vspace{0.6em}
+\noindent\textit{Phụ lục này lần lượt đối chiếu EViKO với LoRA, SSF và EVP qua năm seed; khảo sát các thiết kế lai ghép adapter--prompt trên 3DINO; trình bày phép chuyển ViT-L ImageNet-21k từ ảnh 2D sang MRI 3D; và phân tích trọng số của một cấu hình ensemble PEFT.}\par\vspace{0.6em}
 
-\section{So sánh DVPT và DA-VPT}
-\label{app:dvpt-davpt}
+\section{Đối chiếu EViKO với các baseline PEFT bổ sung}
+\label{app:eviko-peft-baselines}
 
-Để đối chiếu EViKO với các method prompt động, \Cref{tab:dvpt-davpt-resource} bổ sung đối chiếu giữa DVPT~\cite{he2025dvpt} và DA-VPT~\cite{ren2025davpt} trong cấu hình dùng backbone 3DINO cùng DenseBus weighted sum. Các chỉ số hiệu năng được tổng hợp qua năm seed 42--46 dưới dạng trung bình $\pm$ độ lệch chuẩn mẫu; số tham số và bộ nhớ GPU cực đại (PGM) là số liệu tài nguyên của cấu hình.
+Để mở rộng so sánh ngoài các adapter và phương pháp prompt đã trình bày trong phần kết quả chính, bảng dưới đây đặt cấu hình EViKO chính (DenseBus weighted sum kết hợp DA-VPT) cạnh LoRA trên các phép chiếu $Q,V$, SSF và EVP với đầu vào biến đổi Fourier (FFT), cùng dùng backbone 3DINO ViT-L/24. Các chỉ số hiệu năng là trung bình $\pm$ độ lệch chuẩn mẫu qua năm seed 42--46; Params là số tham số được cập nhật và PGM là bộ nhớ GPU cực đại.
 
 \begin{table}[htbp]
   \centering
-  \caption{So sánh DVPT và DA-VPT trên 3DINO + DenseBus weighted sum qua năm seed 42--46.}
-  \label{tab:dvpt-davpt-resource}
+  \caption{So sánh EViKO với LoRA, SSF và EVP trên 3DINO ViT-L/24 qua năm seed 42--46.}
+  \label{tab:eviko-peft-baselines}
   \small
   \setlength{\tabcolsep}{3pt}
   \begin{tabular}{l c c c c c}
     \toprule
-    \textbf{Prompt} & \textbf{Acc (\%, $\uparrow$)} & \textbf{QWK (\%, $\uparrow$)} & \textbf{AUC (\%, $\uparrow$)} & \textbf{Params (M, $\downarrow$)} & \textbf{PGM (GB, $\downarrow$)} \\
+    \textbf{Phương pháp} & \textbf{Acc (\%, $\uparrow$)} & \textbf{QWK (\%, $\uparrow$)} & \shortstack{\textbf{Macro AUC}\\\textbf{(\%, $\uparrow$)}} & \textbf{Params (M, $\downarrow$)} & \textbf{PGM (GB, $\downarrow$)} \\
     \midrule
-    DVPT~\cite{he2025dvpt} & $\mathbf{67.20}\boldsymbol{\pm}\mathbf{0.62}$ & $\mathbf{82.07}\boldsymbol{\pm}\mathbf{0.57}$ & $\mathbf{89.61}\boldsymbol{\pm}\mathbf{0.14}$ & \underline{3.91} & \underline{11.60} \\
-    DA-VPT~\cite{ren2025davpt} & \underline{$67.16\pm0.54$} & \underline{$81.76\pm0.37$} & \underline{$89.22\pm0.34$} & \textbf{2.92} & \textbf{8.24} \\
+    LoRA~\cite{hu2022lora} & $\underline{63.31\pm0.64}$ & $\underline{78.65\pm0.88}$ & $\underline{87.78\pm0.47}$ & $\mathbf{0.40}$ & $\mathbf{7.21}$ \\
+    SSF~\cite{lian2022ssf} & $61.32\pm0.75$ & $76.10\pm0.41$ & $86.21\pm0.12$ & $\underline{0.55}$ & 13.09 \\
+    EVP~\cite{liu2023evp} & $61.44\pm0.50$ & $74.83\pm0.71$ & $85.93\pm0.36$ & 2.90 & $\underline{7.26}$ \\
+    \textbf{EViKO} & $\mathbf{67.16}\boldsymbol{\pm}\mathbf{0.54}$ & $\mathbf{81.76}\boldsymbol{\pm}\mathbf{0.37}$ & $\mathbf{89.22}\boldsymbol{\pm}\mathbf{0.34}$ & 2.92 & 8.24 \\
     \bottomrule
   \end{tabular}
 \end{table}
 \FloatBarrier
-DVPT cao hơn DA-VPT lần lượt $0.04$, $0.31$ và $0.39$ điểm phần trăm về Accuracy, QWK và Macro AUC trong bảng mô tả này. DA-VPT dùng ít hơn gần $1$ triệu tham số và giảm PGM $3.01$ GB. Chênh lệch nhỏ này chưa đủ để kết luận khác biệt ổn định; cần được đọc cùng độ biến thiên giữa các seed. Ở chiều ngược lại, tài nguyên phải đánh đổi nhiều hơn đáng kể, không tương xứng với chênh lệch hiệu năng rất nhỏ mang lại. Kết quả này phù hợp với luận điểm prompt động làm cấu trúc cồng kềnh hơn rất nhiều, nhưng hiệu quả trên dữ liệu vừa và nhỏ chưa quá ấn tượng.
 
-\section{So sánh adapter với tổ hợp adapter--DA-VPT}
-\label{app:adapter-davpt-comparison}
+Xét về cơ chế thích nghi, sự chênh lệch này phản ánh rõ vai trò của thiên kiến quy nạp không gian đối với dữ liệu MRI thể tích. LoRA~\cite{hu2022lora} chỉ cập nhật hạng thấp trên các phép chiếu tuyến tính $Q, V$ theo từng token nên rất gọn nhẹ và đạt kết quả tốt nhất trong nhóm ba baseline này, nhưng vẫn thiếu khả năng mô hình hóa trực tiếp cấu trúc lân cận giải phẫu ba chiều. Tương tự, SSF~\cite{lian2022ssf} chỉ thực hiện co giãn và dịch chuyển tuyến tính theo từng kênh đặc trưng; phép biến đổi thuần túy theo kênh này chưa đủ năng lực biểu diễn để nắm bắt các tổn thương hình thái phức tạp của sụn khớp và xương dưới sụn ($61.32\%$ Accuracy). Đáng chú ý, dù chỉ cập nhật $0.55$ triệu tham số, SSF lại tiêu thụ tới $13.09$ GB VRAM do phải chèn các tầng điều biến sau hầu hết các phép toán trung gian của 24 khối Transformer, làm phình đồ thị lưu trữ kích hoạt trong quá trình lan truyền ngược.
 
-Để khảo sát việc ghép DA-VPT với từng adapter CNN, \Cref{tab:adapter-davpt-comparison} đặt Adaptformer và Convpass cạnh các cấu hình lai tương ứng trên backbone 3DINO. Các chỉ số được tổng hợp qua năm seed 42--46 dưới dạng trung bình $\pm$ độ lệch chuẩn mẫu; tham số và bộ nhớ GPU cực đại (PGM) mô tả chi phí của từng cấu hình.
+Trong khi đó, đối chứng với EVP~\cite{liu2023evp} cung cấp một phép so sánh gần như tương đương về quy mô tham số cập nhật ($2.90$ so với $2.92$ triệu). Vốn được thiết kế cho các bài toán phân đoạn biên cấu trúc mức thấp trên ảnh 2D, EVP trích xuất thành phần tần số cao qua biến đổi Fourier làm tín hiệu gợi ý tường minh; khi chuyển sang bài toán phân độ mức độ bệnh trên MRI 3D, tín hiệu tần số cao dễ khuếch đại nhiễu thu nhận và thiếu tính trừu tượng ngữ nghĩa theo từng cấp độ KL, khiến EVP thấp hơn EViKO tới $5.72$ điểm phần trăm về Accuracy và $6.93$ điểm phần trăm về QWK. Kết quả đối chứng tương đương tham số này cho thấy hiệu năng của EViKO không đơn thuần đến từ việc tăng số lượng tham số huấn luyện, mà bắt nguồn từ sự phối hợp giữa hai nhánh adapter CNN 3D, cơ chế truyền ngữ cảnh xuyên tầng DenseBus và các prompt định hướng phân phối lớp.
+
+\FloatBarrier
+
+\section{Khảo sát thực nghiệm các thiết kế lai ghép Adapter--Prompt}
+\label{app:hybrid-adapter-prompt}
+
+\subsection{So sánh phép lai Adapter--Prompt động và Adapter--Prompt tĩnh}
+\label{app:dvpt-davpt}
+
+Để đối chiếu EViKO với hướng lai ghép Adapter--Prompt động, \Cref{tab:dvpt-davpt-resource} khảo sát cấu hình thay thế mô-đun DA-VPT~\cite{ren2025davpt} bằng DVPT~\cite{he2025dvpt} --- một phương pháp sinh prompt động phụ thuộc từng mẫu đầu vào --- trên cùng kiến trúc nền 3DINO và hệ thống adapter có sẵn. Các chỉ số hiệu năng được tổng hợp qua năm seed 42--46 dưới dạng trung bình $\pm$ độ lệch chuẩn mẫu; số tham số cập nhật và bộ nhớ GPU cực đại (PGM) phản ánh chi phí tài nguyên của từng thiết kế.
 
 \begin{table}[htbp]
   \centering
-  \caption{So sánh adapter riêng với tổ hợp adapter--DA-VPT trên 3DINO qua năm seed 42--46.}
+  \caption{So sánh DVPT và DA-VPT trên kiến trúc EViKO qua năm seed 42--46.}
+  \label{tab:dvpt-davpt-resource}
+  \small
+  \setlength{\tabcolsep}{2.4pt}
+  \begin{tabular}{p{2.5cm} p{2.5cm} c c c c c}
+    \toprule
+    \textbf{Visual prompt} & \textbf{DenseBus} & \textbf{Acc (\%, $\uparrow$)} & \textbf{QWK (\%, $\uparrow$)} & \textbf{AUC (\%, $\uparrow$)} & \textbf{Params (M, $\downarrow$)} & \textbf{PGM (GB, $\downarrow$)} \\
+    \midrule
+    DVPT~\cite{he2025dvpt} & Weighted Sum & $\mathbf{67.20}\boldsymbol{\pm}\mathbf{0.62}$ & $\mathbf{82.07}\boldsymbol{\pm}\mathbf{0.57}$ & $\mathbf{89.61}\boldsymbol{\pm}\mathbf{0.14}$ & \underline{3.91} & \underline{11.60} \\
+    DA-VPT~\cite{ren2025davpt} & Weighted Sum & \underline{$67.16\pm0.54$} & \underline{$81.76\pm0.37$} & \underline{$89.22\pm0.34$} & \textbf{2.92} & \textbf{8.24} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Nhìn chung, việc chuyển sang sử dụng prompt động DVPT chỉ mang lại mức tăng trung bình rất nhỏ, lần lượt là $0.04$, $0.31$ và $0.39$ điểm phần trăm đối với Accuracy, QWK và Macro AUC. Mức chênh lệch này nằm trọn trong biên độ độ lệch chuẩn qua các seed nên chưa đủ cơ sở để khẳng định ưu thế ổn định trên tập dữ liệu quy mô vừa. Ngược lại, thiết kế dùng DA-VPT tiết kiệm được gần $1$ triệu tham số huấn luyện ($2.92\text{M}$ so với $3.91\text{M}$) và giảm tới $3.36\text{ GB}$ bộ nhớ GPU cực đại ($8.24\text{ GB}$ so với $11.60\text{ GB}$). Kết quả thực nghiệm này củng cố trực tiếp nhận định thiết kế đã nêu: khi hệ thống đã có các nhánh adapter CNN 3D đảm nhận việc trích xuất đặc trưng phụ thuộc mẫu ảnh, việc bổ sung một mạng sinh prompt động làm tăng đáng kể chi phí bộ nhớ và tham số nhưng không tạo ra cải thiện hiệu năng tương xứng.
+
+\subsection{So sánh EViKO với các tổ hợp Adapter--Prompt cơ sở}
+\label{app:adapter-davpt-comparison}
+
+Nhằm kiểm chứng liệu hiệu năng của EViKO chỉ đơn thuần đến từ việc ghép thêm DA-VPT vào một adapter bất kỳ hay đến từ sự phối hợp kiến trúc tổng thể, chúng tôi xây dựng các cấu hình lai đối chứng bằng cách tích hợp trực tiếp DA-VPT~\cite{ren2025davpt} vào hai phương pháp adapter tiêu chuẩn là AdaptFormer~\cite{chen2022adaptformer} và Convpass~\cite{jie2024convpass} trên cùng backbone 3DINO. \Cref{tab:adapter-davpt-comparison} tổng hợp kết quả và chi phí tài nguyên của các biến thể đơn lẻ, biến thể lai cơ sở và EViKO qua năm seed 42--46.
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh adapter đơn lẻ, tổ hợp adapter--DA-VPT cơ sở và EViKO trên 3DINO qua năm seed 42--46.}
   \label{tab:adapter-davpt-comparison}
   \small
-  \setlength{\tabcolsep}{3pt}
+  \setlength{\tabcolsep}{2.4pt}
   \begin{tabular}{l c c c c c}
     \toprule
     \textbf{Cấu hình} & \textbf{Acc (\%, $\uparrow$)} & \textbf{QWK (\%, $\uparrow$)} & \textbf{AUC (\%, $\uparrow$)} & \textbf{Params (M, $\downarrow$)} & \textbf{PGM (GB, $\downarrow$)} \\
     \midrule
-    Adaptformer~\cite{chen2022adaptformer} & $\mathbf{66.12\pm0.26}$ & $80.95\pm0.63$ & $\mathbf{89.05\pm0.31}$ & 3.23 & $\mathbf{7.35}$ \\
-    Convpass~\cite{jie2024convpass} & $\underline{66.04\pm1.12}$ & $80.61\pm1.46$ & $88.82\pm0.68$ & $\mathbf{1.96}$ & 7.79 \\
-    Adaptformer + DA-VPT~\cite{chen2022adaptformer,ren2025davpt} & $65.86\pm1.20$ & $\underline{81.16\pm1.45}$ & $88.97\pm0.27$ & 3.35 & $\underline{7.62}$ \\
-    Convpass + DA-VPT~\cite{jie2024convpass,ren2025davpt} & $66.03\pm0.63$ & $\mathbf{81.32\pm0.88}$ & $\underline{89.03\pm0.24}$ & $\underline{2.08}$ & 8.00 \\
+    AdaptFormer~\cite{chen2022adaptformer} & \underline{$66.12\pm0.26$} & $80.95\pm0.63$ & \underline{$89.05\pm0.31$} & 3.23 & \textbf{7.35} \\
+    Convpass~\cite{jie2024convpass} & $66.04\pm1.12$ & $80.61\pm1.46$ & $88.82\pm0.68$ & \textbf{1.96} & 7.79 \\
+    AdaptFormer + DA-VPT~\cite{chen2022adaptformer,ren2025davpt} & $65.86\pm1.20$ & $81.16\pm1.45$ & $88.97\pm0.27$ & 3.35 & \underline{7.62} \\
+    Convpass + DA-VPT~\cite{jie2024convpass,ren2025davpt} & $66.03\pm0.63$ & \underline{$81.32\pm0.88$} & $89.03\pm0.24$ & \underline{2.08} & 8.00 \\
+    \midrule
+    \textbf{EViKO} & $\mathbf{67.16}\boldsymbol{\pm}\mathbf{0.54}$ & $\mathbf{81.76}\boldsymbol{\pm}\mathbf{0.37}$ & $\mathbf{89.22}\boldsymbol{\pm}\mathbf{0.34}$ & 2.92 & 8.24 \\
     \bottomrule
   \end{tabular}
 \end{table}
 \FloatBarrier
 
-So với adapter riêng, Adaptformer + DA-VPT giảm Accuracy $0.26$ điểm phần trăm và Macro AUC $0.08$ điểm, trong khi QWK tăng $0.21$ điểm. Convpass + DA-VPT gần như giữ nguyên Accuracy (giảm $0.01$ điểm), đồng thời tăng QWK $0.71$ điểm và Macro AUC $0.21$ điểm. Mỗi tổ hợp làm tăng khoảng $0.12$ triệu tham số; PGM tăng lần lượt $0.27$ GB và $0.21$ GB so với adapter tương ứng. Như vậy, lợi ích của việc ghép prompt phụ thuộc metric: các cấu hình lai cải thiện QWK, nhưng không cho thấy mức tăng đồng đều trên mọi chỉ số. Đây là so sánh mô tả giữa các trung bình qua seed, không phải kiểm định ghép cặp về ý nghĩa thống kê.
+Kết quả ở \Cref{tab:adapter-davpt-comparison} cho thấy hai điểm đáng chú ý. Thứ nhất, khi ghép thêm DA-VPT vào AdaptFormer hoặc Convpass, chỉ số đồng thuận thứ bậc QWK có xu hướng tăng nhẹ (tăng $0.21$ điểm phần trăm đối với AdaptFormer và $0.71$ điểm phần trăm đối với Convpass), phản ánh tác dụng tích cực của tín hiệu định hướng khoảng cách trong việc phân tách ranh giới giữa các cấp độ KL. Tuy nhiên, độ chính xác phân loại (Accuracy) của cả hai tổ hợp cơ sở này lại không được cải thiện ($65.86\%$ so với $66.12\%$ ở AdaptFormer; $66.03\%$ so với $66.04\%$ ở Convpass), đồng thời độ biến thiên giữa các seed ở nhánh AdaptFormer + DA-VPT tăng lên đáng kể ($\pm 1.20\%$).
+
+Thứ hai, EViKO vượt trội hơn cả hai tổ hợp lai cơ sở trên toàn bộ ba thước đo hiệu năng, đạt Accuracy cao hơn $1.30$ điểm phần trăm so với AdaptFormer + DA-VPT và $1.13$ điểm phần trăm so với Convpass + DA-VPT, trong khi vẫn giữ độ ổn định cao qua các seed ($\pm 0.54\%$) và sử dụng ít tham số hơn AdaptFormer + DA-VPT ($2.92\text{M}$ so với $3.35\text{M}$). Điều này cho thấy hiệu quả của EViKO không chỉ đến từ việc cộng gộp cơ học giữa adapter và prompt, mà bắt nguồn từ cách tổ chức chuyên biệt hai nhánh adapter CNN 3D (xử lý kênh trước attention và không gian sau attention) kết hợp luồng truyền ngữ cảnh xuyên tầng DenseBus để cung cấp biểu diễn thể tích giàu thông tin cho các prompt nhận biết phân phối điều hướng cơ chế tự chú ý.
+\FloatBarrier
+
 
 \section{Chuyển đổi ViT-L/16 từ ảnh 2D sang MRI 3D}
 \label{app:vitl-2d3d}
-
-\noindent\textit{Phần này mô tả cách điều chỉnh ViT-L/16 tiền huấn luyện trên ảnh 2D để nhận thể tích MRI 3D, vai trò của mô hình trong các đối chứng và những giới hạn khi diễn giải kết quả.}\par\vspace{0.6em}
 
 \subsection{Phương pháp mở rộng trọng số}
 
@@ -94,29 +131,6 @@ Mỗi lát cắt của kernel 3D nhận bộ lọc đơn sắc đã tổng hợp
 Phân bố Gaussian ưu tiên các lát cắt ở giữa kernel, trong khi tổng trọng số theo chiều sâu vẫn bằng một. Với kernel $12\times16\times16$ và bước nhảy tương ứng, thể tích $120\times160\times160$ được ánh xạ thành lưới $10\times10\times10$ patch.
 
 ViT-L ban đầu có embedding vị trí cho token phân loại (CLS) và một lưới patch 2D. Embedding vị trí của CLS được giữ nguyên; lưới patch được xem như lưới ba chiều có trục sâu singleton rồi nội suy trilinear sang kích thước $10\times10\times10$. Bước này làm cho positional embedding khớp với lưới thể tích, nhưng tự nó không tạo ra kiến thức giải phẫu theo chiều sâu mà quá trình tiền huấn luyện 2D chưa cung cấp.
-
-\subsection{Giao thức và vai trò đối chứng}
-
-ViT-L/16 ImageNet-21k được đưa vào như một nhánh đối chứng Full Fine-Tuning và một ứng viên trong pool ensemble. Các thí nghiệm Full Fine-Tuning của mô hình này dùng GPU NVIDIA H100 MIG 40 GB. Bộ tạo backbone nạp trọng số ViT-L/16 sau khi chuyển đổi patch embedding và positional embedding theo phương pháp ở trên.
-
-\subsubsection{Kết quả Full Fine-Tuning qua năm seed}
-
-Bảng~\ref{tab:vitl-fullft-5seed} ghi kết quả ViT-L/16 ImageNet-21k trong nhóm Full Fine-Tuning qua năm seed 42--46; các số liệu này được tách khỏi bảng so sánh chính để toàn bộ đánh giá ViT-L/16 nằm cùng phụ lục.
-
-\begin{table}[htbp]
-  \centering
-  \caption{ViT-L/16 ImageNet-21k sau chuyển đổi 2D sang 3D và Full Fine-Tuning qua năm seed.}
-  \label{tab:vitl-fullft-5seed}
-  \scriptsize
-  \setlength{\tabcolsep}{2.5pt}
-  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm}*{5}{>{\centering\arraybackslash}X}}
-    \toprule
-    \textbf{Mô hình} & \textbf{Accuracy (\%)} & \textbf{QWK (\%)} & \textbf{Macro AUC (\%)} & \textbf{Tham số (M)} & \textbf{PGM (GB)} \\
-    \midrule
-    ViT-L/16 ImageNet-21k~\cite{dosovitskiy2021vit,deng2009imagenet} & $56.76\pm2.28$ & $67.61\pm3.04$ & $83.15\pm1.84$ & 306.42 & 34.95 \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
 
 \subsection{Kết quả đối chiếu seed 42}
 
