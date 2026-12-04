@@ -165,38 +165,37 @@ KL1 vẫn là lớp khó nhận diện nhất: recall trung bình chỉ đạt $
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.6\textwidth]{graphics/results/eviko_confusion_mean_seed42_46.png}
+  \includegraphics[width=0.7\textwidth]{graphics/results/eviko_confusion_mean_seed42_46.png}
   \caption{Ma trận nhầm lẫn trung bình trên tập test của EViKO qua năm seed 42--46.}
   \label{fig:confusion-eviko}
 \end{figure}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.6\textwidth]{graphics/results/densenet121_moco_full_confusion_mean_seed42_46.png}
+  \includegraphics[width=0.7\textwidth]{graphics/results/densenet121_moco_full_confusion_mean_seed42_46.png}
   \caption{Ma trận nhầm lẫn trung bình trên tập test của DenseNet-121 qua năm seed 42--46.}
   \label{fig:confusion-densenet}
 \end{figure}
-\FloatBarrier
-
-Đối chiếu theo từng hàng cho thấy EViKO và DenseNet-121 có thế mạnh ở các cấp KL khác nhau. EViKO có tỷ lệ nhận diện đúng cao hơn ở KL0 ($90.4\%$ so với $89.3\%$), KL1 ($15.5\%$ so với $12.2\%$) và KL3 ($71.9\%$ so với $69.0\%$); DenseNet-121 cao hơn ở KL2 ($70.0\%$ so với $66.3\%$) và KL4 ($72.0\%$ so với $64.8\%$). Ở KL1, EViKO giảm nhầm sang KL2 ($26.5\%$ so với $33.6\%$), nhưng lại dự đoán nhầm sang KL0 thường hơn ($57.8\%$ so với $53.6\%$); do đó mức recall của lớp này vẫn thấp ở cả hai mô hình. Chênh lệch KL4 cũng thể hiện rõ trong nhầm lẫn sang lớp kề KL3: $35.2\%$ ở EViKO và $28.0\%$ ở DenseNet-121. Nhìn chung, ma trận phù hợp với kết quả tổng hợp: Accuracy trung bình của EViKO nhỉnh hơn, còn DenseNet-121 có QWK và Macro AUC cao hơn. Đây là tỷ lệ của ma trận nhầm lẫn trung bình qua năm seed, không kèm độ lệch chuẩn theo lớp; đặc biệt KL4 chỉ có $n=50$, nên các chênh lệch này mô tả xu hướng lỗi chứ không xác lập ưu thế có ý nghĩa thống kê.
-\FloatBarrier
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.6\textwidth]{graphics/results/peft_with_eviko_hard_vote_mean_confusion_seed42_46.png}
+  \includegraphics[width=0.7\textwidth]{graphics/results/peft_with_eviko_hard_vote_mean_confusion_seed42_46.png}
   \caption{Ma trận nhầm lẫn trung bình trên tập test của nhóm ensemble PEFT with EViKO cao nhất qua năm seed 42--46.}
   \label{fig:confusion-peft}
 \end{figure}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.6\textwidth]{graphics/results/hybrid_with_eviko_soft_mean_mean_confusion_seed42_46.png}
+  \includegraphics[width=0.7\textwidth]{graphics/results/hybrid_with_eviko_soft_mean_mean_confusion_seed42_46.png}
   \caption{Ma trận nhầm lẫn trung bình trên tập test của nhóm ensemble Hybrid with EViKO cao nhất qua năm seed 42--46.}
   \label{fig:confusion-hybrid}
 \end{figure}
 \FloatBarrier
+Đối chiếu theo từng hàng cho thấy EViKO và DenseNet-121 có thế mạnh ở các cấp KL khác nhau. EViKO có tỷ lệ nhận diện đúng cao hơn ở KL0, KL1 và KL3; DenseNet-121 cao hơn ở KL2 và KL4. Ở KL1, EViKO giảm nhầm sang KL2, nhưng lại dự đoán nhầm sang KL0 thường xuyên hơn; do đó mức recall của lớp này vẫn thấp ở cả hai mô hình. Chênh lệch KL4 cũng thể hiện rõ trong nhầm lẫn sang lớp kề KL3.
 
-So với ensemble PEFT hard-voting, hybrid soft-mean có recall cao hơn ở KL0 ($92.3\%$ so với $91.7\%$), KL2 ($69.3\%$ so với $67.5\%$) và KL4 ($73.2\%$ so với $64.0\%$); PEFT nhỉnh hơn ở KL1 ($15.0\%$ so với $12.7\%$) và KL3 ($71.5\%$ so với $70.6\%$). Khác biệt lớn nhất nằm ở KL4: hybrid giảm tỷ lệ nhầm lớp này thành KL3 từ $36.0\%$ xuống $26.8\%$. Tuy vậy, cả hai tổ hợp đều nhận diện KL1 kém; hybrid chuyển nhiều ca KL1 sang KL2 hơn ($30.3\%$ so với $26.1\%$), trong khi PEFT nhầm sang KL0 nhiều hơn ($58.8\%$ so với $56.7\%$). Ở mức tổng hợp, hybrid đạt Accuracy cao hơn $0.45$ điểm phần trăm ($68.29\%$ so với $67.84\%$) và QWK cao hơn $0.97$ điểm ($83.06\%$ so với $82.09\%$). Cần diễn giải đây là khác biệt giữa hai công thức ensemble cụ thể: hybrid kết hợp DenseNet-121, ResNet-18, Adaptformer và EViKO bằng soft mean, còn PEFT dùng Adaptformer, Convpass và EViKO bằng hard vote. Vì vậy, chênh lệch không tách riêng tác động của nhóm mô hình hay của một thành phần duy nhất. Các tỷ lệ theo lớp cũng là trung bình qua seed, không phải kiểm định thống kê riêng cho từng lớp.
+So với ensemble PEFT hard-voting, hybrid soft-mean có recall cao hơn ở KL0, KL2 và KL4; PEFT nhỉnh hơn ở KL1 và KL3. Khác biệt lớn nhất nằm ở KL4: hybrid giảm tỷ lệ nhầm lớp này thành KL3 từ $36.0\%$ xuống $26.8\%$. Tuy vậy, cả hai tổ hợp đều nhận diện KL1 kém; hybrid chuyển nhiều ca KL1 sang KL2 hơn, trong khi PEFT nhầm sang KL0 nhiều hơn.
+
+Nhìn chung, EViKO có xu hướng dự đoán bảo thủ hơn khi lệch về phía các mức độ KL nhẹ, trong khi DenseNet-121 lại có xu hướng dự đoán lệch về phía mức độ bệnh nặng hơn. Khi kết hợp trong tổ hợp Hybrid, sự bù trừ giữa hai xu hướng trái ngược này giúp cải thiện rõ rệt khả năng nhận diện ở hai đầu phổ bệnh (như KL0 và KL4) và nâng cao các chỉ số tổng thể. Tuy nhiên, đối với các lớp trung gian có ranh giới đặc trưng mờ nhạt như KL1, việc tổ hợp vẫn chưa thể triệt tiêu hoàn toàn sai số do cả hai mô hình thành phần đều có tỷ lệ nhầm lẫn cao sang hai lớp lân cận (KL0 và KL2). Điều này cho thấy các phương pháp ensemble hiện tại chủ yếu giúp cân bằng độ lệch dự đoán ở các ca rõ ràng, nhưng vẫn gặp giới hạn trong việc phân tách các giai đoạn thoái hóa khớp sớm (KL1).
 \FloatBarrier
 
 \newpage
