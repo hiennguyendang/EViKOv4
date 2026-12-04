@@ -13,6 +13,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from confusion_matrix_plot import add_percent_colorbar, plot_mean_confusion
+
 
 ROOT = Path(__file__).resolve().parents[2]
 SEEDS = (42, 43, 44, 45, 46)
@@ -129,27 +131,18 @@ def main() -> None:
         f"{masked_title}\nMean Accuracy {accuracies[masked_condition]:.2%}",
     )
     for ax, condition, title in zip(axes, conditions, titles):
-        image = ax.imshow(rates[condition], cmap="Blues", vmin=0.0, vmax=1.0, aspect="equal")
-        ax.set_title(title, fontsize=12, pad=12)
-        ax.set_xticks(range(5), LABELS)
-        ax.set_yticks(range(5), LABELS)
-        ax.set_xlabel("Nhãn dự đoán")
-        ax.set_ylabel("Nhãn thật")
-        ax.set_xticks(np.arange(-0.5, 5, 1), minor=True)
-        ax.set_yticks(np.arange(-0.5, 5, 1), minor=True)
-        ax.grid(which="minor", color="white", linewidth=2.0)
-        ax.tick_params(which="minor", bottom=False, left=False)
-        for true_idx in range(5):
-            for pred_idx in range(5):
-                rate = rates[condition][true_idx, pred_idx]
-                count = mean_counts[condition][true_idx, pred_idx]
-                text_color = "white" if rate >= 0.52 else "#172033"
-                ax.text(pred_idx, true_idx, f"{rate:.1%}\n({count:.1f})",
-                        ha="center", va="center", color=text_color, fontsize=9.5)
+        image = plot_mean_confusion(
+            ax,
+            mean_counts[condition],
+            title=f"{title}\nTest n=1,636",
+            title_fontsize=11,
+            cell_fontsize=8.5,
+            tick_fontsize=8.5,
+            grid_width=2.0,
+        )
 
     assert image is not None
-    colorbar = fig.colorbar(image, ax=axes, fraction=0.035, pad=0.025)
-    colorbar.set_label("Tỷ lệ chuẩn hóa theo hàng")
+    add_percent_colorbar(fig, image, ax=axes, fraction=0.035, pad=0.025)
     batch_text = f"Eval batch {args.eval_batch_size}" if args.eval_batch_size else "Paired full-test re-inference"
     fig.suptitle(
         f"DA-VPT B2 trên toàn bộ test: baseline và {masked_title.lower()}\n"

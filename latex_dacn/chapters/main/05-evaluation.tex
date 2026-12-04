@@ -97,69 +97,6 @@ Nhìn chung, CNN tiền huấn luyện và tinh chỉnh toàn bộ vẫn đạt 
 
 Bên cạnh đó, sự phân hóa rõ rệt giữa nhóm chỉ sử dụng prompt (VPT-Deep đạt $59.13\%$, DA-VPT đạt $59.43\%$ và DVPT đạt $63.90\%$) với các phương pháp có adapter điều chỉnh đặc trưng (Convpass, Adaptformer và EViKO đều vượt mốc $66\%$) cũng củng cố trực tiếp cơ sở thiết kế đã đặt ra: trên dữ liệu MRI 3D, việc chỉ điều hướng cơ chế tự chú ý bằng prompt là chưa đủ nếu thiếu các nhánh adapter bổ sung thiên kiến quy nạp không gian--kênh cục bộ. Mặc dù chênh lệch trung bình giữa EViKO và DenseNet-121 MoCo v2 là khá sát sao khi xét đến độ lệch chuẩn qua năm seed và gần như không có ý nghĩa thống kê (được trình bày chi tiết ở Phụ lục \cref{app:supplementary-statistics}), EViKO đã chứng minh tính khả thi của việc thích nghi hiệu quả kiến trúc Transformer 3D, tạo tiền đề quan trọng để khảo sát tính bổ trợ dự đoán giữa các họ mô hình ở phần ensemble tiếp theo.
 
-\subsection{Các kết quả theo lớp}
-Các metric tổng hợp có thể che khuất khác biệt giữa từng mức KL, nên \Cref{tab:per-class} trình bày kết quả theo lớp của cấu hình chính. 
-
-\begin{table}[htbp]
-  \centering
-  \caption{Metric theo lớp của EViKO trên tập test.}
-  \label{tab:per-class}
-  \scriptsize
-  \setlength{\tabcolsep}{5pt}
-  \begin{tabular}{cccccc}
-    \toprule
-    \textbf{KL} & \textbf{Số mẫu} & \textbf{Precision (\%, $\uparrow$)} & \textbf{Recall (\%, $\uparrow$)} & \textbf{F1 (\%, $\uparrow$)} & \shortstack{\textbf{AUC OvR (\%, $\uparrow$)}} \\
-    \midrule
-    0 & 636 & $69.61\pm1.27$ & $\mathbf{90.44}\boldsymbol{\pm}\mathbf{2.44}$ & $\mathbf{78.64}\boldsymbol{\pm}\mathbf{0.26}$ & $90.59\pm0.23$ \\
-    1 & 296 & $40.77\pm2.73$ & $15.47\pm2.45$ & $22.36\pm2.72$ & $73.63\pm1.56$ \\
-    2 & 440 & $65.53\pm2.20$ & $66.27\pm1.53$ & $65.86\pm0.80$ & $86.46\pm0.24$ \\
-    3 & 214 & $\mathbf{74.92}\boldsymbol{\pm}\mathbf{2.14}$ & \underline{$71.87\pm3.49$} & \underline{$73.29\pm1.25$} & \underline{$96.30\pm0.19$} \\
-    4 & 50 & \underline{$71.40\pm2.99$} & $64.80\pm8.07$ & $67.57\pm3.67$ & $\mathbf{99.13}\boldsymbol{\pm}\mathbf{0.07}$ \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-\FloatBarrier
-
-KL1 vẫn là lớp khó nhận diện nhất: recall trung bình chỉ đạt $15.47\%$ và F1 đạt $22.36\%$, thấp rõ rệt so với các lớp còn lại. Dù AUC one-vs-rest của KL1 cao hơn mức recall, khả năng phân biệt xác suất chưa chuyển thành dự đoán đúng ở ngưỡng phân loại hiện tại. Kết quả này cho thấy Accuracy và AUC tổng hợp riêng lẻ chưa mô tả đầy đủ hạn chế ở giai đoạn sớm.
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.65\textwidth]{graphics/results/eviko_confusion_mean_seed42_46.png}
-  \caption{Ma trận nhầm lẫn trung bình trên tập test của EViKO qua năm seed 42--46.}
-  \label{fig:confusion-eviko}
-\end{figure}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.65\textwidth]{graphics/results/densenet121_moco_full_confusion_mean_seed42_46.png}
-  \caption{Ma trận nhầm lẫn trung bình trên tập test của DenseNet-121 qua năm seed 42--46.}
-  \label{fig:confusion-densenet}
-\end{figure}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.65\textwidth]{graphics/results/peft_with_eviko_hard_vote_mean_confusion_seed42_46.png}
-  \caption{Ma trận nhầm lẫn trung bình trên tập test của nhóm ensemble PEFT with EViKO cao nhất qua năm seed 42--46.}
-  \label{fig:confusion-peft}
-\end{figure}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.65\textwidth]{graphics/results/hybrid_with_eviko_soft_mean_mean_confusion_seed42_46.png}
-  \caption{Ma trận nhầm lẫn trung bình trên tập test của nhóm ensemble Hybrid with EViKO cao nhất qua năm seed 42--46.}
-  \label{fig:confusion-hybrid}
-\end{figure}
-
-Để quan sát phân bố chú ý không gian của mô hình, Hình~\ref{fig:seed42-attention} minh họa năm ca validation, mỗi cấp KL một ca, bằng attention từ CLS đến các patch ở khối Transformer cuối. Đây là trực quan hóa định tính, không phải bằng chứng về định vị tổn thương hay giải thích nhân quả.
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{graphics/results/eviko_attention_seed42_val.png}
-  \caption{Trực quan hóa attention của EViKO trên năm thể tích, mỗi cấp KL một mẫu. Lưới attention có kích thước $10\times10$ trên lát cắt MRI thứ 61.}
-  \label{fig:seed42-attention}
-\end{figure}
-
-\FloatBarrier
 \section{Kết quả ensemble}
 \subsection{Ứng viên, phương pháp và quy trình chọn}
 Ensemble bắt đầu từ một câu hỏi về tính bổ trợ: các mô hình có thể đạt Accuracy tương tự nhưng nhầm ở những bệnh nhân khác nhau, hoặc có thể lặp lại cùng một kiểu nhầm. Chỉ khi dự đoán của chúng mang thông tin khác nhau thì phép kết hợp mới có cơ hội giúp ích. Pool cuối gồm tám learner thuộc ba nhóm Full Fine-Tuning, PEFT và EViKO; ViT-L/16 sau chuyển đổi là một ứng viên Full Fine-Tuning, được mô tả cùng kết quả ở Phụ lục~\ref{app:vitl-2d3d}. Để tránh trộn các lần khởi tạo khác nhau, mỗi tổ hợp ghép checkpoint cùng seed trong dải 42--46.
@@ -201,6 +138,79 @@ Các hàng hard voting có Macro AUC thấp hơn các hàng soft voting vì hard
   \end{tabularx}
 \end{table}
 
+\subsection{Các kết quả theo lớp}
+Các metric tổng hợp có thể che khuất khác biệt giữa từng mức KL, nên \Cref{tab:per-class} trình bày kết quả theo lớp của cấu hình chính. 
+
+\begin{table}[htbp]
+  \centering
+  \caption{Metric theo lớp của EViKO trên tập test.}
+  \label{tab:per-class}
+  \scriptsize
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{cccccc}
+    \toprule
+    \textbf{KL} & \textbf{Số mẫu} & \textbf{Precision (\%, $\uparrow$)} & \textbf{Recall (\%, $\uparrow$)} & \textbf{F1 (\%, $\uparrow$)} & \shortstack{\textbf{AUC OvR (\%, $\uparrow$)}} \\
+    \midrule
+    0 & 636 & $69.61\pm1.27$ & $\mathbf{90.44}\boldsymbol{\pm}\mathbf{2.44}$ & $\mathbf{78.64}\boldsymbol{\pm}\mathbf{0.26}$ & $90.59\pm0.23$ \\
+    1 & 296 & $40.77\pm2.73$ & $15.47\pm2.45$ & $22.36\pm2.72$ & $73.63\pm1.56$ \\
+    2 & 440 & $65.53\pm2.20$ & $66.27\pm1.53$ & $65.86\pm0.80$ & $86.46\pm0.24$ \\
+    3 & 214 & $\mathbf{74.92}\boldsymbol{\pm}\mathbf{2.14}$ & \underline{$71.87\pm3.49$} & \underline{$73.29\pm1.25$} & \underline{$96.30\pm0.19$} \\
+    4 & 50 & \underline{$71.40\pm2.99$} & $64.80\pm8.07$ & $67.57\pm3.67$ & $\mathbf{99.13}\boldsymbol{\pm}\mathbf{0.07}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\FloatBarrier
+
+KL1 vẫn là lớp khó nhận diện nhất: recall trung bình chỉ đạt $15.47\%$ và F1 đạt $22.36\%$, thấp rõ rệt so với các lớp còn lại. Dù AUC one-vs-rest của KL1 cao hơn mức recall, khả năng phân biệt xác suất chưa chuyển thành dự đoán đúng ở ngưỡng phân loại hiện tại. Kết quả này cho thấy Accuracy và AUC tổng hợp riêng lẻ chưa mô tả đầy đủ hạn chế ở giai đoạn sớm.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{graphics/results/eviko_confusion_mean_seed42_46.png}
+  \caption{Ma trận nhầm lẫn trung bình trên tập test của EViKO qua năm seed 42--46.}
+  \label{fig:confusion-eviko}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{graphics/results/densenet121_moco_full_confusion_mean_seed42_46.png}
+  \caption{Ma trận nhầm lẫn trung bình trên tập test của DenseNet-121 qua năm seed 42--46.}
+  \label{fig:confusion-densenet}
+\end{figure}
+\FloatBarrier
+
+Đối chiếu theo từng hàng cho thấy EViKO và DenseNet-121 có thế mạnh ở các cấp KL khác nhau. EViKO có tỷ lệ nhận diện đúng cao hơn ở KL0 ($90.4\%$ so với $89.3\%$), KL1 ($15.5\%$ so với $12.2\%$) và KL3 ($71.9\%$ so với $69.0\%$); DenseNet-121 cao hơn ở KL2 ($70.0\%$ so với $66.3\%$) và KL4 ($72.0\%$ so với $64.8\%$). Ở KL1, EViKO giảm nhầm sang KL2 ($26.5\%$ so với $33.6\%$), nhưng lại dự đoán nhầm sang KL0 thường hơn ($57.8\%$ so với $53.6\%$); do đó mức recall của lớp này vẫn thấp ở cả hai mô hình. Chênh lệch KL4 cũng thể hiện rõ trong nhầm lẫn sang lớp kề KL3: $35.2\%$ ở EViKO và $28.0\%$ ở DenseNet-121. Nhìn chung, ma trận phù hợp với kết quả tổng hợp: Accuracy trung bình của EViKO nhỉnh hơn, còn DenseNet-121 có QWK và Macro AUC cao hơn. Đây là tỷ lệ của ma trận nhầm lẫn trung bình qua năm seed, không kèm độ lệch chuẩn theo lớp; đặc biệt KL4 chỉ có $n=50$, nên các chênh lệch này mô tả xu hướng lỗi chứ không xác lập ưu thế có ý nghĩa thống kê.
+\FloatBarrier
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{graphics/results/peft_with_eviko_hard_vote_mean_confusion_seed42_46.png}
+  \caption{Ma trận nhầm lẫn trung bình trên tập test của nhóm ensemble PEFT with EViKO cao nhất qua năm seed 42--46.}
+  \label{fig:confusion-peft}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{graphics/results/hybrid_with_eviko_soft_mean_mean_confusion_seed42_46.png}
+  \caption{Ma trận nhầm lẫn trung bình trên tập test của nhóm ensemble Hybrid with EViKO cao nhất qua năm seed 42--46.}
+  \label{fig:confusion-hybrid}
+\end{figure}
+\FloatBarrier
+
+So với ensemble PEFT hard-voting, hybrid soft-mean có recall cao hơn ở KL0 ($92.3\%$ so với $91.7\%$), KL2 ($69.3\%$ so với $67.5\%$) và KL4 ($73.2\%$ so với $64.0\%$); PEFT nhỉnh hơn ở KL1 ($15.0\%$ so với $12.7\%$) và KL3 ($71.5\%$ so với $70.6\%$). Khác biệt lớn nhất nằm ở KL4: hybrid giảm tỷ lệ nhầm lớp này thành KL3 từ $36.0\%$ xuống $26.8\%$. Tuy vậy, cả hai tổ hợp đều nhận diện KL1 kém; hybrid chuyển nhiều ca KL1 sang KL2 hơn ($30.3\%$ so với $26.1\%$), trong khi PEFT nhầm sang KL0 nhiều hơn ($58.8\%$ so với $56.7\%$). Ở mức tổng hợp, hybrid đạt Accuracy cao hơn $0.45$ điểm phần trăm ($68.29\%$ so với $67.84\%$) và QWK cao hơn $0.97$ điểm ($83.06\%$ so với $82.09\%$). Cần diễn giải đây là khác biệt giữa hai công thức ensemble cụ thể: hybrid kết hợp DenseNet-121, ResNet-18, Adaptformer và EViKO bằng soft mean, còn PEFT dùng Adaptformer, Convpass và EViKO bằng hard vote. Vì vậy, chênh lệch không tách riêng tác động của nhóm mô hình hay của một thành phần duy nhất. Các tỷ lệ theo lớp cũng là trung bình qua seed, không phải kiểm định thống kê riêng cho từng lớp.
+\FloatBarrier
+
+\newpage
+Để quan sát phân bố chú ý không gian của mô hình, Hình~\ref{fig:seed42-attention} minh họa năm ca validation, mỗi cấp KL một ca, bằng attention từ CLS đến các patch ở khối Transformer cuối. Đây là trực quan hóa định tính, không phải bằng chứng về định vị tổn thương hay giải thích nhân quả.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{graphics/results/eviko_attention_seed42_val.png}
+  \caption{Trực quan hóa attention của EViKO trên năm thể tích, mỗi cấp KL một mẫu. Lưới attention có kích thước $10\times10$ trên lát cắt MRI thứ 61.}
+  \label{fig:seed42-attention}
+\end{figure}
+
+\FloatBarrier
+
 \section{Phân tích loại bỏ DenseBus và prompt}
 \Cref{tab:eviko-ablation} gom các kết quả ablation đang có cho 3DINO. Bảng tách ảnh hưởng của bỏ DenseBus, đổi cách tổng hợp bus, bật metric loss và loại prompt; giữ nguyên hai adapter.
 
@@ -219,7 +229,7 @@ Các hàng hard voting có Macro AUC thấp hơn các hàng soft voting vì hard
     \hline
     VPT-Deep~\cite{jia2022vpt} & Weighted sum & $66.67\pm0.92$ & $80.90\pm1.70$ & $89.08\pm0.38$ & \underline{2.92} & \underline{8.24} \\
     \hline
-    \multirow{3}{*}{\textbf{DA-VPT}~\cite{ren2025davpt}}& Không & $66.81\pm1.08$ & \underline{$81.90\pm1.10$} & $89.21\pm0.64$ & \textbf{2.92} & \underline{8.24} \\
+    \multirow{3}{*}{\textbf{DA-VPT}~\cite{ren2025davpt}}& Không & $66.81\pm1.08$ & \underline{$81.90\pm1.10$} & $89.21\pm0.64$ & \underline{2.92} & \underline{8.24} \\
     & Concat & $\mathbf{67.24}\boldsymbol{\pm}\mathbf{0.40}$ & $\mathbf{82.07}\boldsymbol{\pm}\mathbf{0.47}$ & $\mathbf{89.46}\boldsymbol{\pm}\mathbf{0.26}$ & 3.51 & 8.59 \\
     & \textbf{Weighted sum} & \underline{$67.16\pm0.54$} & $81.76\pm0.37$ & \underline{$89.22\pm0.34$} & \underline{2.92} & \underline{8.24} \\
     \bottomrule

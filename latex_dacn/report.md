@@ -531,3 +531,20 @@ this discrepancy here.
 - Generated element-wise mean raw-count confusion matrices for the Accuracy-leading rows in the current ensemble table: Hybrid w/ EViKO (soft mean, config `adb4472b9a57b1bb`) and PEFT w/ EViKO (hard vote, config `212bcf613dbcba7a`).
 - Used saved test probability caches for seeds 42--46; no model inference was run. Recomputed per-seed Accuracy and QWK matched `test_metrics_by_config_seed.csv` before plotting.
 - Outputs are under `output/local_ensemble_full_12_candidate_reduced_cpu_20261111/group_top80_single_report_20261113/confusion_matrix_gallery/mean_seed42_46/`. Cell annotations show mean count and row percentage; no SD/error bars. Reusable generation script: `code/ensemble/plot_selected_ensemble_mean_confusions.py`.
+
+## 2026-12-01 Confusion-matrix display convention
+
+- Use a fixed row-normalized color scale from 0 to 100 for every report confusion matrix, label the colorbar in percent, and show each true-class support as `KLx (n=...)` on the left axis. Cell text reports mean count and row percentage.
+- Added the shared renderer `code/ensemble/confusion_matrix_plot.py`; EViKO and DenseNet-121 figures were redrawn from their saved mean-count CSVs, and DA-VPT prompt-masking figures were redrawn from cached per-case predictions without model inference. The two ensemble figures already followed the 0--100 and per-class `n=` convention.
+- Rebuilt `latex_dacn/main.pdf` (76 pages) and visually checked the confusion-matrix pages. Existing edits in `chapters/main/05-evaluation.tex` were preserved.
+
+## 2026-12-01 Class-wise discussion after confusion-matrix pairs
+
+- Added the EViKO vs. DenseNet-121 comparison immediately after their two figures, including per-grade recall, KL1/KL4 error destinations, and the contrast with aggregate Accuracy/QWK/AUC. The text treats cell-wise five-seed means as descriptive and notes the KL4 support of 50.
+- Added the PEFT hard-vote vs. hybrid soft-mean comparison immediately after that figure pair. It identifies which recipe has higher recall by grade, explains the KL1/KL4 errors, and notes that members and voting rules differ, so the gap cannot be assigned to one component.
+- Added float barriers to preserve figure-before-discussion order. Rebuilt the 77-page PDF and visually checked printed pages 36--39; both discussions follow their figure pairs without clipping.
+
+## 2026-12-02 Supervisor signature page
+
+- Added `chapters/front/supervisor-signature.tex` immediately after the cover page. It contains the supervisor signature line, date field, name, and department role, with no printed page number.
+- Rebuilt `latex_dacn/main.pdf` (78 pages) and visually checked that the new page is PDF page 2 and the declaration and subsequent front matter remain after it.

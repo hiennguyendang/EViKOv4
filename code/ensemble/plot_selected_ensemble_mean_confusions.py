@@ -21,6 +21,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from confusion_matrix_plot import add_percent_colorbar, plot_mean_confusion
+
 
 SEEDS = (42, 43, 44, 45, 46)
 KL_LABELS = tuple(f"KL{i}" for i in range(5))
@@ -186,27 +188,11 @@ def build_matrices(root: Path, selected: dict[str, dict[str, Any]]) -> tuple[dic
 
 
 def plot_matrix(ax: Any, matrix: np.ndarray, title: str, summary: dict[str, float]) -> Any:
-    supports = matrix.sum(axis=1)
-    rates = matrix / supports[:, None] * 100.0
-    image = ax.imshow(rates, cmap="Blues", vmin=0, vmax=100, aspect="equal")
-    ax.set_title(
-        f"{title}\nAccuracy {summary['accuracy_mean'] * 100:.2f}% · QWK {summary['qwk_mean'] * 100:.2f}%",
-        fontsize=11,
+    title_text = (
+        f"{title}\nAccuracy {summary['accuracy_mean'] * 100:.2f}% · "
+        f"QWK {summary['qwk_mean'] * 100:.2f}%"
     )
-    ax.set_xticks(range(5), KL_LABELS)
-    ax.set_yticks(range(5), [f"{label}\n(n={int(supports[i])})" for i, label in enumerate(KL_LABELS)])
-    ax.set_xlabel("Nhãn dự đoán")
-    ax.set_ylabel("Nhãn thật")
-    ax.set_xticks(np.arange(-0.5, 5, 1), minor=True)
-    ax.set_yticks(np.arange(-0.5, 5, 1), minor=True)
-    ax.grid(which="minor", color="white", linewidth=2.0)
-    ax.tick_params(which="minor", bottom=False, left=False)
-    for row in range(5):
-        for col in range(5):
-            rate = rates[row, col]
-            color = "white" if rate >= 52 else "#172033"
-            ax.text(col, row, f"{matrix[row, col]:.1f}\n{rate:.1f}%", ha="center", va="center", color=color, fontsize=9)
-    return image
+    return plot_mean_confusion(ax, matrix, title=title_text, title_fontsize=11, cell_fontsize=9, tick_fontsize=9)
 
 
 def save_outputs(out_dir: Path, selected: dict[str, dict[str, Any]], matrices: dict[str, np.ndarray], summary: dict[str, dict[str, float]]) -> None:
@@ -254,7 +240,7 @@ def save_outputs(out_dir: Path, selected: dict[str, dict[str, Any]], matrices: d
         config = selected[group]
         images.append(plot_matrix(ax, matrices[group], config["title"], summary[group]))
     fig.suptitle("Ma trận nhầm lẫn trung bình trên 5 seed · test n=1.636\nÔ: số ca trung bình / tỷ lệ trong lớp thật", fontsize=13)
-    fig.colorbar(images[-1], ax=axes, fraction=0.035, pad=0.025, label="Tỷ lệ trong lớp thật (%)")
+    add_percent_colorbar(fig, images[-1], ax=axes, fraction=0.035, pad=0.025)
     combined = out_dir / "comparison_mean_confusion_hybrid_peft_seed42_46.png"
     fig.savefig(combined, dpi=260, bbox_inches="tight", facecolor="white")
     plt.close(fig)
@@ -262,7 +248,7 @@ def save_outputs(out_dir: Path, selected: dict[str, dict[str, Any]], matrices: d
     for group, config in selected.items():
         fig, ax = plt.subplots(figsize=(7.5, 6.8), constrained_layout=True)
         image = plot_matrix(ax, matrices[group], config["title"], summary[group])
-        fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04, label="Tỷ lệ trong lớp thật (%)")
+        add_percent_colorbar(fig, image, ax=ax)
         fig.suptitle("Ma trận nhầm lẫn trung bình trên 5 seed · test n=1.636", fontsize=12)
         fig.savefig(out_dir / f"{config['filename']}_mean_confusion_seed42_46.png", dpi=260, bbox_inches="tight", facecolor="white")
         plt.close(fig)

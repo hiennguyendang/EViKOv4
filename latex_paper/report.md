@@ -42,6 +42,11 @@ The 2D-to-3D ViT-L/16 transfer is supplementary feasibility evidence, as in the 
 - Build with `powershell -ExecutionPolicy Bypass -File .\latex_paper\build_paper.ps1`. Build artifacts belong in `latex_paper/build/`; preserve the existing build-script behavior.
 - Render and visually inspect the latest PDF. Check table/figure placement, equation overflow, citation/reference resolution, and the supplemental appendix labels.
 
+## 2026-12-01 Confusion-matrix figure refresh
+
+- The paper's Results section includes the five-seed EViKO confusion matrix only; it does not include DenseNet-121 or ensemble confusion matrices. Updated `figures/eviko_confusion_mean_seed42_46.png` to the report's fixed 0--100% row-normalized color scale with per-grade `n=` labels.
+- Rebuilt the 13-page paper under `latex_paper/build/` and visually checked the updated figure on page 7. No additional confusion-matrix figures were added.
+
 ## Submission evidence still needed
 
 - Verify secondary-use/ethics determination and consent wording.
