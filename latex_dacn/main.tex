@@ -59,80 +59,82 @@
 \addcontentsline{toc}{chapter}{Danh sách từ viết tắt}
 \markboth{Danh sách từ viết tắt}{Danh sách từ viết tắt}
 \small
-\begin{longtable}{@{}p{1.8cm}p{6.2cm}p{7.0cm}@{}}
-  \toprule
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{|p{1.8cm}|p{6.2cm}|p{7.0cm}|}
+  \hline
   \textbf{Từ viết tắt} & \textbf{Tiếng Anh} & \textbf{Tiếng Việt} \\
-  \midrule
+  \hline
   \endfirsthead
-  \toprule
+  \hline
   \textbf{Từ viết tắt} & \textbf{Tiếng Anh} & \textbf{Tiếng Việt} \\
-  \midrule
+  \hline
   \endhead
-  \bottomrule
-  \multicolumn{3}{r}{\textit{Còn tiếp}} \\
+  \hline
+  \multicolumn{3}{|r|}{\textit{Còn tiếp}} \\ \hline
   \endfoot
-  \bottomrule
+  \hline
   \endlastfoot
-  AESP & Adapter-Enhanced Semantic Prompting & Prompt ngữ nghĩa tăng cường bằng adapter \\
-  AI & Artificial Intelligence & Trí tuệ nhân tạo \\
-  AMP & Automatic Mixed Precision & Độ chính xác hỗn hợp tự động \\
-  AUC & Area Under the Curve & Diện tích dưới đường cong \\
-  AUROC & Area Under the Receiver Operating Characteristic Curve & Diện tích dưới đường cong ROC \\
-  BERT & Bidirectional Encoder Representations from Transformers & Biểu diễn hai chiều từ Transformer \\
-  BF16 & Brain Floating Point 16 & Định dạng dấu phẩy động 16 bit kiểu Brain \\
-  CBAM & Convolutional Block Attention Module & Mô-đun chú ý khối tích chập \\
-  CI & Confidence Interval & Khoảng tin cậy \\
-  CLS & Classification Token & Token phân loại \\
-  CNN & Convolutional Neural Network & Mạng nơ-ron tích chập \\
-  COA-Tuning & Collaborative Adapter Tuning with Prompt Enhancement & Tinh chỉnh adapter cộng tác với prompt tăng cường \\
-  DA-VPT & Distribution-Aware Visual Prompt Tuning & Tinh chỉnh prompt thị giác nhận biết phân phối \\
-  DESS & Dual-Echo in Steady State & Chuỗi xung hai hồi âm ở trạng thái ổn định \\
-  DINO & Self-Distillation with No Labels & Tự chưng cất không nhãn \\
-  DPAT & Decoupled Prompt-Adapter Tuning & Tinh chỉnh prompt--adapter tách pha \\
-  DVPT & Dynamic Visual Prompt Tuning & Tinh chỉnh prompt thị giác động \\
-  DWA & Depth-Weighted Averaging & Trung bình có trọng số theo độ sâu \\
-  EMA & Exponential Moving Average & Trung bình động hàm mũ \\
-  EVP & Explicit Visual Prompting & Prompt thị giác tường minh \\
-  FT & Full Fine-Tune & Tinh chỉnh toàn bộ \\
-  GPU & Graphics Processing Unit & Bộ xử lý đồ họa \\
-  I3D & Inflated 3D ConvNet & Mạng tích chập 3D mở rộng \\
-  ID & Identifier & Mã định danh \\
-  KL & Kellgren--Lawrence & Thang phân độ Kellgren--Lawrence \\
-  KOA & Knee Osteoarthritis & Thoái hóa khớp gối \\
-  L2P & Learning to Prompt & Học cách tạo prompt \\
-  LoRA & Low-Rank Adaptation & Thích nghi hạng thấp \\
-  LR & Learning Rate & Tốc độ học \\
-  MAE & Masked Autoencoder & Bộ mã hóa tự giám sát với ảnh bị che \\
-  Med-SA & Medical Segment Anything Adapter & Adapter cho Segment Anything trong y khoa \\
-  MHSA & Multi-Head Self-Attention & Tự chú ý nhiều đầu \\
-  MIG & Multi-Instance GPU & GPU đa phiên bản \\
-  MIM3D & Masked Image Modeling for 3D Medical Images & Mô hình hóa ảnh y khoa 3D bị che \\
-  MLP & Multi-Layer Perceptron & Mạng perceptron nhiều lớp \\
-  MOAKS & MRI Osteoarthritis Knee Score & Thang điểm MRI đánh giá thoái hóa khớp gối \\
-  MoCo & Momentum Contrast & Đối sánh tương phản theo động lượng \\
-  MRI & Magnetic Resonance Imaging & Chụp cộng hưởng từ \\
-  NDA & NIH Data Archive & Kho lưu trữ dữ liệu của NIH \\
-  NIH & National Institutes of Health & Viện Y tế Quốc gia Hoa Kỳ \\
-  NLP & Natural Language Processing & Xử lý ngôn ngữ tự nhiên \\
-  NOAH & Neural prOmpt seArcH & Tìm kiếm kiến trúc prompt bằng mạng nơ-ron \\
-  OAI & Osteoarthritis Initiative & Sáng kiến nghiên cứu thoái hóa khớp \\
-  OvR & One-vs-Rest & Một lớp so với các lớp còn lại \\
-  PA & Proxy-Anchor & Neo đại diện lớp \\
-  PEFT & Parameter-Efficient Fine-Tuning & Tinh chỉnh tham số hiệu quả \\
-  PGM & Peak GPU Memory & Bộ nhớ GPU cực đại \\
-  QWK & Quadratic Weighted Kappa & Hệ số kappa có trọng số bậc hai \\
-  RGB & Red, Green, Blue & Đỏ, lục và lam \\
-  ROC & Receiver Operating Characteristic & Đặc tính hoạt động của bộ thu \\
-  ROC-AUC & Receiver Operating Characteristic--Area Under the Curve & Diện tích dưới đường cong đặc tính hoạt động của bộ thu \\
-  SSF & Scaling and Shifting Features & Co giãn và dịch chuyển đặc trưng \\
-  SSL & Self-Supervised Learning & Học tự giám sát \\
-  UNETR & U-Net Transformer & Transformer dạng U-Net \\
-  ViT & Vision Transformer & Transformer thị giác \\
-  VPT & Visual Prompt Tuning & Tinh chỉnh prompt thị giác \\
-  VRAM & Video Random Access Memory & Bộ nhớ truy cập ngẫu nhiên video \\
-  WHO & World Health Organization & Tổ chức Y tế Thế giới \\
-  xAI & Explainable Artificial Intelligence & Trí tuệ nhân tạo có khả năng giải thích \\
+  AESP & Adapter-Enhanced Semantic Prompting & Prompt ngữ nghĩa tăng cường bằng adapter \\ \hline
+  AI & Artificial Intelligence & Trí tuệ nhân tạo \\ \hline
+  AMP & Automatic Mixed Precision & Độ chính xác hỗn hợp tự động \\ \hline
+  AUC & Area Under the Curve & Diện tích dưới đường cong \\ \hline
+  AUROC & Area Under the Receiver Operating Characteristic Curve & Diện tích dưới đường cong ROC \\ \hline
+  BERT & Bidirectional Encoder Representations from Transformers & Biểu diễn hai chiều từ Transformer \\ \hline
+  BF16 & Brain Floating Point 16 & Định dạng dấu phẩy động 16 bit kiểu Brain \\ \hline
+  CBAM & Convolutional Block Attention Module & Mô-đun chú ý khối tích chập \\ \hline
+  CI & Confidence Interval & Khoảng tin cậy \\ \hline
+  CLS & Classification Token & Token phân loại \\ \hline
+  CNN & Convolutional Neural Network & Mạng nơ-ron tích chập \\ \hline
+  COA-Tuning & Collaborative Adapter Tuning with Prompt Enhancement & Tinh chỉnh adapter cộng tác với prompt tăng cường \\ \hline
+  DA-VPT & Distribution-Aware Visual Prompt Tuning & Tinh chỉnh prompt thị giác nhận biết phân phối \\ \hline
+  DESS & Dual-Echo in Steady State & Chuỗi xung hai hồi âm ở trạng thái ổn định \\ \hline
+  DINO & Self-Distillation with No Labels & Tự chưng cất không nhãn \\ \hline
+  DPAT & Decoupled Prompt-Adapter Tuning & Tinh chỉnh prompt--adapter tách pha \\ \hline
+  DVPT & Dynamic Visual Prompt Tuning & Tinh chỉnh prompt thị giác động \\ \hline
+  DWA & Depth-Weighted Averaging & Trung bình có trọng số theo độ sâu \\ \hline
+  EMA & Exponential Moving Average & Trung bình động hàm mũ \\ \hline
+  EVP & Explicit Visual Prompting & Prompt thị giác tường minh \\ \hline
+  FT & Full Fine-Tune & Tinh chỉnh toàn bộ \\ \hline
+  GPU & Graphics Processing Unit & Bộ xử lý đồ họa \\ \hline
+  I3D & Inflated 3D ConvNet & Mạng tích chập 3D mở rộng \\ \hline
+  ID & Identifier & Mã định danh \\ \hline
+  KL & Kellgren--Lawrence & Thang phân độ Kellgren--Lawrence \\ \hline
+  KOA & Knee Osteoarthritis & Thoái hóa khớp gối \\ \hline
+  L2P & Learning to Prompt & Học cách tạo prompt \\ \hline
+  LoRA & Low-Rank Adaptation & Thích nghi hạng thấp \\ \hline
+  LR & Learning Rate & Tốc độ học \\ \hline
+  MAE & Masked Autoencoder & Bộ mã hóa tự giám sát với ảnh bị che \\ \hline
+  Med-SA & Medical Segment Anything Adapter & Adapter cho Segment Anything trong y khoa \\ \hline
+  MHSA & Multi-Head Self-Attention & Tự chú ý nhiều đầu \\ \hline
+  MIG & Multi-Instance GPU & GPU đa phiên bản \\ \hline
+  MIM3D & Masked Image Modeling for 3D Medical Images & Mô hình hóa ảnh y khoa 3D bị che \\ \hline
+  MLP & Multi-Layer Perceptron & Mạng perceptron nhiều lớp \\ \hline
+  MOAKS & MRI Osteoarthritis Knee Score & Thang điểm MRI đánh giá thoái hóa khớp gối \\ \hline
+  MoCo & Momentum Contrast & Đối sánh tương phản theo động lượng \\ \hline
+  MRI & Magnetic Resonance Imaging & Chụp cộng hưởng từ \\ \hline
+  NDA & NIH Data Archive & Kho lưu trữ dữ liệu của NIH \\ \hline
+  NIH & National Institutes of Health & Viện Y tế Quốc gia Hoa Kỳ \\ \hline
+  NLP & Natural Language Processing & Xử lý ngôn ngữ tự nhiên \\ \hline
+  NOAH & Neural prOmpt seArcH & Tìm kiếm kiến trúc prompt bằng mạng nơ-ron \\ \hline
+  OAI & Osteoarthritis Initiative & Sáng kiến nghiên cứu thoái hóa khớp \\ \hline
+  OvR & One-vs-Rest & Một lớp so với các lớp còn lại \\ \hline
+  PA & Proxy-Anchor & Neo đại diện lớp \\ \hline
+  PEFT & Parameter-Efficient Fine-Tuning & Tinh chỉnh tham số hiệu quả \\ \hline
+  PGM & Peak GPU Memory & Bộ nhớ GPU cực đại \\ \hline
+  QWK & Quadratic Weighted Kappa & Hệ số kappa có trọng số bậc hai \\ \hline
+  RGB & Red, Green, Blue & Đỏ, lục và lam \\ \hline
+  ROC & Receiver Operating Characteristic & Đặc tính hoạt động của bộ thu \\ \hline
+  ROC-AUC & Receiver Operating Characteristic--Area Under the Curve & Diện tích dưới đường cong đặc tính hoạt động của bộ thu \\ \hline
+  SSF & Scaling and Shifting Features & Co giãn và dịch chuyển đặc trưng \\ \hline
+  SSL & Self-Supervised Learning & Học tự giám sát \\ \hline
+  UNETR & U-Net Transformer & Transformer dạng U-Net \\ \hline
+  ViT & Vision Transformer & Transformer thị giác \\ \hline
+  VPT & Visual Prompt Tuning & Tinh chỉnh prompt thị giác \\ \hline
+  VRAM & Video Random Access Memory & Bộ nhớ truy cập ngẫu nhiên video \\ \hline
+  WHO & World Health Organization & Tổ chức Y tế Thế giới \\ \hline
+  xAI & Explainable Artificial Intelligence & Trí tuệ nhân tạo có khả năng giải thích \\ \hline
 \end{longtable}
+\setlength{\tabcolsep}{6pt}
 \normalsize
 \clearpage
 \listoffigures
