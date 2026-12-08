@@ -221,8 +221,9 @@
       \begin{tabular}{@{}>{\bfseries}r@{\hspace{0.65em}}l@{}}
         \ifx\@defcouncil\@empty\else
           \@councilrole: & \@defcouncil \\
+          \@councilmembers
+          \multicolumn{2}{c}{---o0o---} \\
         \fi
-        \@councilmembers
         \@supervisorlabel: & \@supervisor \\
         \ifx\@reviewer\@empty\else
           \@reviewerlabel: & \@reviewer \\
