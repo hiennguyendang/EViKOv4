@@ -35,12 +35,12 @@ Mỗi mẫu trong tập dữ liệu là một thể tích MRI xung DESS lưu dư
   \end{tabular}
 \end{table}
 
-Một vấn đề của tập dữ liệu là việc lệch tỉ lệ lớp: KL0 chiếm 39.75\%, KL1 18.18\%, KL2 26.22\%, KL3 12.92\% và KL4 2.93\%. Việc lặp nhiều patch token từ một volume cũng không tạo thêm bệnh nhân độc lập để bù cho lớp hiếm.
+Một vấn đề của tập dữ liệu là việc lệch tỉ lệ lớp: KL0 chiếm 39.75\%, KL1 18.18\%, KL2 26.22\%, KL3 12.92\% và KL4 2.93\%. Việc lặp nhiều patch token từ một ảnh 3D cũng không tạo thêm bệnh nhân độc lập để bù cho lớp hiếm.
 
 \subsection{Chuẩn hóa và tăng cường dữ liệu}
-\noindent\textbf{Chuẩn hóa cường độ.} Với từng volume, percentile thứ 20 được dùng làm ngưỡng ước lượng nền. Trung bình và độ lệch chuẩn được tính trên các voxel phía trên ngưỡng này; sau đó toàn volume được chuẩn hóa z-score với hằng số ổn định số học $10^{-6}$ và cắt vào khoảng $[-5,5]$. Nếu độ lệch chuẩn foreground quá nhỏ, thống kê được tính lại trên toàn volume. Bước chuẩn hóa này được áp dụng giống nhau cho train, validation và test.
+\noindent\textbf{Chuẩn hóa cường độ.} Với từng ảnh 3D, lát cắt thứ 20 được dùng làm ngưỡng ước lượng nền. Trung bình và độ lệch chuẩn được tính trên các voxel phía trên ngưỡng này; sau đó toàn ảnh được chuẩn hóa z-score với hằng số ổn định số học $10^{-6}$ và cắt vào khoảng $[-5,5]$. Nếu độ lệch chuẩn vùng tiền cảnh (foreground) quá nhỏ, thống kê được tính lại trên toàn ảnh. Bước chuẩn hóa này được áp dụng giống nhau cho train, validation và test.
 
-\noindent\textbf{Tăng cường dữ liệu (augmentation) khi huấn luyện.} Chỉ với train, mỗi lần lấy mẫu chọn một hệ số co đồng nhất ngẫu nhiên trong khoảng $[0.5,1.0]$, rồi lấy crop 3D ở vị trí ngẫu nhiên. Tối đa 10 vị trí được thử để tìm crop có ít nhất 10\% voxel foreground; nếu không đạt ngưỡng, dùng crop ở tâm. Crop được nội suy trilinear về kích thước $120\times160\times160$, rồi volume được lật ngẫu nhiên theo trục sâu với xác suất 0.5. Như vậy, tăng cường ở đây là thay đổi không gian bằng crop đa tỉ lệ và lật; không có biến đổi cường độ ngẫu nhiên bổ sung. 
+\noindent\textbf{Tăng cường dữ liệu (augmentation) khi huấn luyện.} Chỉ với train, mỗi lần lấy mẫu chọn một hệ số co đồng nhất ngẫu nhiên trong khoảng $[0.5,1.0]$, rồi lấy crop 3D ở vị trí ngẫu nhiên. Tối đa 10 vị trí được thử để tìm crop có ít nhất 10\% voxel foreground; nếu không đạt ngưỡng, dùng crop ở tâm. Crop được nội suy trilinear về kích thước $120\times160\times160$, rồi ảnh được lật ngẫu nhiên theo trục sâu với xác suất 0.5. Như vậy, tăng cường ở đây là thay đổi không gian bằng crop đa tỉ lệ và lật; không có biến đổi cường độ ngẫu nhiên bổ sung. 
 
 \begin{figure}[htbp]
   \centering
@@ -61,7 +61,7 @@ Hai adapter xử lý hai thời điểm khác nhau trong mỗi block. Trước l
 
 Adapter sau lớp attention nhận biểu diễn đã qua nhánh attention nhưng chưa đi vào mạng perceptron nhiều lớp (MLP). CNN 3D và chú ý không gian giúp nó hiệu chỉnh quan hệ lân cận. Hai adapter giữ lịch sử DenseBus riêng, thay vì trộn chung hai loại đặc trưng. CLS vẫn là token đặc biệt; chỉ các patch được sắp lại thành lưới 3D. Up-projection khởi tạo gần với nhánh identity để adapter mới không làm xáo trộn đột ngột biểu diễn pretrained ngay từ bước đầu.
 
-Thiết lập chính dùng bottleneck 16 chiều, một convolution kernel $3\times3\times3$, channel attention với tỷ lệ giảm 2, spatial attention kernel $7\times7\times7$, và dropout adapter 0.3. Các giá trị này mô tả cấu hình thực nghiệm chính, không phải kết luận rằng đây là lựa chọn tối ưu cho mọi backbone.
+Thiết lập chính dùng bottleneck 16 chiều, một convolution kernel $3\times3\times3$, channel attention với tỉ lệ giảm 2, spatial attention kernel $7\times7\times7$, và dropout adapter 0.3. Các giá trị này mô tả cấu hình thực nghiệm chính, không phải kết luận rằng đây là lựa chọn tối ưu cho mọi backbone.
 
 \section{Mô-đun DenseBus}
 Gọi $a^{\mathrm{pre}}_j$ và $a^{\mathrm{post}}_j$ là đầu ra bottleneck của hai adapter tại tầng $j$. Với tổng có trọng số, ngữ cảnh trước attention tại tầng $l$ được tạo từ các tầng trước:
@@ -87,12 +87,12 @@ Mục tiêu phân loại dùng focal loss. DA-VPT~\cite{ren2025davpt} là nguồ
   \lambda\mathcal{L}_{\mathrm{PA}}(P_Q,A_{\mathrm{CLS}},y),
   \label{eq:full-loss}
 \end{equation}
-trong đó $\mathcal{L}_{\mathrm{PA}}$ là biến thể Proxy-Anchor~\cite{kim2020proxyanchor} có xét ánh xạ lớp của prompt; $y$ là nhãn KL của volume. Năm prompt được ánh xạ một-một với năm  KL. Metric terms được áp dụng ở block cuối trong cấu hình nhiều seed chính, với $\beta=\lambda=0.05$, margin $0.1$ và hệ số co giãn $32$. Focal loss~\cite{lin2020focal} dùng $\gamma=1.2$ để giảm ảnh hưởng của các ví dụ dễ. Đây là cấu hình metric-guided deep prompt của đồ án, lấy cảm hứng từ DA-VPT nhưng không tái lập y nguyên toàn bộ phương pháp và giao thức của bài báo.
+trong đó $\mathcal{L}_{\mathrm{PA}}$ là biến thể Proxy-Anchor~\cite{kim2020proxyanchor} có xét ánh xạ lớp của prompt; $y$ là nhãn KL của ảnh. Năm prompt được ánh xạ một-một với năm  KL. Metric terms được áp dụng ở block cuối trong cấu hình nhiều seed chính, với $\beta=\lambda=0.05$, margin $0.1$ và hệ số co giãn $32$. Focal loss~\cite{lin2020focal} dùng $\gamma=1.2$ để giảm ảnh hưởng của các ví dụ dễ. Đây là cấu hình metric-guided deep prompt của đồ án, lấy cảm hứng từ DA-VPT nhưng không tái lập y nguyên toàn bộ phương pháp và giao thức của bài báo.
 
 \section{CNN đối chứng tiền huấn luyện bằng MoCo}
 Để đặt EViKO cạnh các đối chứng CNN có biểu diễn tiền huấn luyện, đồ án dùng DenseNet-121~\cite{huang2017densenet} và ResNet-18\cite{he2016resnet}, tiền huấn luyện trên MRI không nhãn (Self-Supervised Learning) bằng MoCo v2-style~\cite{he2020moco,he2020mocov2}, rồi fine-tune toàn bộ cho phân loại KL. Bước này tạo đối chứng cho cả Vision Transformer fine-tune toàn bộ lẫn các phương pháp PEFT trên backbone Transformer đóng băng: CNN cũng được phép học biểu diễn từ MRI của tập train trước khi dùng nhãn cho bài toán hạ nguồn (downstream). Nhờ vậy, so sánh giúp đặt kết quả EViKO vào bối cảnh CNN đã được tiền huấn luyện trên cùng miền dữ liệu, thay vì chỉ đối chiếu với CNN khởi tạo ngẫu nhiên. Tuy nhiên, đây là so sánh giữa các hệ thống có kiến trúc, nguồn tiền huấn luyện và chiến lược thích nghi khác nhau; nó không cô lập riêng tác động nhân quả của kiến trúc.
 
-Với mỗi thể tích MRI trong tập train, pipeline tạo hai view bằng hai lần lấy mẫu độc lập các phép tăng cường ở Chương 3, gồm crop 3D đa tỉ lệ và lật ngẫu nhiên. Nhãn KL không được dùng; validation và test cũng không tham gia tiền huấn luyện. Encoder truy vấn và encoder khóa đưa đặc trưng qua các projector tương ứng rồi chuẩn hóa, lần lượt tạo embedding $q$ và embedding dương $k^+$ từ hai view của cùng MRI. Một hàng đợi lưu $K$ embedding khóa từ các lượt trước làm negative. Với nhiệt độ $\tau$, mục tiêu tương phản là:
+Với mỗi thể tích MRI trong tập train, pipeline tạo hai view bằng hai lần lấy mẫu độc lập các phép tăng cường ở Chương 3, gồm crop 3D đa tỉ lệ và lật ngẫu nhiên. Nhãn KL không được dùng; validation và test cũng không tham gia tiền huấn luyện. Encoder truy vấn và encoder khóa đưa đặc trưng qua các projector tương ứng rồi chuẩn hóa, lần lượt tạo embedding $q$ và embedding dương $k^+$ từ hai view của cùng MRI. Hàng đợi lưu $K$ embedding khóa từ các lượt trước làm mẫu âm; embedding âm thứ $j$ được ký hiệu là $k_j^-$, với $j=1,\ldots,K$. Với nhiệt độ $\tau$, mục tiêu tương phản là:
 \begin{equation}
   \mathcal{L}_{\mathrm{MoCo}}=-\log
   \frac{\exp(q^{\mathsf T}k^+/\tau)}
@@ -105,15 +105,15 @@ Encoder truy vấn cùng projector của nó được cập nhật bằng gradie
   \theta_k^{(r)}\leftarrow m\theta_k^{(r)}+(1-m)\theta_q^{(r)},
   \label{eq:moco-ema}
 \end{equation}
-trong đó $m$ là hệ số momentum và $r\in\{\mathrm{encoder},\mathrm{projector}\}$, nên cả hai mô-đun của nhánh khóa đều bám theo nhánh truy vấn bằng EMA. Sau tiền huấn luyện, đồ án chuyển encoder truy vấn sang bài toán phân loại có giám sát, bỏ hai projector và hàng đợi; các trọng số CNN sau đó được fine-tune cùng đầu phân loại năm lớp.
+Trong đó, $\theta_q^{(r)}$ và $\theta_k^{(r)}$ lần lượt là tập tham số của mô-đun $r$ trong encoder hoặc projector thuộc nhánh truy vấn và nhánh khóa; $m$ là hệ số momentum và $r\in\{\mathrm{encoder},\mathrm{projector}\}$. Vì vậy, cả encoder khóa lẫn projector khóa đều bám theo mô-đun tương ứng ở nhánh truy vấn bằng EMA. Sau tiền huấn luyện, đồ án chuyển encoder truy vấn sang bài toán phân loại có giám sát, bỏ hai projector và hàng đợi; các trọng số CNN sau đó được fine-tune cùng đầu phân loại năm lớp.
 
 \section{Mô hình ensemble}
-Với $M$ thành phần và vector xác suất năm lớp $p_m(x)$, hard voting lấy lớp có số phiếu lớn nhất. Soft mean tính:
+Với $M$ thành phần và vector xác suất năm lớp $p_m(x)$, hard vote lấy lớp có số phiếu lớn nhất. Soft mean tính:
 \begin{equation}
   p_{\mathrm{mean}}(x)=\frac{1}{M}\sum_{m=1}^{M}p_m(x).
   \label{eq:soft-mean}
 \end{equation}
-Weighted soft voting dùng trọng số không âm có tổng bằng một:
+Weighted soft vote dùng trọng số không âm có tổng bằng một:
 \begin{equation}
   p_{\mathrm{weighted}}(x)=\sum_{m=1}^{M}w_m p_m(x),
   \qquad w_m\geq 0,\quad\sum_mw_m=1.
@@ -137,11 +137,11 @@ Nghiên cứu dùng tám learner thuộc ba nhóm. Các ứng viên và quy mô 
     \textbf{Thành phần} & \textbf{Phạm vi đã khảo sát} \\
     \midrule
     Ứng viên (8) &
-      \textbf{Full Fine-Tuning (3):} DenseNet-121 MoCo~\cite{huang2017densenet, he2020mocov2}, ResNet-18 MoCo\cite{he2016resnet, he2020mocov2} và 3DINO~\cite{xu2025generalizable3d}.\newline
+      \textbf{Full Fine-Tune (3):} DenseNet-121 MoCo~\cite{huang2017densenet, he2020mocov2}, ResNet-18 MoCo\cite{he2016resnet, he2020mocov2} và 3DINO~\cite{xu2025generalizable3d}.\newline
       \textbf{PEFT (4):} Adaptformer~\cite{chen2022adaptformer}, Convpass~\cite{jie2024convpass}, DVPT~\cite{he2025dvpt}, DA-VPT~\cite{ren2025davpt} trên backbone 3DINO~\cite{xu2025generalizable3d}.\newline
       \textbf{EViKO (1)}: EViKO trên backbone 3DINO~\cite{xu2025generalizable3d}.\\
     Tổ hợp learner & Chỉ xét tổ hợp có ít nhất hai learner: $2^8-1-8=247$ tập con. \\
-    Phương pháp ensemble (8) & Hard voting, soft voting (mean), soft voting (median), soft voting (weighted), logistic regression, MLP, decision tree và random forest; tổng cộng $247\times8=1\,976$ cấu hình. \\
+    Phương pháp ensemble (8) & Hard vote, soft vote (mean), soft vote (median), soft vote (weighted), logistic regression, MLP, decision tree và random forest; tổng cộng $247\times8=1\,976$ cấu hình. \\
     Validation & Dự đoán của các seed 42--46; patient-grouped stratified 4-fold cross-validation, lặp 5 lần. Mọi learner dùng cùng fold trong từng lượt lặp. \\
     Pool so sánh (5) & Full-FT-only (3); PEFT-only không EViKO (4); PEFT-only mở rộng cho EViKO (5); hybrid không EViKO (7); hybrid mở rộng cho EViKO (8). Hai pool mở rộng cho phép xét EViKO nhưng không bắt buộc mọi cấu hình shortlist phải chứa nó. \\
     Sàng lọc & Giữ tối đa 40 cấu hình mỗi pool theo validation Accuracy. \\

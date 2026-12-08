@@ -47,7 +47,7 @@ Trong Hình~\ref{fig:davpt-prompt-attention}, phản hồi của P2 trên ca KL2
 
 \section{Mối liên hệ giữa prompt và lớp KL được gán}
 
-Bảng~\ref{tab:davpt-prompt-class-metrics} tóm tắt mức liên hệ giữa prompt được gán và đặc trưng của từng lớp trên 1.636 ca test, lấy trung bình qua năm seed. $\Delta$ cosine là cosine của prompt được gán trừ trung bình cosine của bốn prompt còn lại; AUROC là one-vs-rest theo điểm cosine của prompt được gán; Top-1 khớp lớp là tỷ lệ prompt có cosine cao nhất trùng nhãn thật; $\rho$ Spearman là tương quan giữa cosine margin của prompt được gán so với prompt cạnh tranh mạnh nhất và biên logit nền của lớp thật.
+Bảng~\ref{tab:davpt-prompt-class-metrics} tóm tắt mức liên hệ giữa prompt được gán và đặc trưng của từng lớp trên 1.636 ca test, lấy trung bình qua năm seed. $\Delta$ cosine là cosine của prompt được gán trừ trung bình cosine của bốn prompt còn lại; AUROC là one-vs-rest theo điểm cosine của prompt được gán; Top-1 khớp lớp là tỉ lệ prompt có cosine cao nhất trùng nhãn thật; $\rho$ Spearman là tương quan giữa cosine margin của prompt được gán so với prompt cạnh tranh mạnh nhất và biên logit nền của lớp thật.
 
 \begin{table}[htbp]
   \centering
@@ -110,7 +110,7 @@ Việc Accuracy tổng thể gần như không đổi không đồng nghĩa các
   \centering
   \includegraphics[width=0.75\textwidth]{graphics/results/masking_summary.pdf}
   \caption{Quan hệ giữa lớp KL thật và prompt có cosine cao nhất.}
-  \label{fig:davpt-prompt-class-relation}
+  \label{fig:davpt-masking-summary}
 \end{figure}
 \FloatBarrier
 

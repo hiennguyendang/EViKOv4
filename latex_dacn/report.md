@@ -111,7 +111,7 @@ appear in the thesis introduction.
    đánh giá được trên dữ liệu MRI 3D và đối chiếu với 3DINO tiền huấn luyện
    trực tiếp trên ảnh y khoa 3D.
 3. **VI:** **Đánh giá tính bổ trợ giữa các mô hình qua tìm kiếm ensemble đa
-   nhóm.** Đồ án kết hợp dự đoán từ chín mô hình thuộc Full Fine-Tuning, PEFT
+   nhóm.** Đồ án kết hợp dự đoán từ chín mô hình thuộc Full Fine-Tune, PEFT
    và phương pháp đề xuất bằng voting và meta-learner. Trong các cấu hình được
    hiển thị sau khi sàng lọc bằng validation, hybrid có phương pháp đề xuất
    đạt Accuracy test cao nhất (`68.29%`).
@@ -136,7 +136,7 @@ appear in the thesis introduction.
    images.
 3. **EN:** **We investigate whether models with different error patterns can
    complement one another through ensembling.** We combine nine learners
-   spanning Full Fine-Tuning, PEFT, and our proposed method using voting and
+   spanning Full Fine-Tune, PEFT, and our proposed method using voting and
    meta-learners. Among the configurations displayed after validation-based
    shortlisting, a hybrid containing our method achieves the highest test
    accuracy (`68.29%`).
@@ -156,7 +156,7 @@ appear in the thesis introduction.
    RGB patch filters, inflating them along depth with Gaussian weights, and
    interpolating positional embeddings.
 3. **VI:** Chúng tôi dùng voting và meta-learner để khảo sát liệu chín mô hình
-   thuộc Full Fine-Tuning, PEFT và phương pháp đề xuất, với các lỗi dự đoán
+   thuộc Full Fine-Tune, PEFT và phương pháp đề xuất, với các lỗi dự đoán
    khác nhau, có thể bổ trợ nhau hay không. Hybrid chứa phương pháp đề xuất
    đạt test Accuracy cao nhất trong các cấu hình hiển thị sau sàng lọc
    validation (`68.29%`).  
@@ -182,7 +182,7 @@ and the group's Best Ours candidate are distinct learners.
 
 ### Search and selection
 
-- Eight methods: hard voting, soft mean, soft median, weighted soft, logistic
+- Eight methods: hard vote, soft mean, soft median, weighted soft, logistic
   regression, MLP, decision tree, and random forest.
 - Search only combinations of at least two learners: `2^9 - 1 - 9 = 502`
   subsets. Multiplying by eight methods gives 4,016 configurations.
@@ -522,7 +522,7 @@ this discrepancy here.
 
 ## 2026-11-29 Unified single-model results table
 
-- Combined the Full Fine-Tuning and PEFT result tables in Chapter 5 into one comparison table grouped as Full Fine-Tuning, PEFT on 3DINO, and EViKO. The separate discussion paragraphs were consolidated below it.
+- Combined the Full Fine-Tune and PEFT result tables in Chapter 5 into one comparison table grouped as Full Fine-Tune, PEFT on 3DINO, and EViKO. The separate discussion paragraphs were consolidated below it.
 - Re-ranked bold and underline formatting across the combined table, not within the former table groups. The adapter--DA-VPT hybrid comparison remains in Appendix A.
 - Source-only edit; PDF was not rebuilt in this change.
 

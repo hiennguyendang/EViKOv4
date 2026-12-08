@@ -4,14 +4,14 @@
 \noindent\textit{Chương này mô tả cách hiện thực pipeline thực nghiệm, các thành phần phần mềm và giao thức huấn luyện, đánh giá dùng chung để các mô hình được so sánh trên cùng quy trình.}\par\vspace{0.6em}
 
 \section{Yêu cầu  thực nghiệm}
-Pipeline phục vụ các thí nghiệm PEFT trên backbone 3DINO, các CNN 3D được tiền huấn luyện bằng MoCo và ensemble gồm tám learner. Một lượt chạy bắt đầu từ volume MRI cùng nhãn KL, dựng backbone và module thích nghi, rồi huấn luyện trên train và theo dõi validation. Sau khi chọn checkpoint theo quy tắc đã định, evaluator mới chạy test. Ngoài metric tổng, hệ thống lưu xác suất từng lớp để tính AUC và dùng lại cho ensemble, cùng dự đoán, nhãn thật, confusion matrix, metric theo lớp và đường cong huấn luyện.
+Pipeline phục vụ các thí nghiệm PEFT trên backbone 3DINO, các CNN 3D được tiền huấn luyện bằng MoCo và ensemble gồm tám learner. Một lượt chạy bắt đầu từ ảnh MRI cùng nhãn KL, dựng backbone và module thích nghi, rồi huấn luyện trên train và theo dõi validation. Sau khi chọn checkpoint theo quy tắc đã định, evaluator mới chạy test. Ngoài metric tổng, hệ thống lưu xác suất từng lớp để tính AUC và dùng lại cho ensemble, cùng dự đoán, nhãn thật, confusion matrix, metric theo lớp và đường cong huấn luyện.
 
 Phần lớn pipeline được thiết kế để chạy vừa trên GPU NVIDIA H100 MIG 20GB.
 
 \section{Các thành phần hệ thống}
 Hệ thống được tổ chức theo các thành phần logic sau:
 \begin{enumerate}
-  \item \textbf{Bộ đọc dữ liệu:} đọc volume MRI và nhãn, áp dụng transform phù hợp cho train hoặc đánh giá, đồng thời giữ mã định danh (ID) của mẫu để căn chỉnh dự đoán.
+  \item \textbf{Bộ đọc dữ liệu:} đọc ảnh MRI và nhãn, áp dụng transform phù hợp cho train hoặc đánh giá, đồng thời giữ mã định danh (ID) của mẫu để căn chỉnh dự đoán.
   \item \textbf{Bộ tạo backbone:} nạp trọng số pretrained cho 3DINO; kiểm tra các tensor cần thiết đã được nạp.
   \item \textbf{Module thích nghi:} chứa hai adapter tích chập, phép tổng hợp DenseBus, prompt và các thành phần PEFT tùy cấu hình.
   \item \textbf{Engine huấn luyện:} tính loss, cập nhật tham số trainable, theo dõi Accuracy validation, lưu checkpoint và đường cong học.
@@ -66,7 +66,7 @@ Các CNN có hai giai đoạn tách biệt. Giai đoạn tự giám sát chỉ �
     MoCo v2-style & Mục tiêu & Encoder truy vấn và encoder khóa; projector MLP có lớp ẩn 1\,024 và embedding 128 chiều; hàng đợi $K=4\,096$, nhiệt độ $\tau=0.2$, momentum $m=0.999$. \\
     & Tối ưu & 100 epoch, AdamW với learning rate $10^{-4}$ và weight decay $10^{-4}$; learning rate cố định, không dùng scheduler. Trọng số encoder truy vấn tại E100 là đầu vào cho downstream. \\
     \hline
-    Full FT CNN & & Thêm đầu phân loại năm lớp; batch train/eval 8/4, worker 4/2, BF16 AMP, tối đa 30 epoch và early stopping theo giao thức chung ở \ref{tab:training-protocol}. \\
+    Full FT CNN & & Thêm đầu phân loại năm lớp; batch train/eval 8/4, worker 4/2, BF16 AMP, tối đa 30 epoch và early stopping theo giao thức chung ở Bảng \ref{tab:training-protocol}. \\
     \bottomrule
   \end{tabular}
 \end{table}

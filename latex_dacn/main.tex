@@ -5,9 +5,15 @@
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{longtable}
+\usepackage{xltabular}
 \usepackage{placeins}
 \usepackage[nameinlink]{cleveref}
 \usepackage{multirow}
+\usepackage{enumitem}
+
+% Bold figure/table caption labels only; inline references keep normal weight.
+\captionsetup[figure]{labelfont=bf}
+\captionsetup[table]{labelfont=bf}
 
 
 \newcommand{\placeholderfigure}[3][4cm]{%
@@ -23,12 +29,18 @@
 
 \reporttype{Đồ án chuyên ngành}
 \title{EViKO: DenseTransformer và Adaptive Soft Prompt Tuning cho phân loại mức độ\\ thoái hóa khớp gối\\ từ ảnh MRI 3D}
-\defcouncil{1L Liên ngành}
+\defcouncil{11A}
+\councilrole{Hội đồng đồ án}
+\councilmembers{%
+  Chủ tịch hội đồng: & TS.~Nguyễn An Khương \\
+  Thư ký hội đồng: & ThS.~Bùi Xuân Giang \\
+  Ủy viên: & ThS.~Phan Trung Hiếu \\
+}
 \supervisor{PGS.~TS.~Quản Thành Thơ}
 \stuname{
-  \begin{tabular}{@{}l@{\hspace{1em}}l@{}}
-    Nguyễn Đăng Hiên & -- 2310936 \\
-    Phan Nguyễn Hoàng Nam & -- 2312183
+  \begin{tabular}[t]{@{}l@{}}
+    Nguyễn Đăng Hiên -- 2310936 \\
+    Phan Nguyễn Hoàng Nam -- 2312183
   \end{tabular}
 }
 
@@ -81,7 +93,7 @@
   DWA & Depth-Weighted Averaging & Trung bình có trọng số theo độ sâu \\
   EMA & Exponential Moving Average & Trung bình động hàm mũ \\
   EVP & Explicit Visual Prompting & Prompt thị giác tường minh \\
-  FT & Full Fine-Tuning & Tinh chỉnh toàn bộ \\
+  FT & Full Fine-Tune & Tinh chỉnh toàn bộ \\
   GPU & Graphics Processing Unit & Bộ xử lý đồ họa \\
   I3D & Inflated 3D ConvNet & Mạng tích chập 3D mở rộng \\
   ID & Identifier & Mã định danh \\
@@ -106,7 +118,7 @@
   OAI & Osteoarthritis Initiative & Sáng kiến nghiên cứu thoái hóa khớp \\
   OvR & One-vs-Rest & Một lớp so với các lớp còn lại \\
   PA & Proxy-Anchor & Neo đại diện lớp \\
-  PEFT & Parameter-Efficient Fine-Tuning & Tinh chỉnh hiệu quả tham số \\
+  PEFT & Parameter-Efficient Fine-Tuning & Tinh chỉnh tham số hiệu quả \\
   PGM & Peak GPU Memory & Bộ nhớ GPU cực đại \\
   QWK & Quadratic Weighted Kappa & Hệ số kappa có trọng số bậc hai \\
   RGB & Red, Green, Blue & Đỏ, lục và lam \\
@@ -116,7 +128,6 @@
   SSL & Self-Supervised Learning & Học tự giám sát \\
   UNETR & U-Net Transformer & Transformer dạng U-Net \\
   ViT & Vision Transformer & Transformer thị giác \\
-  VNG & VNG Corporation & Công ty VNG \\
   VPT & Visual Prompt Tuning & Tinh chỉnh prompt thị giác \\
   VRAM & Video Random Access Memory & Bộ nhớ truy cập ngẫu nhiên video \\
   WHO & World Health Organization & Tổ chức Y tế Thế giới \\

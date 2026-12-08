@@ -1,11 +1,10 @@
 Đoạn 1: 
     - KOA là một bệnh lý khớp mạn tính phổ biến, thuộc nhóm nguyên nhân hàng đầu gây khuyết tật ở người cao tuổi (Hunter và Bierma-Zeinstra, 2019).
-    - Theo một thống kê năm 2023 của WHO, dự kiến sẽ chạm mốc gần 1 tỷ người trên toàn cầu vào năm 2050 do tác động của già hóa dân số, tỉ lệ béo phì và chấn thương. 
     - Chẩn đoán ảnh MRI giữ vai trò then chốt trong quá trình đánh giá KOA ở giai đoạn sớm (Roemer et al., 2014).
     - Việc đọc ảnh MRI đòi hỏi chuyên môn cao, tốn nhiều thời gian và dễ phát sinh sự thiếu đồng nhất.
+    - Sự ra đời các giải pháp học sâu trên ảnh MRI nhằm hỗ trợ tự động hóa chẩn đoán KOA.
 
 Đoạn 2:
-    - Sự ra đời các giải pháp học sâu trên ảnh MRI nhằm hỗ trợ tự động hóa chẩn đoán KOA.
     - CNN 3D có inductive bias, rất phù hợp với dữ liệu lâm sàng vì dấu hiệu bệnh lý thường tinh vi và phân bố cục bộ gần nhau. 
     - ViT có ở cơ chế self-attention, cho phép các patch ở xa nhau trao đổi thông tin, nắm bắt ngữ cảnh toàn cục. 
     - Trước đây, ViT gặp trở ngại lớn do pretrained chủ yếu học trên ảnh tự nhiên 2D. 
@@ -24,9 +23,9 @@
     - Method SSL được chọn cho các thí nghiệm là contrastive learning theo phong cách MoCo v2.
     - Ngoài ra, các mô hình đơn lẻ CNN 3D, ViT PEFT tiếp cận dữ liệu dưới những thiên kiến rất khác biệt. 
     - Dietterich đã chỉ ra rằng ensemble learning có thể khai thác các mô hình thành phần để bù trừ sai số. 
-    - Chúng tôi tiến hành khảo sát có hệ thống tính bổ trợ dự đoán giữa 8 mô hình thuộc 2 nhóm CNN FFT, ViT PEFT, kiểm định xem liệu sự khác biệt về không gian biểu diễn có thực sự khắc phục “điểm mù” của từng mô hình hay không.
+    - Chúng tôi tiến hành khảo sát có hệ thống tính bổ trợ dự đoán giữa 7 mô hình thuộc 2 nhóm CNN FFT, ViT PEFT, kiểm định xem liệu sự khác biệt về không gian biểu diễn có thực sự khắc phục “điểm mù” của từng mô hình hay không.
 
 Contribution:
     1. Đề xuất PEFT framework EViKO cho phân độ thoái hóa khớp gối trên MRI 3D hyrid dense adapter với visual prompt.
-    2. Thiết kế quy trình SSL pretraining cho CNN 3D và khung đánh giá đối chứng công bằng, đa seed.
-    3. Khảo sát về tính đa dạng và bổ trợ dự đoán giữa các họ kiến trúc thông qua ensemble learning. 
+    2. Thiết kế quy trình SSL pretraining cho CNN 3D và khung đánh giá đối chứng công bằng.
+    3. Khảo sát về tính đa dạng và bổ trợ dự đoán 2 các họ kiến trúc thông qua ensemble learning. 

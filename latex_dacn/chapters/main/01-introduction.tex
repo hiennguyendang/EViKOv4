@@ -20,7 +20,7 @@ Nếu hai nhánh adapter cùng DenseBus đóng vai trò làm giàu và tinh ch�
 
 Bên cạnh việc thiết kế kiến trúc thích nghi, để đánh giá công bằng năng lực của EViKO trước các mô hình tích chập truyền thống, tránh sự khập khiễng khi so sánh một mô hình nền tảng 3D quy mô lớn với các mạng CNN khởi tạo ngẫu nhiên, đồ án xây dựng quy trình tiền huấn luyện tự giám sát theo cơ chế học tương phản cho các kiến trúc CNN 3D ngay trên miền dữ liệu MRI khớp gối trong điều kiện tài nguyên phần cứng giới hạn. Phương pháp học tự giám sát (SSL) được chọn cho các thí nghiệm là học tương phản (contrastive learning) theo phong cách MoCo v2~\cite{he2020moco,he2020mocov2}. 
 
-Mặc dù vậy, độ chính xác của một mô hình đơn lẻ chưa phản ánh hết liệu các họ kiến trúc khác nhau có cùng mắc lỗi trên một ca bệnh hay không, nhất là khi mạng tích chập 3D, mô hình ViT tinh chỉnh hiệu quả và khung EViKO tiếp cận dữ liệu dưới những thiên kiến quy nạp rất khác biệt. Về mặt lý thuyết, Dietterich~\cite{dietterich2000ensemble} đã chỉ ra rằng học kết hợp (ensemble learning) có thể khai thác tính đa dạng của các mô hình thành phần để bù trừ sai số, trong khi Wolpert~\cite{wolpert1992stacked} đặt nền móng cho kỹ thuật stacking thông qua việc huấn luyện một mô hình cấp cao (meta-learner) nhằm tổng hợp tối ưu các dự đoán. Kế thừa tư duy đó, đồ án không dừng lại ở việc đánh giá từng mô hình riêng lẻ mà tiến hành khảo sát có hệ thống tính bổ trợ dự đoán giữa tám mô hình thuộc ba nhóm Full Fine-Tuning, PEFT và EViKO thông qua các chiến lược voting và stacking. Qua đó, nghiên cứu kiểm định xem liệu sự khác biệt về không gian biểu diễn giữa các kiến trúc có thực sự tạo ra tín hiệu bổ trợ nhằm khắc phục ``điểm mù'' của từng mô hình hay không, đồng thời làm rõ vai trò đóng góp của EViKO trong các tổ hợp ensemble.
+Mặc dù vậy, độ chính xác của một mô hình đơn lẻ chưa phản ánh hết liệu các họ kiến trúc khác nhau có cùng mắc lỗi trên một ca bệnh hay không, nhất là khi mạng tích chập 3D, mô hình ViT tinh chỉnh hiệu quả và khung EViKO tiếp cận dữ liệu dưới những thiên kiến quy nạp rất khác biệt. Về mặt lý thuyết, Dietterich~\cite{dietterich2000ensemble} đã chỉ ra rằng học kết hợp (ensemble learning) có thể khai thác tính đa dạng của các mô hình thành phần để bù trừ sai số, trong khi Wolpert~\cite{wolpert1992stacked} đặt nền móng cho kỹ thuật stacking thông qua việc huấn luyện một mô hình cấp cao (meta-learner) nhằm tổng hợp tối ưu các dự đoán. Kế thừa tư duy đó, đồ án không dừng lại ở việc đánh giá từng mô hình riêng lẻ mà tiến hành khảo sát có hệ thống tính bổ trợ dự đoán giữa tám mô hình thuộc ba nhóm Full Fine-Tune, PEFT và EViKO thông qua các chiến lược voting và stacking. Qua đó, nghiên cứu kiểm định xem liệu sự khác biệt về không gian biểu diễn giữa các kiến trúc có thực sự tạo ra tín hiệu bổ trợ nhằm khắc phục ``điểm mù'' của từng mô hình hay không, đồng thời làm rõ vai trò đóng góp của EViKO trong các tổ hợp ensemble.
 
 \section{Phát biểu bài toán}
 
@@ -40,7 +40,7 @@ Từ bài toán thực tiễn và giả thuyết đã đặt ra, đồ án hư�
 \begin{itemize}
     \item \textbf{Xây dựng khung tinh chỉnh tham số hiệu quả lai ghép CNN--ViT (EViKO):} Thiết kế một kiến trúc thích nghi gọn nhẹ trên backbone y khoa 3D đóng băng (3DINO), kết hợp hai nhánh adapter tích chập 3D, cơ chế truyền tải ngữ cảnh liên tầng DenseBus và prompt thị giác nhận biết phân phối nhằm bổ sung thiên kiến quy nạp không gian cục bộ với chi phí tham số thấp.
     \item \textbf{Xây dựng hệ thống đối chứng CNN 3D tiền huấn luyện trên cùng miền dữ liệu và quy trình đánh giá công bằng:} Thiết kế quy trình tiền huấn luyện tự giám sát theo cơ chế học tương phản (MoCo v2) cho các kiến trúc CNN 3D trực tiếp trên tập ảnh MRI khớp gối, qua đó thiết lập các mô hình đối chứng mạnh và công bằng thay vì so sánh với mạng khởi tạo ngẫu nhiên.
-    \item \textbf{Đánh giá tính đa dạng và bổ trợ đa kiến trúc thông qua học kết hợp:} Khảo sát có hệ thống khả năng bù trừ sai số giữa tám mô hình thuộc ba nhóm hướng tiếp cận (Full Fine-Tuning, PEFT và EViKO) bằng các chiến lược voting và meta-learner.
+    \item \textbf{Đánh giá tính đa dạng và bổ trợ đa kiến trúc thông qua học kết hợp:} Khảo sát có hệ thống khả năng bù trừ sai số giữa tám mô hình thuộc ba nhóm hướng tiếp cận (Full Fine-Tune, PEFT và EViKO) bằng các chiến lược voting và meta-learner.
 \end{itemize}
 
 \section{Câu hỏi nghiên cứu}
@@ -49,7 +49,7 @@ Tương ứng với ba mục tiêu trên, các thực nghiệm trong đồ án �
 \begin{enumerate}
     \item Việc phối hợp hai nhánh adapter tích chập 3D, cơ chế tổng hợp ngữ cảnh xuyên tầng DenseBus và prompt thị giác định hướng phân phối trên backbone ViT 3D đóng băng cải thiện hiệu năng phân độ KOA và tối ưu chi phí tham số ở mức độ nào, và từng thành phần đóng góp vai trò ra sao? 
     \item Trong cùng giao thức đánh giá đa seed và đối chứng công bằng với các kiến trúc CNN 3D tiền huấn luyện tự giám sát trên miền dữ liệu MRI khớp gối, EViKO thể hiện sự đánh đổi giữa độ chính xác, tính đồng thuận thứ bậc và lượng tham số cập nhật như thế nào? 
-    \item Các mô hình thuộc ba nhóm Full Fine-Tuning, PEFT và EViKO tạo ra mức độ đa dạng và bù trừ sai số ra sao trong các tổ hợp ensemble, và EViKO đóng vai trò gì trong cấu hình tối ưu? 
+    \item Các mô hình thuộc ba nhóm Full Fine-Tune, PEFT và EViKO tạo ra mức độ đa dạng và bù trừ sai số ra sao trong các tổ hợp ensemble, và EViKO đóng vai trò gì trong cấu hình tối ưu? 
 \end{enumerate}
 
 \section{Phạm vi và giới hạn}
@@ -68,17 +68,17 @@ Về mặt thực tiễn, quy trình của đồ án cho thấy tính khả thi 
 \begin{enumerate}
     \item \textbf{Đề xuất khung tinh chỉnh tham số hiệu quả lai ghép CNN--ViT (EViKO) cho phân độ thoái hóa khớp gối trên MRI 3D.} Trên backbone 3DINO đóng băng, kiến trúc kết hợp hai nhánh adapter CNN 3D đặt trước và sau khối tự chú ý để hiệu chỉnh đặc trưng kênh--không gian, mô-đun DenseBus tổng hợp ngữ cảnh liên tầng bằng trọng số học được, cùng các prompt thị giác nhận biết phân phối (DA-VPT) điều phối cơ chế tự chú ý theo từng cấp độ Kellgren--Lawrence.
     \item \textbf{Thiết kế quy trình tiền huấn luyện tự giám sát cho CNN 3D và khung đánh giá đối chứng công bằng, đa seed.} Nhằm tránh sự thiên lệch khi đối chiếu một mô hình nền tảng quy mô lớn với các mạng tích chập khởi tạo ngẫu nhiên, đồ án xây dựng quy trình học  tự giám sát cho các đối chứng CNN trực tiếp trên dữ liệu MRI khớp gối. Thực nghiệm cho thấy EViKO đạt độ chính xác trung bình $67.16\%$ chỉ với $2.92\text{ triệu}$ tham số cập nhật, cạnh tranh trực tiếp với đối chứng mạnh DenseNet tiền huấn luyện MoCo v2 ($66.97\%$) nhưng giảm gần 4 lần lượng tham số huấn luyện.
-    \item \textbf{Khảo sát quy mô lớn về tính đa dạng và bổ trợ dự đoán giữa các họ kiến trúc thông qua học kết hợp.} Bằng cách đánh giá 247 tổ hợp từ tám mô hình thuộc ba nhóm Full Fine-Tuning, PEFT và EViKO qua tám phương pháp voting và stacking, đồ án minh chứng hiệu quả bù trừ sai số giữa các hai họ kiến trúc CNN và ViT. Trong đó, tổ hợp CNN, 3DINO-PEFT và EViKO, đạt độ chính xác cao nhất trên tập kiểm thử là $68.29\%$, vượt có ý nghĩa thống kê mọi mô hình đơn lẻ.
+    \item \textbf{Khảo sát quy mô lớn về tính đa dạng và bổ trợ dự đoán giữa các họ kiến trúc thông qua học kết hợp.} Bằng cách đánh giá 247 tổ hợp từ tám mô hình thuộc ba nhóm Full Fine-Tune, PEFT và EViKO qua tám phương pháp voting và stacking, đồ án minh chứng hiệu quả bù trừ sai số giữa hai họ kiến trúc CNN và ViT. Trong đó, tổ hợp CNN, 3DINO-PEFT và EViKO, đạt độ chính xác cao nhất trên tập kiểm thử là $68.29\%$, vượt có ý nghĩa thống kê mọi mô hình đơn lẻ.
 \end{enumerate}
 
 \section{Cấu trúc báo cáo}
 Báo cáo này gồm 6 chương:
 \begin{itemize}
-  \item \textbf{\Cref{chap:introduction}} giới thiệu tổng quan về đề tài, tính cấp thiết, mục tiêu và phạm vi của đề tài.
-  \item \textbf{\Cref{chap:background}} đặt bài toán vào bối cảnh y khoa và tổng quan các hướng backbone, PEFT, tự giám sát, truyền đặc trưng xuyên tầng và ensemble.
-  \item \textbf{\Cref{chap:methodology}} trình bày thiết kế EViKO, tiền huấn luyện CNN, hàm mục tiêu và dữ liệu.
-  \item \textbf{\Cref{chap:implementation}} mô tả pipeline, giao thức huấn luyện và cách lưu kết quả. 
-  \item \textbf{\Cref{chap:evaluation}} báo cáo các đối chứng, kết quả định lượng, phân tích và giới hạn. 
-  \item \textbf{\Cref{chap:conclusion}} tổng kết điều dữ liệu hiện có cho phép kết luận và những câu hỏi còn bỏ ngỏ.
+  \item \Cref{chap:introduction} giới thiệu tổng quan về đề tài, tính cấp thiết, mục tiêu và phạm vi của đề tài.
+  \item \Cref{chap:background} đặt bài toán vào bối cảnh y khoa và tổng quan các hướng backbone, PEFT, tự giám sát, truyền đặc trưng xuyên tầng và ensemble.
+  \item \Cref{chap:methodology} trình bày thiết kế EViKO, tiền huấn luyện CNN, hàm mục tiêu và dữ liệu.
+  \item \Cref{chap:implementation} mô tả pipeline, giao thức huấn luyện và cách lưu kết quả. 
+  \item \Cref{chap:evaluation} báo cáo các đối chứng, kết quả định lượng, phân tích và giới hạn. 
+  \item \Cref{chap:conclusion} tổng kết điều dữ liệu hiện có cho phép kết luận và những câu hỏi còn bỏ ngỏ.
 \end{itemize}
   

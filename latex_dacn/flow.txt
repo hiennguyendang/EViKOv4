@@ -40,7 +40,7 @@
 
 7. Đặt câu hỏi ensemble. 
 - Accuracy đơn lẻ không cho biết các mô hình mắc lỗi trên cùng bệnh nhân hay ở những ca khác nhau, và liệu chúng có bổ trợ lẫn nhau.
-- Dùng chín learner thuộc Full Fine-Tuning, PEFT và EViKO; tìm trên 502 tập hợp mô hình với bốn cách voting và bốn meta-learner, tổng cộng 4.016 cấu hình.
+- Dùng chín learner thuộc Full Fine-Tune, PEFT và EViKO; tìm trên 502 tập hợp mô hình với bốn cách voting và bốn meta-learner, tổng cộng 4.016 cấu hình.
 - Kết quả được nêu là soft-mean gồm DenseNet-121, ResNet-18, Adaptformer và EViKO đạt 68,29% test accuracy.
 => Kết hợp các góc nhìn khác nhau giúp khắc phục hiệu quả điểm mù của từng mô hình riêng lẻ
 

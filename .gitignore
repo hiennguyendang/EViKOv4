@@ -33,4 +33,4 @@ checkpoints/
 tmp/
 
 # LaTeX build intermediates and rendered previews
-/latex_dacn/build/
+/*/build/

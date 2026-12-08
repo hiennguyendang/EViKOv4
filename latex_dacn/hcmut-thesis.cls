@@ -123,6 +123,10 @@
 % Optional fields: shown on the cover only when set
 \newcommand{\@defcouncil}{}
 \newcommand{\defcouncil}[1]{\renewcommand{\@defcouncil}{#1}}
+\newcommand{\@councilrole}{\@committeelabel}
+\newcommand{\councilrole}[1]{\renewcommand{\@councilrole}{#1}}
+\newcommand{\@councilmembers}{}
+\newcommand{\councilmembers}[1]{\renewcommand{\@councilmembers}{#1}}
 \newcommand{\@reviewer}{}
 \newcommand{\reviewer}[1]{\renewcommand{\@reviewer}{#1}}
 
@@ -212,23 +216,21 @@
     {\mdseries \@majorlabel: \@stumajor}
   \end{center}
   \vfill
-  \hfill\parbox[t]{13cm}{
-    \ifx\@defcouncil\@empty\else
-      \MakeUppercase{\@committeelabel}:\par
-      {\mdseries\@defcouncil\par}
-    \fi
-    \MakeUppercase{\@supervisorlabel}:\par
-    {\mdseries\@supervisor\par}
-    \ifx\@reviewer\@empty\else
-      \MakeUppercase{\@reviewerlabel}:\par
-      {\mdseries\@reviewer\par}
-    \fi
-
-    \hspace*{3cm} ---o0o---\par
-
-    \MakeUppercase{\@studentlabel}:\par
-    {\mdseries\@stuname}
-  }
+  \begin{center}
+    {\mdseries\large
+      \begin{tabular}{@{}>{\bfseries}r@{\hspace{0.65em}}l@{}}
+        \ifx\@defcouncil\@empty\else
+          \@councilrole: & \@defcouncil \\
+        \fi
+        \@councilmembers
+        \@supervisorlabel: & \@supervisor \\
+        \ifx\@reviewer\@empty\else
+          \@reviewerlabel: & \@reviewer \\
+        \fi
+        \@studentlabel: & \@stuname
+      \end{tabular}\par
+    }
+  \end{center}
   \vfill
   \mdseries
   \begin{center}

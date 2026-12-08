@@ -15,18 +15,7 @@ Các thí nghiệm chính dùng 8\,149 thể tích MRI: 5\,698 mẫu train, 815 
 \end{figure}
 
 \subsection{Chỉ số đánh giá}
-Accuracy đo tỷ lệ dự đoán đúng. Do KL có thứ tự, báo cáo thêm quadratic weighted kappa (QWK)~\cite{cohen1960agreement}; metric này phạt lỗi giữa các lớp xa nhiều hơn lỗi giữa hai lớp kề nhau. Với $K=5$ mức KL, QWK được tính như sau:
-
-\begin{equation}
-  \kappa_{\mathrm{QWK}}
-  = 1 - \frac{\displaystyle\sum_{i=0}^{K-1}\sum_{j=0}^{K-1}w_{ij}O_{ij}}
-               {\displaystyle\sum_{i=0}^{K-1}\sum_{j=0}^{K-1}w_{ij}E_{ij}},
-  \qquad
-  w_{ij}=\left(\frac{i-j}{K-1}\right)^2.
-  \label{eq:quadratic-weighted-kappa}
-\end{equation}
-
-Trong đó, $O_{ij}$ là số mẫu có nhãn thật KL $i$ nhưng được dự đoán là KL $j$; $E_{ij}=n_{i\cdot}n_{\cdot j}/N$ là số lượng kỳ vọng theo mức đồng thuận ngẫu nhiên, được tính từ tổng hàng $n_{i\cdot}$, tổng cột $n_{\cdot j}$ và tổng số mẫu $N$. Trọng số bằng 0 khi dự đoán đúng cấp KL và tăng theo bình phương khoảng cách giữa hai cấp.
+Accuracy đo tỉ lệ dự đoán đúng. Do KL có thứ tự, báo cáo thêm quadratic weighted kappa (QWK), được định nghĩa tại \Cref{eq:bg-qwk}; chỉ số này phạt lỗi giữa các lớp xa nhiều hơn lỗi giữa hai lớp kề nhau. Trong công thức, $O_{ij}$ là số mẫu có nhãn thật KL $i$ nhưng được dự đoán là KL $j$; $E_{ij}=n_{i\cdot}n_{\cdot j}/N$ là số lượng kỳ vọng theo mức đồng thuận ngẫu nhiên, tính từ tổng hàng $n_{i\cdot}$, tổng cột $n_{\cdot j}$ và tổng số mẫu $N$. Trọng số bằng 0 khi dự đoán đúng cấp KL và tăng theo bình phương khoảng cách giữa hai cấp.
 
 Ngoài ra, đồ án còn theo dõi chỉ số Macro AUC, là trung bình ROC-AUC one-vs-rest trên năm lớp, tính từ xác suất dự đoán; Hanley và McNeil~\cite{hanley1982meaning} trình bày cách diễn giải AUC từ đường cong ROC.
 
@@ -61,11 +50,11 @@ Ngoài ra, đồ án còn mở rộng việc so sánh DA-VPT với DVPT, một p
 Kết quả mô hình đơn so sánh EViKO với các backbone được fine-tune toàn bộ và các baseline PEFT trên 3DINO. Các chỉ số là trung bình $\pm$ độ lệch chuẩn mẫu qua năm seed 42--46.
 
 \subsection{So sánh các mô hình đơn}
-Bảng~\ref{tab:single-model-comparison} chia các mô hình theo cách thích nghi: Full Fine-Tuning gồm DenseNet-121 và ResNet-18 tiền huấn luyện bằng MoCo v2 cùng 3DINO; PEFT gồm các baseline trên backbone 3DINO; EViKO được trình bày riêng ở cuối bảng. Cột Params ghi số tham số được cập nhật, còn PGM là bộ nhớ GPU cực đại ghi nhận trong quá trình chạy.
+Bảng~\ref{tab:single-model-comparison} chia các mô hình theo cách thích nghi: Full Fine-Tune gồm DenseNet-121 và ResNet-18 tiền huấn luyện bằng MoCo v2 cùng 3DINO; PEFT gồm các baseline trên backbone 3DINO; EViKO được trình bày riêng ở cuối bảng. Cột Params ghi số tham số được cập nhật, còn PGM là bộ nhớ GPU cực đại ghi nhận trong quá trình chạy.
 
 \begin{table}[htbp]
   \centering
-  \caption{So sánh các mô hình Full Fine-Tuning, PEFT và EViKO trên tập test qua năm seed 42--46. Các chỉ số hiệu năng là mean $\pm$ độ lệch chuẩn mẫu; Params là số tham số được cập nhật và PGM là bộ nhớ GPU cực đại.}
+  \caption{So sánh các mô hình Full Fine-Tune, PEFT và EViKO trên tập test qua năm seed 42--46. Các chỉ số hiệu năng là mean $\pm$ độ lệch chuẩn mẫu; Params là số tham số được cập nhật và PGM là bộ nhớ GPU cực đại.}
   \label{tab:single-model-comparison}
   \scriptsize
   \setlength{\tabcolsep}{2.4pt}
@@ -73,7 +62,7 @@ Bảng~\ref{tab:single-model-comparison} chia các mô hình theo cách thích n
     \toprule
     \textbf{Method} & \textbf{Acc (\%, $\uparrow$)} & \textbf{QWK (\%, $\uparrow$)} & \textbf{AUC (\%, $\uparrow$)} & \textbf{Params (M, $\downarrow$)} & \textbf{PGM (GB, $\downarrow$)} \\
     \midrule
-    \multicolumn{6}{l}{\textbf{Full Fine-Tuning}} \\
+    \multicolumn{6}{l}{\textbf{Full Fine-Tune}} \\
     DenseNet-121, MoCo v2~\cite{huang2017densenet,he2020moco,he2020mocov2} & $\underline{66.97\pm0.58}$ & $\mathbf{82.60}\boldsymbol{\pm}\mathbf{0.61}$ & $\mathbf{89.56}\boldsymbol{\pm}\mathbf{0.36}$ & 11.25 & 17.14 \\
     ResNet-18, MoCo v2~\cite{he2016resnet,he2020moco,he2020mocov2} & $66.70\pm0.64$ & $\underline{82.18\pm0.75}$ & $\underline{89.47\pm0.14}$ & 33.16 & 7.47 \\
     3DINO~\cite{xu2025generalizable3d} & $52.73\pm0.76$ & $61.16\pm1.64$ & $79.04\pm0.45$ & 306.54 & 16.75 \\
@@ -91,24 +80,24 @@ Bảng~\ref{tab:single-model-comparison} chia các mô hình theo cách thích n
 \end{table}
 \FloatBarrier
 
-Trong nhóm Full Fine-Tuning, EViKO đạt Accuracy cao hơn DenseNet-121 $0.19$ điểm phần trăm và ResNet-18 $0.46$ điểm. Tuy vậy, DenseNet-121 vẫn đạt QWK và Macro AUC cao hơn EViKO, nên kết quả không cho thấy một mô hình dẫn trước trên mọi metric. So với các baseline PEFT đơn, EViKO đạt Accuracy, QWK và Macro AUC cao nhất; Adaptformer là baseline PEFT gần nhất về Accuracy, thấp hơn EViKO $1.04$ điểm phần trăm. VPT-Deep có số tham số cập nhật và PGM thấp nhất, nhưng các chỉ số hiệu năng thấp hơn đáng kể. Xét chi phí cập nhật, EViKO dùng 2.92 triệu tham số, so với 11.25--306.54 triệu ở các hàng Full Fine-Tuning. So sánh này cho thấy EViKO giảm đáng kể số tham số cần tối ưu trong khi vẫn đạt kết quả cạnh tranh; PGM được báo cáo riêng vì mức sử dụng bộ nhớ còn phụ thuộc vào backbone và cấu hình chạy.
+Trong nhóm Full Fine-Tune, EViKO đạt Accuracy cao hơn DenseNet-121 $0.19$ điểm phần trăm và ResNet-18 $0.46$ điểm. Tuy vậy, DenseNet-121 vẫn đạt QWK và Macro AUC cao hơn EViKO, nên kết quả không cho thấy một mô hình dẫn trước trên mọi metric. So với các baseline PEFT đơn, EViKO đạt Accuracy, QWK và Macro AUC cao nhất; Adaptformer là baseline PEFT gần nhất về Accuracy, thấp hơn EViKO $1.04$ điểm phần trăm. VPT-Deep có số tham số cập nhật và PGM thấp nhất, nhưng các chỉ số hiệu năng thấp hơn đáng kể. Xét chi phí cập nhật, EViKO dùng 2.92 triệu tham số, so với 11.25--306.54 triệu ở các hàng Full Fine-Tune. So sánh này cho thấy EViKO giảm đáng kể số tham số cần tối ưu trong khi vẫn đạt kết quả cạnh tranh; PGM được báo cáo riêng vì mức sử dụng bộ nhớ còn phụ thuộc vào backbone và cấu hình chạy.
 
-Nhìn chung, CNN tiền huấn luyện và tinh chỉnh toàn bộ vẫn đạt hiệu năng rất cao, khẳng định sự phù hợp của kiến trúc này cho dữ liệu y tế. Tuy vậy, EViKO vẫn cho thấy khả năng cạnh tranh trực tiếp với các mô hình tích chập mạnh này thông qua việc khai thác hiệu quả mạng nền ViT 3D đóng băng, với lượng tham số cập nhật chỉ bằng khoảng một phần tư so với DenseNet-121 và một phần mười một so với ResNet-18. Đáng chú ý, việc tinh chỉnh toàn bộ 3DINO ($306.54\text{ triệu}$ tham số) chỉ đạt Accuracy $52.73\%$ và tiêu tốn $16.75\text{ GB}$ bộ nhớ GPU do hiện tượng quá khớp nghiêm trọng trên tập dữ liệu y khoa quy mô vừa; trong khi đó, việc đóng băng backbone này và thích nghi bằng EViKO giúp nâng Accuracy lên $67.16\%$ đồng thời giảm một nửa mức tiêu thụ VRAM.
+Nhìn chung, CNN tiền huấn luyện và tinh chỉnh toàn bộ vẫn đạt hiệu năng rất cao, khẳng định sự phù hợp của kiến trúc này cho dữ liệu y tế. Tuy vậy, EViKO vẫn cho thấy khả năng cạnh tranh trực tiếp với các mô hình tích chập mạnh này thông qua việc khai thác hiệu quả mạng nền ViT 3D đóng băng, với lượng tham số cập nhật chỉ bằng khoảng một phần tư so với DenseNet-121 và một phần mười một so với ResNet-18. Đáng chú ý, việc tinh chỉnh toàn bộ 3DINO ($306.54\text{ triệu}$ tham số) chỉ đạt Accuracy $52.73\%$ và tiêu tốn $17.14\text{ GB}$ bộ nhớ GPU do hiện tượng quá khớp nghiêm trọng trên tập dữ liệu y khoa quy mô vừa; trong khi đó, việc đóng băng backbone này và thích nghi bằng EViKO giúp nâng Accuracy lên $67.16\%$ đồng thời giảm một nửa mức tiêu thụ VRAM.
 
 Bên cạnh đó, sự phân hóa rõ rệt giữa nhóm chỉ sử dụng prompt (VPT-Deep đạt $59.13\%$, DA-VPT đạt $59.43\%$ và DVPT đạt $63.90\%$) với các phương pháp có adapter điều chỉnh đặc trưng (Convpass, Adaptformer và EViKO đều vượt mốc $66\%$) cũng củng cố trực tiếp cơ sở thiết kế đã đặt ra: trên dữ liệu MRI 3D, việc chỉ điều hướng cơ chế tự chú ý bằng prompt là chưa đủ nếu thiếu các nhánh adapter bổ sung thiên kiến quy nạp không gian--kênh cục bộ. Mặc dù chênh lệch trung bình giữa EViKO và DenseNet-121 MoCo v2 là khá sát sao khi xét đến độ lệch chuẩn qua năm seed và gần như không có ý nghĩa thống kê (được trình bày chi tiết ở Phụ lục \cref{app:supplementary-statistics}), EViKO đã chứng minh tính khả thi của việc thích nghi hiệu quả kiến trúc Transformer 3D, tạo tiền đề quan trọng để khảo sát tính bổ trợ dự đoán giữa các họ mô hình ở phần ensemble tiếp theo.
 
 \section{Kết quả ensemble}
 \subsection{Ứng viên, phương pháp và quy trình chọn}
-Ensemble bắt đầu từ một câu hỏi về tính bổ trợ: các mô hình có thể đạt Accuracy tương tự nhưng nhầm ở những bệnh nhân khác nhau, hoặc có thể lặp lại cùng một kiểu nhầm. Chỉ khi dự đoán của chúng mang thông tin khác nhau thì phép kết hợp mới có cơ hội giúp ích. Pool cuối gồm tám learner thuộc ba nhóm Full Fine-Tuning, PEFT và EViKO; ViT-L/16 sau chuyển đổi là một ứng viên Full Fine-Tuning, được mô tả cùng kết quả ở Phụ lục~\ref{app:vitl-2d3d}. Để tránh trộn các lần khởi tạo khác nhau, mỗi tổ hợp ghép checkpoint cùng seed trong dải 42--46.
+Ensemble bắt đầu từ một câu hỏi về tính bổ trợ: các mô hình có thể đạt Accuracy tương tự nhưng nhầm ở những bệnh nhân khác nhau, hoặc có thể lặp lại cùng một kiểu nhầm. Chỉ khi dự đoán của chúng mang thông tin khác nhau thì phép kết hợp mới có cơ hội giúp ích. Pool cuối gồm tám learner thuộc ba nhóm Full Fine-Tune, PEFT và EViKO; ViT-L/16 sau chuyển đổi là một ứng viên Full Fine-Tune, được mô tả cùng kết quả ở Phụ lục~\ref{app:vitl-2d3d}. Để tránh trộn các lần khởi tạo khác nhau, mỗi tổ hợp ghép checkpoint cùng seed trong dải 42--46.
 
-Tám phương pháp được khảo sát gồm hard voting, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest~\cite{dietterich2000ensemble}. Với quy tắc chỉ giữ tổ hợp từ hai learner trở lên, tám learner tạo ra $2^8-1-8=247$ tổ hợp, hay 1\,976 cấu hình khi nhân với tám phương pháp. Validation predictions được đánh giá bằng patient-grouped stratified 4-fold cross-validation, lặp năm lần trên năm seed. Để so sánh cân bằng các họ mô hình, mỗi nhóm trong năm nhóm giữ tối đa 80 cấu hình theo validation Accuracy. Các nhóm có giao nhau, nên sau khử trùng lặp còn 305 cấu hình được đem đánh giá test qua năm seed.
+Tám phương pháp được khảo sát gồm hard vote, soft mean, soft median, weighted soft, logistic regression, MLP, decision tree và random forest~\cite{dietterich2000ensemble}. Với quy tắc chỉ giữ tổ hợp từ hai learner trở lên, tám learner tạo ra $2^8-1-8=247$ tổ hợp, hay 1\,976 cấu hình khi nhân với tám phương pháp. Validation predictions được đánh giá bằng patient-grouped stratified 4-fold cross-validation, lặp năm lần trên năm seed. Để so sánh cân bằng các họ mô hình, mỗi nhóm trong năm nhóm giữ tối đa 40 cấu hình theo validation Accuracy. Các nhóm có giao nhau, nên sau khử trùng lặp còn 305 cấu hình được đem đánh giá test qua năm seed.
 
 \subsection{Kết quả các tổ hợp ensemble}
-\Cref{tab:ensemble-pools} tóm tắt các tổ hợp được báo cáo trong năm nhóm. Mỗi chỉ số là mean $\pm$ độ lệch chuẩn mẫu trên seed 42--46. Các kết quả giúp kiểm tra liệu Full Fine-Tuning, PEFT và EViKO có tạo ra các dự đoán bổ trợ nhau hay không.
+\Cref{tab:ensemble-pools} tóm tắt các tổ hợp được báo cáo trong năm nhóm. Mỗi chỉ số là mean $\pm$ độ lệch chuẩn mẫu trên seed 42--46. Các kết quả giúp kiểm tra liệu Full Fine-Tune, PEFT và EViKO có tạo ra các dự đoán bổ trợ nhau hay không.
 
-Tổ hợp hybrid soft-mean gồm DenseNet-121, ResNet-18, Adaptformer và EViKO đạt Accuracy $68.29\pm0.49\%$, QWK $83.06\pm0.21\%$ và Macro AUC $90.17\pm0.12\%$, cao nhất trong các hàng được báo cáo. So với tổ hợp soft-mean Full-FT-only, Accuracy tăng $0.67$ điểm phần trăm. Trong nhóm PEFT, tổ hợp hard voting có EViKO đạt $67.84\%$, cao hơn hàng hard voting không có EViKO ($67.13\%$). Các khác biệt này phù hợp với giả thuyết các learner mắc lỗi khác nhau có thể bổ trợ nhau, nhưng thành phần của mỗi tổ hợp khác nhau nên không thể xem mức tăng là phép đo riêng đóng góp nhân quả của EViKO.
+Tổ hợp hybrid soft-mean gồm DenseNet-121, ResNet-18, Adaptformer và EViKO đạt Accuracy $68.29\pm0.49\%$, QWK $83.06\pm0.21\%$ và Macro AUC $90.17\pm0.12\%$, cao nhất trong các hàng được báo cáo. So với tổ hợp soft-mean Full-FT-only, Accuracy tăng $0.67$ điểm phần trăm. Trong nhóm PEFT, tổ hợp hard vote có EViKO đạt $67.84\%$, cao hơn hàng hard vote không có EViKO ($67.13\%$). Các khác biệt này phù hợp với giả thuyết các learner mắc lỗi khác nhau có thể bổ trợ nhau, nhưng thành phần của mỗi tổ hợp khác nhau nên không thể xem mức tăng là phép đo riêng đóng góp nhân quả của EViKO.
 
-Các hàng hard voting có Macro AUC thấp hơn các hàng soft voting vì hard voting chỉ tạo xác suất rời rạc, làm mất thông tin về độ tin cậy tương đối giữa các lớp. Do đó, AUC giữa hai kiểu voting không hoàn toàn tương đương về cách tạo điểm số. Những kết quả ensemble cho thấy việc kết hợp dự đoán là một hướng hữu ích để kiểm tra tính bổ trợ, bên cạnh việc chỉ so sánh Accuracy của từng mô hình riêng lẻ. Ở nhóm PEFT with EViKO, tổ hợp cao nhì là sự kết hợp giữa các baseline PEFT và EViKO bằng phương pháp soft voting (weighted), trong đó, EViKO đóng góp gần $50\%$ lượng thông tin cho đầu ra, chi tiết xem thêm tại Phụ lục~\cref{app:ensemble-weights}.
+Các hàng hard vote có Macro AUC thấp hơn các hàng soft vote vì hard vote chỉ tạo xác suất rời rạc, làm mất thông tin về độ tin cậy tương đối giữa các lớp. Do đó, AUC giữa hai kiểu voting không hoàn toàn tương đương về cách tạo điểm số. Những kết quả ensemble cho thấy việc kết hợp dự đoán là một hướng hữu ích để kiểm tra tính bổ trợ, bên cạnh việc chỉ so sánh Accuracy của từng mô hình riêng lẻ. Ở nhóm PEFT with EViKO, tổ hợp cao nhì là sự kết hợp giữa các baseline PEFT và EViKO bằng phương pháp soft vote (weighted), trong đó, EViKO đóng góp gần $50\%$ lượng thông tin cho đầu ra, chi tiết xem thêm tại Phụ lục~\cref{app:ensemble-weights}.
 
 \begin{table}[!htbp]
   \centering
@@ -120,20 +109,20 @@ Các hàng hard voting có Macro AUC thấp hơn các hàng soft voting vì hard
     \toprule
     \textbf{Nhóm} & \textbf{Thành phần} & \textbf{Phương pháp} & \textbf{Acc (\%, $\uparrow$)} & \textbf{QWK (\%, $\uparrow$)} & \textbf{AUC (\%, $\uparrow$)} \\
     \midrule
-    \multirow{2}{*}{Full-FT} & DenseNet-121 + ResNet-18 & Soft voting (mean)~\cite{dietterich2000ensemble} & $67.62\pm0.46$ & $82.85\pm0.32$ & $89.88\pm0.17$ \\
-    & DenseNet-121 + ResNet-18 & Hard voting~\cite{dietterich2000ensemble} & $67.59\pm0.49$ & $82.81\pm0.35$ & $83.34\pm0.52$ \\
+    \multirow{2}{*}{Full-FT} & DenseNet-121 + ResNet-18 & Soft vote (mean)~\cite{dietterich2000ensemble} & $67.62\pm0.46$ & $82.85\pm0.32$ & $89.88\pm0.17$ \\
+    & DenseNet-121 + ResNet-18 & Hard vote~\cite{dietterich2000ensemble} & $67.59\pm0.49$ & $82.81\pm0.35$ & $83.34\pm0.52$ \\
     \hline
-    PEFT & Adaptformer + Convpass & Hard voting & $67.13\pm0.84$ & $81.42\pm1.00$ & $82.39\pm0.71$ \\
-    (w/o EViKO) & Adaptformer + Convpass + DVPT & Soft voting (weighted) & $67.05\pm0.74$ & $81.39\pm0.97$ & $89.45\pm0.31$ \\
+    PEFT & Adaptformer + Convpass & Hard vote & $67.13\pm0.84$ & $81.42\pm1.00$ & $82.39\pm0.71$ \\
+    (w/o EViKO) & Adaptformer + Convpass + DVPT & Soft vote (weighted) & $67.05\pm0.74$ & $81.39\pm0.97$ & $89.45\pm0.31$ \\
     \hline
-    PEFT & Adaptformer + Convpass + EViKO & Hard voting & $67.84\pm0.62$ & $82.09\pm0.66$ & $83.22\pm0.55$ \\
-    (w/ EViKO) & Adaptformer + Convpass + DA-VPT + EViKO & Soft voting (weighted) & $67.78\pm0.58$ & $82.09\pm0.41$ & $89.69\pm0.24$ \\
+    PEFT & Adaptformer + Convpass + EViKO & Hard vote & $67.84\pm0.62$ & $82.09\pm0.66$ & $83.22\pm0.55$ \\
+    (w/ EViKO) & Adaptformer + Convpass + DA-VPT + EViKO & Soft vote (weighted) & $67.78\pm0.58$ & $82.09\pm0.41$ & $89.69\pm0.24$ \\
     \hline
-    Hybrid & DenseNet-121 + ResNet-18 + Adaptformer & Soft voting (weighted) & $68.00\pm0.23$ & \underline{$82.89\pm0.25$} & \underline{$90.08\pm0.08$} \\
-    (w/o EViKO) & DenseNet-121 + Adaptformer & Soft voting (weighted) & $67.71\pm0.87$ & $82.86\pm0.51$ & $89.93\pm0.17$ \\
+    Hybrid & DenseNet-121 + ResNet-18 + Adaptformer & Soft vote (weighted) & $68.00\pm0.23$ & \underline{$82.89\pm0.25$} & \underline{$90.08\pm0.08$} \\
+    (w/o EViKO) & DenseNet-121 + Adaptformer & Soft vote (weighted) & $67.71\pm0.87$ & $82.86\pm0.51$ & $89.93\pm0.17$ \\
     \hline
-    \multirow{3}{*}{Hybrid} & DenseNet-121 + ResNet-18 + Adaptformer + EViKO & Soft voting (mean) & $\mathbf{68.29}\boldsymbol{\pm}\mathbf{0.49}$ & $\mathbf{83.06}\boldsymbol{\pm}\mathbf{0.21}$ & $\mathbf{90.17}\boldsymbol{\pm}\mathbf{0.12}$ \\
-    (w/ EViKO)& DenseNet-121 + ResNet-18 + Adaptformer + EViKO & Hard voting & \underline{$68.22\pm0.61$} & $82.83\pm0.39$ & $85.04\pm0.46$ \\
+    \multirow{3}{*}{Hybrid} & DenseNet-121 + ResNet-18 + Adaptformer + EViKO & Soft vote (mean) & $\mathbf{68.29}\boldsymbol{\pm}\mathbf{0.49}$ & $\mathbf{83.06}\boldsymbol{\pm}\mathbf{0.21}$ & $\mathbf{90.17}\boldsymbol{\pm}\mathbf{0.12}$ \\
+    (w/ EViKO)& DenseNet-121 + ResNet-18 + Adaptformer + EViKO & Hard vote & \underline{$68.22\pm0.61$} & $82.83\pm0.39$ & $85.04\pm0.46$ \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -162,6 +151,20 @@ Các metric tổng hợp có thể che khuất khác biệt giữa từng mức 
 \FloatBarrier
 
 KL1 vẫn là lớp khó nhận diện nhất: recall trung bình chỉ đạt $15.47\%$ và F1 đạt $22.36\%$, thấp rõ rệt so với các lớp còn lại. Dù AUC one-vs-rest của KL1 cao hơn mức recall, khả năng phân biệt xác suất chưa chuyển thành dự đoán đúng ở ngưỡng phân loại hiện tại. Kết quả này cho thấy Accuracy và AUC tổng hợp riêng lẻ chưa mô tả đầy đủ hạn chế ở giai đoạn sớm.
+\FloatBarrier
+
+Để quan sát phân bố chú ý không gian của mô hình, Hình~\ref{fig:seed42-attention} minh họa năm ca validation, mỗi cấp KL một ca, bằng attention từ CLS đến các patch ở khối Transformer cuối. Đây là trực quan hóa định tính, không phải bằng chứng về định vị tổn thương hay giải thích nhân quả.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{graphics/results/eviko_figure21_attention_overlay.png}
+  \caption{Trực quan hóa attention của EViKO trên năm thể tích, mỗi cấp KL một mẫu. Lưới attention có kích thước $10\times10$ trên lát cắt MRI thứ 61.}
+  \label{fig:seed42-attention}
+\end{figure}
+
+Đối chiếu \Cref{fig:confusion-eviko} và \Cref{fig:confusion-densenet} theo từng hàng cho thấy EViKO và DenseNet-121 có thế mạnh ở các cấp KL khác nhau. EViKO có tỉ lệ nhận diện đúng cao hơn ở KL0, KL1 và KL3; DenseNet-121 cao hơn ở KL2 và KL4. Ở KL1, EViKO giảm nhầm sang KL2, nhưng lại dự đoán nhầm sang KL0 thường xuyên hơn; do đó mức recall của lớp này vẫn thấp ở cả hai mô hình. Chênh lệch KL4 cũng thể hiện rõ trong nhầm lẫn sang lớp kề KL3.
+
+\FloatBarrier
 
 \begin{figure}[htbp]
   \centering
@@ -191,24 +194,10 @@ KL1 vẫn là lớp khó nhận diện nhất: recall trung bình chỉ đạt $
   \label{fig:confusion-hybrid}
 \end{figure}
 \FloatBarrier
-Đối chiếu theo từng hàng cho thấy EViKO và DenseNet-121 có thế mạnh ở các cấp KL khác nhau. EViKO có tỷ lệ nhận diện đúng cao hơn ở KL0, KL1 và KL3; DenseNet-121 cao hơn ở KL2 và KL4. Ở KL1, EViKO giảm nhầm sang KL2, nhưng lại dự đoán nhầm sang KL0 thường xuyên hơn; do đó mức recall của lớp này vẫn thấp ở cả hai mô hình. Chênh lệch KL4 cũng thể hiện rõ trong nhầm lẫn sang lớp kề KL3.
 
-So với ensemble PEFT hard-voting, hybrid soft-mean có recall cao hơn ở KL0, KL2 và KL4; PEFT nhỉnh hơn ở KL1 và KL3. Khác biệt lớn nhất nằm ở KL4: hybrid giảm tỷ lệ nhầm lớp này thành KL3 từ $36.0\%$ xuống $26.8\%$. Tuy vậy, cả hai tổ hợp đều nhận diện KL1 kém; hybrid chuyển nhiều ca KL1 sang KL2 hơn, trong khi PEFT nhầm sang KL0 nhiều hơn.
+So với ensemble PEFT hard-voting, hybrid soft-mean có recall cao hơn ở KL0, KL2 và KL4; PEFT nhỉnh hơn ở KL1 và KL3. Khác biệt lớn nhất nằm ở KL4: hybrid giảm tỉ lệ nhầm lớp này thành KL3 từ $36.0\%$ xuống $26.8\%$. Tuy vậy, cả hai tổ hợp đều nhận diện KL1 kém; hybrid chuyển nhiều ca KL1 sang KL2 hơn, trong khi PEFT nhầm sang KL0 nhiều hơn.
 
-Nhìn chung, EViKO có xu hướng dự đoán bảo thủ hơn khi lệch về phía các mức độ KL nhẹ, trong khi DenseNet-121 lại có xu hướng dự đoán lệch về phía mức độ bệnh nặng hơn. Khi kết hợp trong tổ hợp Hybrid, sự bù trừ giữa hai xu hướng trái ngược này giúp cải thiện rõ rệt khả năng nhận diện ở hai đầu phổ bệnh (như KL0 và KL4) và nâng cao các chỉ số tổng thể. Tuy nhiên, đối với các lớp trung gian có ranh giới đặc trưng mờ nhạt như KL1, việc tổ hợp vẫn chưa thể triệt tiêu hoàn toàn sai số do cả hai mô hình thành phần đều có tỷ lệ nhầm lẫn cao sang hai lớp lân cận (KL0 và KL2). Điều này cho thấy các phương pháp ensemble hiện tại chủ yếu giúp cân bằng độ lệch dự đoán ở các ca rõ ràng, nhưng vẫn gặp giới hạn trong việc phân tách các giai đoạn thoái hóa khớp sớm (KL1).
-\FloatBarrier
-
-\newpage
-Để quan sát phân bố chú ý không gian của mô hình, Hình~\ref{fig:seed42-attention} minh họa năm ca validation, mỗi cấp KL một ca, bằng attention từ CLS đến các patch ở khối Transformer cuối. Đây là trực quan hóa định tính, không phải bằng chứng về định vị tổn thương hay giải thích nhân quả.
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{graphics/results/eviko_attention_seed42_val.png}
-  \caption{Trực quan hóa attention của EViKO trên năm thể tích, mỗi cấp KL một mẫu. Lưới attention có kích thước $10\times10$ trên lát cắt MRI thứ 61.}
-  \label{fig:seed42-attention}
-\end{figure}
-
-\FloatBarrier
+Nhìn chung, EViKO có xu hướng dự đoán bảo thủ hơn khi lệch về phía các mức độ KL nhẹ, trong khi DenseNet-121 lại có xu hướng dự đoán lệch về phía mức độ bệnh nặng hơn. Khi kết hợp trong tổ hợp Hybrid, sự bù trừ giữa hai xu hướng trái ngược này giúp cải thiện rõ rệt khả năng nhận diện ở hai đầu phổ bệnh (như KL0 và KL4) và nâng cao các chỉ số tổng thể. Tuy nhiên, đối với các lớp trung gian có ranh giới đặc trưng mờ nhạt như KL1, việc tổ hợp vẫn chưa thể triệt tiêu hoàn toàn sai số do cả hai mô hình thành phần đều có tỉ lệ nhầm lẫn cao sang hai lớp lân cận (KL0 và KL2). Điều này cho thấy các phương pháp ensemble hiện tại chủ yếu giúp cân bằng độ lệch dự đoán ở các ca rõ ràng, nhưng vẫn gặp giới hạn trong việc phân tách các giai đoạn thoái hóa khớp sớm (KL1).
 
 \section{Phân tích loại bỏ DenseBus và prompt}
 \Cref{tab:eviko-ablation} gom các kết quả ablation đang có cho 3DINO. Bảng tách ảnh hưởng của bỏ DenseBus, đổi cách tổng hợp bus, bật metric loss và loại prompt; giữ nguyên hai adapter.
@@ -236,6 +225,4 @@ Nhìn chung, EViKO có xu hướng dự đoán bảo thủ hơn khi lệch về 
 \end{table}
 \FloatBarrier
 
-Với DA-VPT, DenseBus concat cao hơn weighted sum $0.08$ điểm Accuracy, $0.31$ điểm QWK và $0.24$ điểm Macro AUC trong bảng này. Ngược lại, weighted sum giảm khoảng $0.59$ triệu tham số và $0.31$ GB PGM. Vì vậy weighted sum được giữ làm cấu hình chính vì tính hiệu quả tham số, dù concat nhỉnh hơn nhẹ ở các chỉ số nhưng cũng có thể chỉ là nhiễu từ dữ liệu nhỏ. So với cấu hình DA-VPT không có DenseBus, weighted sum tăng Accuracy $0.35$ điểm, trong khi QWK giảm $0.14$ điểm và Macro AUC gần như không đổi. Các metric vì vậy không cùng dịch chuyển theo một hướng duy nhất.
-
-Khi bật đầy đủ metric loss trên weighted sum, Accuracy cao hơn hàng metric-loss-off $0.49$ điểm, QWK cao hơn $0.86$ điểm và Macro AUC cao hơn $0.14$ điểm. Bỏ prompt khỏi weighted sum làm Accuracy giảm từ $67.16\%$ xuống $66.31\%$. 
+Với DA-VPT, DenseBus concat cao hơn weighted sum $0.08$ điểm Accuracy, $0.31$ điểm QWK và $0.24$ điểm Macro AUC trong bảng này. Ngược lại, weighted sum giảm khoảng $0.59$ triệu tham số và $0.35$ GB PGM. Vì vậy weighted sum được giữ làm cấu hình chính vì tính hiệu quả tham số, dù concat nhỉnh hơn nhẹ ở các chỉ số nhưng cũng có thể chỉ là nhiễu từ dữ liệu nhỏ. So với cấu hình DA-VPT không có DenseBus, weighted sum tăng Accuracy $0.35$ điểm, trong khi QWK giảm $0.14$ điểm và Macro AUC gần như không đổi. Các metric vì vậy không cùng dịch chuyển theo một hướng duy nhất. Nhìn chung, trong các cấu hình còn lại, dù cắt bỏ chức năng nào thì hiệu năng cũng giảm sút.
