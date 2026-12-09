@@ -137,5 +137,48 @@
 \end{xltabular}
 }
 
+\clearpage
 \section{Kế hoạch hiện thực Giai đoạn hai}
+\label{sec:phase2-plan}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{graphics/results/project_roadmap.pdf}
+  \caption{Lộ trình tổng quan về đồ án.}
+  \label{fig:project-roadmap}
+\end{figure}
+\FloatBarrier
+
+Dựa trên tiến độ thể hiện trong Hình~\ref{fig:project-roadmap}, nhóm chia Giai đoạn~2 (Đồ án Tốt nghiệp) thành bốn sprint nhằm đảm bảo tiến độ hiện thực, kiểm thử và hoàn thiện nghiên cứu một cách mạch lạc, khoa học. Do phạm vi mở rộng đa phương thức có thể trở nên quá rộng, nhóm định hướng tập trung phát triển một hệ thống \textit{Explainable AI} (xAI) để phân tích và diễn giải mô hình hộp đen EViKO đã xây dựng ở Giai đoạn~1, giúp các dự đoán phân độ KL dễ hiểu hơn và có ý nghĩa lâm sàng hơn. Kế hoạch chi tiết cho giai đoạn sau được trình bày như sau:
+
+\subsubsection*{Sprint 1 (01/01/2027 -- 01/02/2027)}
+\begin{itemize}[itemsep=1.5pt, topsep=3pt, parsep=0pt]
+  \item Rà soát, hoàn thiện các hạng mục còn tồn đọng từ tháng~12/2026 (nếu có); chốt phạm vi kỹ thuật và biên soạn tài liệu đặc tả cho hệ thống giải thích xAI.
+  \item Xây dựng đường ống trích xuất bản đồ chú ý 3D và khảo sát bản chất của các prompt / bộ sinh prompt (Generator): phân tích xem các prompt chỉ là những chuỗi token thuần túy hay thể hiện các cấu trúc hình học, ngữ nghĩa đặc trưng (RQ1).
+  \item Thực hiện thí nghiệm loại bỏ lần lượt thành phần Adapter và Generator/Prompt để đánh giá sự thay đổi của bản đồ nhiệt (heatmap) và mức độ duy trì vùng chú ý của mô hình (RQ2).
+\end{itemize}
+
+\subsubsection*{Sprint 2 (01/02/2027 -- 01/03/2027)}
+\begin{itemize}[itemsep=1.5pt, topsep=3pt, parsep=0pt]
+  \item Khảo sát và tổng hợp bản đồ chú ý 3D trên các mức dự đoán từ KL0 đến KL4 nhằm xác định những vùng giải phẫu nhận được nhiều sự chú ý nhất, phân tách vùng chú ý chung giữa các mức độ và vùng đặc trưng riêng cho từng mức độ (RQ3).
+  \item Đối chiếu các vùng giải phẫu nổi bật với dấu hiệu tổn thương thoái hóa khớp gối (khe khớp, gai xương, sụn khớp, xương dưới sụn) để đánh giá ý nghĩa lâm sàng và y khoa của lời giải thích (RQ4).
+  \item Thực hiện kiểm thử độ ổn định cho các mô-đun phân tích đã hiện thực và cập nhật tài liệu tổng hợp kết quả định tính, định lượng.
+\end{itemize}
+
+\subsubsection*{Sprint 3 (01/03/2027 -- 01/04/2027)}
+\begin{itemize}[itemsep=1.5pt, topsep=3pt, parsep=0pt]
+  \item Triển khai các thử nghiệm can thiệp nhân quả: che các vùng được mô hình chú ý nhiều nhất hoặc thêm đặc trưng nhân tạo vào những vùng khác để kiểm chứng mức độ thay đổi dự đoán của mô hình (RQ5).
+  \item Hiện thực giao diện trực quan hóa lát cắt MRI 3D kèm heatmap giải thích và xuất báo cáo phân tích theo từng ca bệnh.
+  \item Tối ưu toàn bộ hệ thống và thực hiện kiểm thử tổng hợp từ khâu suy luận đến hiển thị kết quả giải thích.
+\end{itemize}
+
+\subsubsection*{Sprint 4 (01/04/2027 -- 01/05/2027)}
+\begin{itemize}[itemsep=1.5pt, topsep=3pt, parsep=0pt]
+  \item Thực hiện kiểm thử tổng hợp lần cuối và tinh chỉnh tối ưu toàn bộ hệ thống nếu phát hiện điểm cần cải thiện.
+  \item Tiến hành đánh giá cuối cùng, tham vấn nhận xét về tính dễ hiểu và ý nghĩa lâm sàng của hệ thống giải thích để hiệu chỉnh hoàn thiện.
+  \item Hoàn thiện toàn văn báo cáo Đồ án Tốt nghiệp, tài liệu kỹ thuật, demo cuối và chuẩn bị nội dung thuyết trình, slide bảo vệ.
+\end{itemize}
+
+Kế hoạch Sprint trên giúp nhóm phân chia công việc rõ ràng theo từng giai đoạn, đảm bảo sự liên tục trong nghiên cứu, kiểm chứng khoa học và tối ưu chất lượng sản phẩm cũng như tài liệu báo cáo cuối cùng.
+
 
