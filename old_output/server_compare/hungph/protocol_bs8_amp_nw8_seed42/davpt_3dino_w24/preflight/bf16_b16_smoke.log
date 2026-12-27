@@ -1,7 +1,0 @@
-[3dino] phát hiện block_chunks -> làm phẳng 24 block
-[inspect_3dino] {'depth': 24, 'dim': 1024, 'mlp_dim': 4096, 'heads': 16, 'has_layerscale': True, 'num_register_tokens': 0, 'pos_embed_len': 344, 'patch_weight_shape': (1024, 1, 16, 16, 16)}
-[3dino] phát hiện block_chunks -> làm phẳng 24 block
-[3dino] detected: dim=1024 depth=24 heads=16 layerscale=True registers=0 patch_w=(1024, 1, 16, 16, 16) pos_len=344
-[3dino] loaded 358 keys | missing=0 unexpected=16
-  unexpected (8 đầu): ['dino_head.mlp.0.weight', 'dino_head.mlp.0.bias', 'dino_head.mlp.2.weight', 'dino_head.mlp.2.bias', 'dino_head.mlp.4.weight', 'dino_head.mlp.4.bias', 'dino_head.last_layer.weight_g', 'dino_head.last_layer.weight_v']
-PASS native-3DINO BF16 smoke B=16 logits=(16, 5) guided_layers=9 task=1.566462 patch_raw=10.130414 cls_raw=10.147957 total=3.087340 task_prompt_grad=1.797522e+00 ml_prompt_grad=7.784962e-02 peak_alloc_gb=13.49

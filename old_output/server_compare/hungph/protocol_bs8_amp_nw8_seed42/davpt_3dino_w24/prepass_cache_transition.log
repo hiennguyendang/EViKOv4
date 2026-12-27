@@ -1,5 +1,0 @@
-[2026-08-03T11:33:43Z] transition watcher started; waiting for B1_c025 and B2_c050
-[2026-08-03T11:34:05Z] transition watcher started; waiting for B1_c025 and B2_c050
-[2026-08-03T16:36:21Z] both Gate-1 runs complete; retiring old stopped master pid=64200
-[2026-08-03T16:36:23Z] launching cache-aware master; completed A1/B1/B2 will be hash-checked and skipped
-[2026-08-03T16:36:23Z] cache-aware master launched pid=659510

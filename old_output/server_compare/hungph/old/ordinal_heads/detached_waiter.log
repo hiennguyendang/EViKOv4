@@ -1,5 +1,0 @@
-[2026-07-27 15:01:22 UTC] WAIT /network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/v3_backbone_swap/v3legacy_3dino_focal/test_evaluation/test_metrics.json
-[2026-07-27 19:43:25 UTC] WAIT /network-volume/hungph-data/evk/output/server_compare/hungph/protocol_bs8_amp_nw8_seed42/v3_backbone_swap/v3legacy_3dino_focal_ord01/test_evaluation/test_metrics.json
-[2026-07-27 19:43:25 UTC] 3DINO pair complete; starting CORAL+CORN
-[2026-07-27 19:43:25 UTC] START densetransformer_coral
-[2026-07-27 19:43:25 UTC] START densetransformer_corn

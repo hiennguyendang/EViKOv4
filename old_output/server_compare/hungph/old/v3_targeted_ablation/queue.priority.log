@@ -1,3 +1,0 @@
-[2026-07-25 16:42:51] V3 TARGETED QUEUE START runs=6 max_jobs=2
-[2026-07-25 16:42:51] START v3_control_focal flags=
-[2026-07-25 16:42:53] START v3_ce_control flags=--loss ce

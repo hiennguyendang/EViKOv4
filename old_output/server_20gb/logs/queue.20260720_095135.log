@@ -1,4 +1,0 @@
-[07-20 09:51:35] PID 'none' không còn chạy (hoặc là zombie) -> đi tiếp ngay.
-[07-20 09:51:35] === [1/4] v4x_vpt_raw_ml — v4 mạnh nhất, bs=8 thật ===
-########## EViKO v4 — 1 run | bs=8 (thật) AMP NW=8 seed=42 ##########
-[09:51:35] START v4x_vpt_raw_ml  (bb=vit_3dino --use_vpt --vpt_mode raw --use_ml --ml_beta 0.05 --ml_lambda 0.05)

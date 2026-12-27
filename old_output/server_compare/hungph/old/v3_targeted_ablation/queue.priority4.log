@@ -1,7 +1,0 @@
-[2026-07-25 16:45:16] V3 TARGETED QUEUE START runs=6 max_jobs=4
-[2026-07-25 16:45:17] KEEP v3_control_focal (already running)
-[2026-07-25 16:45:20] KEEP v3_ce_control (already running)
-[2026-07-25 16:45:22] START v3_focal_ord01 flags=--loss focal_ordinal --ordinal_weight 0.1
-[2026-07-25 16:45:25] START v3_focal_ord025 flags=--loss focal_ordinal --ordinal_weight 0.25
-[2026-07-25 16:45:28] START v3_3dino_focal flags=3DINO loss=focal
-[2026-07-25 16:45:31] START v3_3dino_ordinal flags=3DINO loss=ordinal_ce

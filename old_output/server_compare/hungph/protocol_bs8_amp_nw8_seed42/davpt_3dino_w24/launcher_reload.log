@@ -1,9 +1,0 @@
-[2026-08-04T09:16:48Z] waiting to reload stopped master pid=3661465 after: E1_ml_last3 E2_ml_last6
-[2026-08-04T13:08:00Z] safe boundary reached; all requested runs complete
-[2026-08-04T13:08:02Z] reloaded sweep master launched pid=3681763
-[2026-08-04T17:11:05Z] waiting to reload stopped master pid=3681763 after: F1_prompt3
-[2026-08-04T19:21:07Z] safe boundary reached; all requested runs complete
-[2026-08-04T19:21:09Z] reloaded sweep master launched pid=1307166
-[2026-08-05T01:43:11Z] waiting to reload stopped master pid=1307166 after: G3_joint_c075
-[2026-08-05T04:44:14Z] safe boundary reached; all requested runs complete
-[2026-08-05T04:44:16Z] reloaded sweep master launched pid=1929738
