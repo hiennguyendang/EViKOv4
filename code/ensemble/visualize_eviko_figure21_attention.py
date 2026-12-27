@@ -33,8 +33,8 @@ DEFAULT_CSV = ROOT / "data" / "unified_xray_mri_label.csv"
 DEFAULT_DATA_ROOT = Path(r"I:\EViKO_TEMP\data\SAG_3D_DESS_v2_full\MRI_Numpy")
 DEFAULT_PRETRAINED = Path(r"I:\EViKO_TEMP\pretrained\3dino_vit_weights.pth")
 DEFAULT_OUTPUT = ROOT / "output" / "interpretability" / "eviko_figure21_attention"
-DEFAULT_ORIGINAL_FIGURE = ROOT / "latex_dacn" / "graphics" / "results" / "eviko_figure21_originals.png"
-DEFAULT_ATTENTION_FIGURE = ROOT / "latex_dacn" / "graphics" / "results" / "eviko_figure21_attention_overlay.png"
+DEFAULT_ORIGINAL_FIGURE = ROOT / "output" / "paper_figures" / "eviko_figure21_originals.png"
+DEFAULT_ATTENTION_FIGURE = ROOT / "output" / "paper_figures" / "eviko_figure21_attention_overlay.png"
 EXPECTED_CSV_SHA256 = "b7ee25a9e3535ec407d04302427abfb8535dd2ef7e8630c7f0c6e5a8310e557a"
 EXPECTED_PRETRAINED_SHA256 = "b68dde2e435648bdf72edae70f970b07e4a903a8122c5be9e360bdb076cf695c"
 EXPECTED_VOLUME_SHAPE = (120, 160, 160)
@@ -78,14 +78,13 @@ def render_figures(cases: list[dict], maps: list[np.ndarray], originals_path: Pa
     fig.savefig(originals_path, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
-    fig, axes = plt.subplots(2, 5, figsize=(15, 6.0), constrained_layout=False)
-    fig.subplots_adjust(left=0.018, right=0.925, top=0.92, bottom=0.035,
-                        wspace=0.025, hspace=0.10)
+    # Figure 5 contains only the attention overlays.  The original MRI row is
+    # already shown separately in Figure 3, so repeating it here wastes space.
+    fig, axes = plt.subplots(1, 5, figsize=(15, 3.4), constrained_layout=False)
+    fig.subplots_adjust(left=0.018, right=0.985, top=0.84, bottom=0.035,
+                        wspace=0.025)
     cmap = plt.get_cmap("turbo")
     for grade, (case, image, patch_map) in enumerate(zip(cases, images, maps)):
-        axes[0, grade].imshow(image, cmap="gray", vmin=0, vmax=1)
-        axes[0, grade].set_title(f"KL{grade}", fontsize=11, fontweight="bold")
-
         center_plane = patch_map[EXPECTED_VOLUME_SHAPE[0] // 2 // PATCH_SHAPE[0]]
         upsampled = F.interpolate(
             torch.from_numpy(center_plane)[None, None].float(),
@@ -99,9 +98,9 @@ def render_figures(cases: list[dict], maps: list[np.ndarray], originals_path: Pa
         heat_rgb = cmap(relative)[..., :3]
         gray_rgb = np.repeat(image[..., None], 3, axis=-1)
         overlay = gray_rgb * (1.0 - alpha[..., None]) + heat_rgb * alpha[..., None]
-        axes[1, grade].imshow(np.clip(overlay, 0.0, 1.0), interpolation="nearest")
-        for row in range(2):
-            axes[row, grade].axis("off")
+        axes[grade].imshow(np.clip(overlay, 0.0, 1.0), interpolation="nearest")
+        axes[grade].set_title(f"KL{grade}", fontsize=11, fontweight="bold")
+        axes[grade].axis("off")
 
     fig.savefig(attention_path, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)

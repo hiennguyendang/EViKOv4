@@ -19,13 +19,12 @@ import hashlib
 import itertools
 import json
 import os
-import queue
 import sys
 import threading
 import time
 import traceback
 import warnings
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -42,13 +41,14 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
+from scipy.optimize import minimize
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.neural_network import MLPClassifier
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.tree import DecisionTreeClassifier
 from threadpoolctl import threadpool_limits
 from torch.utils.data import DataLoader, Dataset
-
-import run_local_two_candidate_ensemble as pilot
 
 CSV_PATH = ROOT / "data" / "unified_xray_mri_label.csv"
 MRI_ROOT = ROOT / "data" / "SAG_3D_DESS_v2_full" / "MRI_Numpy"
@@ -541,6 +541,49 @@ def fit_weighted_soft_cuda(y: torch.Tensor, probabilities: torch.Tensor, per_cla
     return weights, {"success": True, "iterations": iterations, "nll": float(closure().detach().cpu())}
 
 
+def fit_weighted_soft_cpu(y: np.ndarray, probabilities: np.ndarray) -> tuple[np.ndarray, dict[str, Any]]:
+    """Fit global candidate weights on the probability simplex by NLL/SLSQP."""
+    y = np.asarray(y, dtype=np.int64)
+    p = np.asarray(probabilities, dtype=np.float64)
+    n_models = p.shape[1]
+
+    def objective(weights: np.ndarray) -> float:
+        mixed = np.einsum("m,nmc->nc", weights, p, optimize=True)
+        selected = np.clip(mixed[np.arange(len(y)), y], 1e-15, 1.0)
+        return float(-np.log(selected).mean())
+
+    def gradient(weights: np.ndarray) -> np.ndarray:
+        mixed = np.einsum("m,nmc->nc", weights, p, optimize=True)
+        selected_members = p[np.arange(len(y)), :, y]
+        selected_mix = np.clip(mixed[np.arange(len(y)), y], 1e-15, None)
+        return -np.mean(selected_members / selected_mix[:, None], axis=0)
+
+    if n_models == 1:
+        weights = np.ones(1, dtype=np.float64)
+        return weights, {"success": True, "message": "single member", "nll": objective(weights), "iterations": 0}
+    result = minimize(
+        objective,
+        np.full(n_models, 1.0 / n_models, dtype=np.float64),
+        jac=gradient,
+        method="SLSQP",
+        bounds=[(0.0, 1.0)] * n_models,
+        constraints=[{
+            "type": "eq",
+            "fun": lambda weights: float(weights.sum() - 1.0),
+            "jac": lambda weights: np.ones_like(weights),
+        }],
+        options={"maxiter": 300, "ftol": 1e-10, "disp": False},
+    )
+    weights = np.clip(np.asarray(result.x, dtype=np.float64), 0.0, 1.0)
+    weights /= weights.sum() if weights.sum() > 0 else 1.0
+    return weights, {
+        "success": bool(result.success),
+        "message": str(result.message),
+        "nll": objective(weights),
+        "iterations": int(result.nit),
+    }
+
+
 def fit_torch_meta(method: str, x: torch.Tensor, y: torch.Tensor, seed: int = 42) -> dict[str, Any]:
     """CUDA multinomial logistic or tiny ReLU MLP fitted with full-batch L-BFGS."""
     x = x.to(dtype=torch.float64)
@@ -610,6 +653,15 @@ def predict_torch_meta(recipe: dict[str, Any], x: torch.Tensor) -> torch.Tensor:
 
 
 def make_estimator(method: str, seed: int):
+    if method == "logistic_c01":
+        return LogisticRegression(
+            C=0.1, solver="lbfgs", max_iter=2000, random_state=seed,
+        )
+    if method == "mlp_tiny_h4_a1":
+        return MLPClassifier(
+            hidden_layer_sizes=(4,), activation="relu", alpha=1.0,
+            solver="lbfgs", max_iter=200, random_state=seed,
+        )
     if method == "decision_tree_d2":
         return DecisionTreeClassifier(max_depth=2, min_samples_leaf=20, random_state=seed)
     if method == "random_forest_64_d3":
@@ -712,14 +764,18 @@ def evaluate_config_cv(
                     else:
                         p_fit, p_val = p_all[fit_idx], p_all[val_idx]
                         y_fit = labels[fit_idx]
-                        x_fit = p_fit.reshape(len(fit_idx), n_models * 5)
-                        x_val = p_val.reshape(len(val_idx), n_models * 5)
-                        with warnings.catch_warnings():
-                            warnings.filterwarnings("ignore", category=UserWarning)
-                            warnings.filterwarnings("ignore", category=RuntimeWarning)
-                            estimator = make_estimator(method, seed=42)
-                            estimator.fit(x_fit, y_fit)
-                        predicted = estimator_predict_proba(estimator, x_val)
+                        if method == "weighted_soft":
+                            weights, _ = fit_weighted_soft_cpu(y_fit, p_fit)
+                            predicted = np.einsum("m,nmc->nc", weights, p_val, optimize=True)
+                        else:
+                            x_fit = p_fit.reshape(len(fit_idx), n_models * 5)
+                            x_val = p_val.reshape(len(val_idx), n_models * 5)
+                            with warnings.catch_warnings():
+                                warnings.filterwarnings("ignore", category=UserWarning)
+                                warnings.filterwarnings("ignore", category=RuntimeWarning)
+                                estimator = make_estimator(method, seed=42)
+                                estimator.fit(x_fit, y_fit)
+                            predicted = estimator_predict_proba(estimator, x_val)
                         oof[val_idx] = predicted
                     seen[val_idx] += 1
                 if not np.all(seen == 1):
@@ -792,10 +848,7 @@ def fit_full_recipe(method: str, p_val: np.ndarray, y_val: np.ndarray, seed: int
     n_models = p_val.shape[1]
     device = torch.device("cuda:0")
     if method == "weighted_soft":
-        p_tensor = torch.as_tensor(p_val, device=device, dtype=torch.float64)
-        y_tensor = torch.as_tensor(y_val, device=device, dtype=torch.long)
-        w, info = fit_weighted_soft_cuda(y_tensor, p_tensor, per_class=False)
-        w = w.detach().cpu().numpy()
+        w, info = fit_weighted_soft_cpu(y_val, p_val)
         return w, {"weights": w.tolist(), **info}
     if method == "weighted_soft_per_class":
         p_tensor = torch.as_tensor(p_val, device=device, dtype=torch.float64)
@@ -831,8 +884,7 @@ def apply_full_recipe(method: str, recipe: Any, probabilities: np.ndarray) -> np
     if method in {"single_model", *FIXED_METHODS}:
         return combine_static(method, p_tensor).detach().cpu().numpy()
     if method == "weighted_soft":
-        w = torch.as_tensor(recipe, device=device, dtype=torch.float64)
-        return torch.einsum("m,nmc->nc", w, p_tensor).detach().cpu().numpy()
+        return np.einsum("m,nmc->nc", np.asarray(recipe, dtype=np.float64), np.asarray(probabilities, dtype=np.float64), optimize=True)
     if method == "weighted_soft_per_class":
         w = torch.as_tensor(recipe, device=device, dtype=torch.float64)
         q = torch.einsum("km,nmk->nk", w, p_tensor)
@@ -902,14 +954,15 @@ def main() -> None:
         "methods_for_multi_model_subsets": list(ALL_METHODS),
         "method_count": len(ALL_METHODS),
         "compute_backend": {
-            "cuda": "PyTorch CUDA for voting, means/median, NLL-weighted soft ensembles, multinomial logistic and tiny MLP",
-            "cpu": "scikit-learn DecisionTreeClassifier and RandomForestClassifier over independent configurations",
+            "cuda": "PyTorch CUDA for voting and means/median",
+            "cpu": "SciPy SLSQP probability weighting and scikit-learn LogisticRegression, MLPClassifier, DecisionTreeClassifier and RandomForestClassifier over independent configurations",
             "data_loader_workers": 0,
         },
         "cpu_search_workers": int(args.search_workers),
         "meta_learner_specs": {
-            "logistic_c01": "multinomial logistic, L2 C=0.1, PyTorch CUDA full-batch L-BFGS, max_iter=200",
-            "mlp_tiny_h4_a1": "one hidden layer of 4 ReLU units, L2 alpha=1, PyTorch CUDA full-batch L-BFGS, max_iter=200",
+            "weighted_soft": "global candidate weights fitted by NLL minimization on the simplex using SciPy SLSQP, maxiter=300, CPU",
+            "logistic_c01": "scikit-learn multinomial LogisticRegression, L2 C=0.1, L-BFGS, max_iter=2000, CPU",
+            "mlp_tiny_h4_a1": "scikit-learn MLPClassifier, one hidden layer of 4 ReLU units, L2 alpha=1, L-BFGS, max_iter=200, CPU",
             "decision_tree_d2": "scikit-learn max_depth=2, min_samples_leaf=20, random_state=42, CPU",
             "random_forest_64_d3": "64 trees, max_depth=3, min_samples_leaf=10, max_features=1.0, n_jobs=1, random_state=42, CPU",
         },
@@ -981,40 +1034,29 @@ def main() -> None:
             f"({args.search_workers} workers)", flush=True,
         )
         completed = len(done)
-        completed_cpu: queue.Queue = queue.Queue()
         start = time.monotonic()
 
-        def collect_cpu_results() -> None:
+        def record_result(row: dict[str, Any]) -> None:
             nonlocal completed
-            while True:
-                try:
-                    future = completed_cpu.get_nowait()
-                except queue.Empty:
-                    return
-                row = future.result()
-                save_jsonl_append(journal, row)
-                completed += 1
+            save_jsonl_append(journal, row)
+            completed += 1
+            if completed % 100 == 0 or completed >= len(configs):
+                elapsed = time.monotonic() - start
+                rate = (completed - len(done)) / max(elapsed, 1e-6)
+                print(f"CV configs {completed}/{len(configs)}; {rate:.2f} cfg/s; elapsed {elapsed/3600:.2f} h", flush=True)
+                update_manifest(manifest_path, manifest, "running", "validation_exhaustive_search", completed_configs=completed, total_configs=len(configs))
 
         with threadpool_limits(limits=1):
             with ThreadPoolExecutor(max_workers=args.search_workers) as pool:
                 cpu_futures = []
                 for members, method in pending_cpu:
                     future = pool.submit(evaluate_config_cv, members, method, val_probs, y, folds_payload, device)
-                    future.add_done_callback(completed_cpu.put)
                     cpu_futures.append(future)
                 for members, method in pending_gpu:
                     row = evaluate_config_cv(members, method, gpu_probs, y, folds_payload, device)
-                    save_jsonl_append(journal, row)
-                    completed += 1
-                    collect_cpu_results()
-                    if completed % 100 == 0 or completed >= len(configs):
-                        elapsed = time.monotonic() - start
-                        rate = (completed - len(done)) / max(elapsed, 1e-6)
-                        print(f"CV configs {completed}/{len(configs)}; {rate:.2f} cfg/s; elapsed {elapsed/3600:.2f} h", flush=True)
-                        update_manifest(manifest_path, manifest, "running", "validation_exhaustive_search", completed_configs=completed, total_configs=len(configs))
-                for future in cpu_futures:
-                    future.result()
-                collect_cpu_results()
+                    record_result(row)
+                for future in as_completed(cpu_futures):
+                    record_result(future.result())
         update_manifest(manifest_path, manifest, "running", "validation_exhaustive_search", completed_configs=completed, total_configs=len(configs))
 
         rows: list[dict[str, Any]] = []
