@@ -87,10 +87,11 @@ python -m eviko_conv.train --backbone vit_3dino \
 
 `code/ensemble/` keeps the current paper pipeline and figure scripts. The
 seven-candidate ensemble expects the saved seed 42–46 run folders (including
-the h030 EViKO runs) under a checkpoint directory. It verifies metadata,
-checkpoint hashes, CSV hash, labels, and sample order. Verified prediction
-caches are optional; missing cache entries are inferred from the supplied
-checkpoints.
+the h030 EViKO runs) under a checkpoint directory. The h030 folders also need
+their saved `test_evaluation/predictions.npz` and `test_metrics.json` artifacts.
+It verifies metadata, checkpoint hashes, CSV hash, labels, and sample order.
+Verified prediction caches are optional; missing cache entries are inferred
+from the supplied checkpoints.
 
 ```bash
 python code/ensemble/run_ijcai_h030_ensemble.py \
